@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { Flame, Sparkles, Utensils } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { DataService, getLocalDateString } from '@/lib/data-service';
 import { DailySummary, Meal, ExerciseLog } from '@/types/database';
@@ -8,6 +9,7 @@ import { MacroDonutChart } from './MacroDonutChart';
 import { DateFilterBar } from './DateFilterBar';
 import { ScreenHeader } from './ScreenHeader';
 import { DayItemsSummary } from './summary/DayItemsSummary';
+import { Card, ProgressBar } from '@/components/ui';
 import {
   NuviaCache,
   todaySummaryKey,
@@ -101,38 +103,58 @@ export function DailySummaryView({ refreshKey }: { refreshKey?: number } = {}) {
   });
 
   return (
-    <div className="flex-1 flex flex-col pb-20 px-5 pt-4 w-full max-w-md mx-auto space-y-6">
+    <div className="flex-1 flex flex-col pb-20 px-5 pt-4 w-full max-w-md mx-auto space-y-4">
       <div className="-mx-5">
         <ScreenHeader eyebrow="Your day at a glance" title="Summary" />
       </div>
-      <div className="-mt-3">
-        <DateFilterBar selectedDate={selectedDate} onDateChange={setSelectedDate} />
-      </div>
+      <DateFilterBar selectedDate={selectedDate} onDateChange={setSelectedDate} />
 
       {/* Primary Metrics (Calories Intake & Burned) */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="ios-card p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-            Intake
+        <Card as="div" className="p-4 flex flex-col min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-8 shrink-0 rounded-full bg-calories/20 text-calories-ink flex items-center justify-center" aria-hidden="true">
+              <Utensils className="w-4 h-4" />
+            </span>
+            <p className="text-sm font-bold text-fg">Eaten</p>
+          </div>
+          <p className="mt-3 flex items-baseline gap-1">
+            <span className="text-[28px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
+              {caloriesConsumed.toLocaleString()}
+            </span>
+            <span className="text-xs font-semibold text-muted">kcal</span>
           </p>
-          <p className="text-3xl font-bold text-fg tracking-tight">
-            {caloriesConsumed}
-          </p>
-          <p className="text-xs text-muted">of {calorieTarget} kcal target</p>
-        </div>
+          <ProgressBar value={caloriesConsumed} max={calorieTarget} tone="calories" label="Calories eaten" className="mt-3" />
+          <p className="mt-2 text-xs text-muted tabular-nums">of {calorieTarget.toLocaleString()} kcal goal</p>
+        </Card>
 
-        <div className="ios-card p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-            Burned
+        <Card as="div" className="p-4 flex flex-col min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="w-8 h-8 shrink-0 rounded-full bg-activity/25 text-activity-ink flex items-center justify-center" aria-hidden="true">
+              <Flame className="w-4 h-4" />
+            </span>
+            <p className="text-sm font-bold text-fg">Burned</p>
+          </div>
+          <p className="mt-3 flex items-baseline gap-1">
+            <span className="text-[28px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
+              {caloriesBurned.toLocaleString()}
+            </span>
+            <span className="text-xs font-semibold text-muted">kcal</span>
           </p>
-          <p className="text-3xl font-bold text-fg tracking-tight">
-            {caloriesBurned}
+          <ProgressBar
+            value={summary?.exercise_minutes || 0}
+            max={goals?.exercise_minutes_target || 45}
+            tone="activity"
+            label="Active minutes"
+            className="mt-3"
+          />
+          <p className="mt-2 text-xs text-muted tabular-nums">
+            {summary?.exercise_minutes || 0} of {goals?.exercise_minutes_target || 45} min active
           </p>
-          <p className="text-xs text-muted">{summary?.exercise_minutes || 0} min active</p>
-        </div>
+        </Card>
       </div>
 
-      {/* Interactive Calorie & Macro Donut Chart */}
+      {/* Calorie split, macros against target, and goal rings */}
       <MacroDonutChart
         calories={caloriesConsumed}
         calorieTarget={calorieTarget}
@@ -146,70 +168,25 @@ export function DailySummaryView({ refreshKey }: { refreshKey?: number } = {}) {
         exerciseTarget={goals?.exercise_minutes_target || 45}
       />
 
-      {/* Macronutrient Detail (Apple Health Inset Cell) */}
-      <div className="ios-card p-4 space-y-3">
-        <p className="text-xs font-semibold text-muted uppercase tracking-wider">
-          Macronutrients
-        </p>
-
-        {/* Protein */}
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs">
-            <span className="text-muted">Protein</span>
-            <span className="font-semibold text-fg">{proteinConsumed} / {proteinTarget}g</span>
-          </div>
-          <div className="w-full bg-elevated h-1.5 rounded-full overflow-hidden">
-            <div
-              className="bg-accent h-full rounded-full"
-              style={{ width: `${Math.min(100, (proteinConsumed / proteinTarget) * 100)}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Carbs */}
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs">
-            <span className="text-muted">Carbohydrates</span>
-            <span className="font-semibold text-fg">{carbsConsumed} / {carbsTarget}g</span>
-          </div>
-          <div className="w-full bg-elevated h-1.5 rounded-full overflow-hidden">
-            <div
-              className="bg-[#8E8E93] h-full rounded-full"
-              style={{ width: `${Math.min(100, (carbsConsumed / carbsTarget) * 100)}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Fat */}
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs">
-            <span className="text-muted">Fat</span>
-            <span className="font-semibold text-fg">{fatConsumed} / {fatTarget}g</span>
-          </div>
-          <div className="w-full bg-elevated h-1.5 rounded-full overflow-hidden">
-            <div
-              className="bg-[#8E8E93] h-full rounded-full"
-              style={{ width: `${Math.min(100, (fatConsumed / fatTarget) * 100)}%` }}
-            />
-          </div>
-        </div>
-      </div>
-
       {/* Nuvia Daily Summary Note */}
-      <div className="bg-card p-4 rounded-2xl border border-fg/[0.06] space-y-1">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
-          <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-          <span>Nuvia Day Summary</span>
+      <Card className="p-4 flex items-start gap-3">
+        <span className="w-9 h-9 shrink-0 rounded-full bg-info/20 text-blue-ink flex items-center justify-center" aria-hidden="true">
+          <Sparkles className="w-4 h-4" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-fg">Nuvia day summary</p>
+          <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">
+            {caloriesConsumed <= calorieTarget && proteinConsumed >= proteinTarget * 0.85
+              ? "You maintained your calorie deficit and reached your protein threshold. Consistent execution today."
+              : `Logged ${caloriesConsumed.toLocaleString()} kcal and ${proteinConsumed}g protein. Prioritize hitting protein earlier tomorrow.`}
+          </p>
         </div>
-        <p className="text-xs text-fg-soft leading-relaxed">
-          {caloriesConsumed <= calorieTarget && proteinConsumed >= proteinTarget * 0.85
-            ? "You maintained your calorie deficit and reached your protein threshold. Consistent execution today."
-            : `Logged ${caloriesConsumed} kcal and ${proteinConsumed}g protein. Prioritize hitting protein earlier tomorrow.`}
-        </p>
-      </div>
+      </Card>
 
       {/* What was eaten (by meal, with every item) and activity */}
-      <DayItemsSummary meals={meals} exercises={exercises} />
+      <div className="pt-2">
+        <DayItemsSummary meals={meals} exercises={exercises} />
+      </div>
     </div>
   );
 }

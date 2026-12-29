@@ -13,12 +13,11 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
-  Calendar as CalendarIcon,
-  Sparkles,
   Plus,
 } from 'lucide-react';
 import { StreakData, MilestoneBadge } from '@/types/streak';
 import { getLocalDateString } from '@/lib/data-service';
+import { Card, EmptyState, ProgressBar, SegmentedControl } from '@/components/ui';
 
 interface StreakCalendarModalProps {
   isOpen: boolean;
@@ -85,7 +84,7 @@ export function StreakCalendarModal({
   }
 
   const renderBadgeIcon = (iconName: MilestoneBadge['icon'], unlocked: boolean) => {
-    const className = `w-5 h-5 ${unlocked ? 'text-fg' : 'text-zinc-500'}`;
+    const className = `w-6 h-6 ${unlocked ? 'text-orange-ink' : 'text-subtle'}`;
     switch (iconName) {
       case 'flame':
         return <Flame className={className} />;
@@ -119,7 +118,7 @@ export function StreakCalendarModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/80 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -136,167 +135,127 @@ export function StreakCalendarModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto relative w-full max-w-md bg-surface border-t border-x border-b-0 border-fg/10 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl z-10 animate-slideUp"
+          className="pointer-events-auto relative w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl z-10 animate-slideUp"
         >
         {/* Grab Handle */}
-        <div className="flex justify-center pt-3 pb-1">
-          <div className="w-10 h-1 rounded-full bg-fg/20" />
+        <div className="flex justify-center pt-2.5 pb-1 shrink-0">
+          <div className="w-10 h-1.5 rounded-full bg-elevated-2" />
         </div>
 
         {/* Modal Top Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-fg/5">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-warn to-danger flex items-center justify-center shadow-lg shadow-orange-500/20">
-              <Flame className="w-4 h-4 text-fg fill-white" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-fg tracking-tight">Activity & Streaks</h2>
-              <p className="text-[11px] text-muted">Daily consistency & achievements</p>
-            </div>
+        <div className="flex items-center justify-between gap-3 px-5 py-2.5 border-b border-line/60 shrink-0">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-fg tracking-tight leading-snug">Activity and streaks</h2>
+            <p className="text-xs text-muted">How consistent you&apos;ve been</p>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-fg/10 hover:bg-fg/15 flex items-center justify-center text-zinc-300 hover:text-fg transition-colors"
+            aria-label="Close"
+            className="w-10 h-10 shrink-0 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Modal Content */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-          {/* Hero Banner Card */}
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-warn/20 via-danger/10 to-transparent border border-warn/20 p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-warn/20 text-orange-ink border border-warn/30 uppercase">
-                  <Sparkles className="w-3 h-3" />
-                  Streak Engine
-                </span>
-                <div className="flex items-baseline gap-2 mt-2">
-                  <span className="text-4xl font-extrabold tracking-tight text-fg">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 pb-6 space-y-4">
+          {/* Current streak */}
+          <section className="rounded-[var(--radius-card)] bg-warn/25 p-4" aria-label="Current streak">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 shrink-0 rounded-full bg-warn flex items-center justify-center text-on-accent" aria-hidden="true">
+                <Flame className="w-8 h-8" />
+              </div>
+              <div className="min-w-0">
+                <p className="flex items-baseline gap-1.5">
+                  <span className="text-[40px] leading-none font-extrabold tracking-tight text-fg tabular-nums">
                     {currentStreak}
                   </span>
-                  <span className="text-lg font-bold text-fg/90">
-                    {currentStreak === 1 ? 'Day Active' : 'Days Streak'}
+                  <span className="text-base font-bold text-fg">
+                    {currentStreak === 1 ? 'day active' : 'day streak'}
                   </span>
-                </div>
-                <p className="text-xs text-zinc-300 mt-1 max-w-[280px] leading-relaxed">
-                  {getStreakMotivation(currentStreak)}
                 </p>
-              </div>
-
-              {/* Flame Badge Ring */}
-              <div className="relative flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-warn to-danger shadow-lg shadow-orange-500/30">
-                <Flame className="w-8 h-8 text-fg fill-white animate-pulse" />
+                <p className="mt-1.5 text-[13px] text-fg-soft leading-snug">{getStreakMotivation(currentStreak)}</p>
               </div>
             </div>
 
             {/* Quick action if today is not logged */}
             {!isTodayLogged && onLogActivity && (
-              <div className="mt-3 pt-3 border-t border-fg/10 flex items-center justify-between">
-                <span className="text-xs text-amber-300 font-medium">
-                  Keep streak alive for today!
-                </span>
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <span className="min-w-0 text-[13px] text-orange-ink font-semibold">Nothing logged today yet</span>
                 <button
                   onClick={() => {
                     onClose();
                     onLogActivity();
                   }}
-                  className="px-3 py-1.5 rounded-lg bg-warn text-black font-semibold text-xs flex items-center gap-1 hover:bg-warn/90 transition-transform active:scale-95 shadow-md shadow-orange-500/20"
+                  className="shrink-0 h-10 pl-3 pr-4 rounded-full bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs flex items-center gap-1 transition active:scale-[0.98] cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  Log Today
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  Log today
                 </button>
               </div>
             )}
-          </div>
+          </section>
 
-          {/* 4-Stat Glance Grid */}
+          {/* Stats */}
           <div className="grid grid-cols-4 gap-2">
-            <div className="bg-card border border-fg/5 rounded-xl p-2.5 text-center">
-              <span className="text-[10px] font-medium text-zinc-400 block uppercase tracking-wider">Current</span>
-              <span className="text-lg font-bold text-fg mt-0.5 block">{currentStreak}d</span>
-            </div>
-            <div className="bg-card border border-fg/5 rounded-xl p-2.5 text-center">
-              <span className="text-[10px] font-medium text-zinc-400 block uppercase tracking-wider">Longest</span>
-              <span className="text-lg font-bold text-fg mt-0.5 block">{longestStreak}d</span>
-            </div>
-            <div className="bg-card border border-fg/5 rounded-xl p-2.5 text-center">
-              <span className="text-[10px] font-medium text-zinc-400 block uppercase tracking-wider">Total</span>
-              <span className="text-lg font-bold text-fg mt-0.5 block">{totalActiveDays}d</span>
-            </div>
-            <div className="bg-card border border-fg/5 rounded-xl p-2.5 text-center">
-              <span className="text-[10px] font-medium text-zinc-400 block uppercase tracking-wider">Month</span>
-              <span className="text-lg font-bold text-green-ink mt-0.5 block">{monthlyConsistencyPct}%</span>
-            </div>
+            {[
+              { label: 'Current', value: `${currentStreak}d` },
+              { label: 'Longest', value: `${longestStreak}d` },
+              { label: 'Total', value: `${totalActiveDays}d` },
+              { label: 'Month', value: `${monthlyConsistencyPct}%` },
+            ].map((s) => (
+              <div key={s.label} className="bg-elevated rounded-2xl px-2 py-3 text-center min-w-0">
+                <span className="block text-lg leading-tight font-extrabold text-fg tabular-nums">{s.value}</span>
+                <span className="block mt-0.5 text-[11px] font-semibold text-muted">{s.label}</span>
+              </div>
+            ))}
           </div>
 
-          {/* Section Segment Controls (Calendar vs Badges) */}
-          <div className="flex bg-card p-1 rounded-xl border border-fg/5">
-            <button
-              onClick={() => setActiveTab('calendar')}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                activeTab === 'calendar'
-                  ? 'bg-fg/15 text-fg shadow-sm'
-                  : 'text-zinc-400 hover:text-fg'
-              }`}
-            >
-              <CalendarIcon className="w-3.5 h-3.5" />
-              Calendar Heatmap
-            </button>
-            <button
-              onClick={() => setActiveTab('badges')}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all ${
-                activeTab === 'badges'
-                  ? 'bg-fg/15 text-fg shadow-sm'
-                  : 'text-zinc-400 hover:text-fg'
-              }`}
-            >
-              <Trophy className="w-3.5 h-3.5" />
-              Trophies & Badges
-            </button>
-          </div>
+          {/* Calendar vs badges */}
+          <SegmentedControl
+            ariaLabel="Streak view"
+            options={[
+              { value: 'calendar', label: 'Calendar' },
+              { value: 'badges', label: 'Badges' },
+            ]}
+            value={activeTab}
+            onChange={setActiveTab}
+          />
 
           {/* TAB 1: CALENDAR HEATMAP */}
           {activeTab === 'calendar' && (
-            <div className="bg-card rounded-2xl border border-fg/5 p-4 space-y-3">
+            <Card className="p-4 space-y-3" aria-label="Activity calendar">
               {/* Month Navigation */}
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-fg">{monthName}</span>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setSelectedMonthOffset((prev) => prev - 1)}
-                    className="w-7 h-7 rounded-lg bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-300 transition-colors"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold text-fg">{monthName}</span>
+                <div className="flex items-center gap-1 -mr-1.5">
                   <button
                     onClick={() => setSelectedMonthOffset(0)}
                     disabled={selectedMonthOffset === 0}
-                    className={`px-2 h-7 rounded-lg text-[10px] font-semibold transition-colors ${
-                      selectedMonthOffset === 0
-                        ? 'text-zinc-500 bg-transparent'
-                        : 'text-zinc-300 bg-fg/5 hover:bg-fg/10'
-                    }`}
+                    className="h-10 px-2.5 rounded-full text-xs font-bold text-green-ink disabled:text-subtle disabled:opacity-60 transition-colors cursor-pointer disabled:cursor-default"
                   >
                     Today
                   </button>
                   <button
+                    onClick={() => setSelectedMonthOffset((prev) => prev - 1)}
+                    aria-label="Previous month"
+                    className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-fg transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
                     onClick={() => setSelectedMonthOffset((prev) => prev + 1)}
                     disabled={selectedMonthOffset >= 0}
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors ${
-                      selectedMonthOffset >= 0
-                        ? 'text-zinc-600 cursor-not-allowed'
-                        : 'bg-fg/5 hover:bg-fg/10 text-zinc-300'
-                    }`}
+                    aria-label="Next month"
+                    className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 disabled:hover:bg-elevated disabled:opacity-40 flex items-center justify-center text-fg transition-colors cursor-pointer disabled:cursor-not-allowed"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-5 h-5" />
                   </button>
                 </div>
               </div>
 
               {/* Day Headers */}
-              <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-zinc-500 uppercase">
+              <div className="grid grid-cols-7 text-center text-[11px] font-semibold text-muted">
                 <span>Mo</span>
                 <span>Tu</span>
                 <span>We</span>
@@ -307,10 +266,10 @@ export function StreakCalendarModal({
               </div>
 
               {/* Calendar Grid */}
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1">
                 {/* Leading empty spaces */}
                 {Array.from({ length: leadingBlanks }).map((_, i) => (
-                  <div key={`blank-${i}`} className="h-9" />
+                  <div key={`blank-${i}`} className="h-10" />
                 ))}
 
                 {/* Day cells */}
@@ -322,116 +281,95 @@ export function StreakCalendarModal({
                       key={d.dateStr}
                       onClick={() => setSelectedDateStr(d.dateStr)}
                       disabled={d.isFuture}
-                      className={`relative h-9 rounded-xl flex flex-col items-center justify-center text-xs transition-all ${
+                      aria-pressed={isSelected}
+                      aria-current={d.isToday ? 'date' : undefined}
+                      aria-label={`${d.dateStr}${d.isActive ? ', active' : ''}`}
+                      className={`h-10 rounded-xl flex items-center justify-center text-[13px] tabular-nums transition-colors ${
                         d.isFuture
-                          ? 'opacity-25 text-zinc-600 cursor-not-allowed'
-                          : isSelected
-                          ? 'ring-2 ring-white bg-fg/15 text-fg font-bold'
+                          ? 'text-subtle opacity-40 cursor-not-allowed'
                           : d.isActive
-                          ? 'bg-gradient-to-b from-warn/25 to-danger/20 text-fg font-semibold hover:bg-orange-500/30'
+                          ? 'bg-warn/40 text-fg font-bold cursor-pointer'
                           : d.isToday
-                          ? 'border border-fg/30 text-fg font-semibold'
-                          : 'text-zinc-400 hover:bg-fg/5'
-                      }`}
+                          ? 'border border-accent text-fg font-bold cursor-pointer'
+                          : 'text-muted font-medium hover:bg-elevated cursor-pointer'
+                      } ${isSelected ? 'ring-2 ring-accent' : ''}`}
                     >
-                      <span className="leading-none text-[11px]">{d.dayNumber}</span>
-                      {d.isActive && (
-                        <div className="w-1.5 h-1.5 rounded-full bg-warn mt-1 shadow-sm shadow-orange-500/50" />
-                      )}
-                      {d.isToday && !d.isActive && (
-                        <div className="w-1 h-1 rounded-full bg-fg/60 mt-1" />
-                      )}
+                      {d.dayNumber}
                     </button>
                   );
                 })}
               </div>
 
               {/* Legend & Selected Day Info */}
-              <div className="pt-2 border-t border-fg/5 flex items-center justify-between text-[11px] text-zinc-400">
+              <div className="pt-3 border-t border-line/60 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted">
                 <div className="flex items-center gap-3">
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-warn" />
-                    Logged Active
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded bg-warn/40" aria-hidden="true" />
+                    Active
                   </span>
-                  <span className="flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full border border-fg/40" />
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded border border-accent" aria-hidden="true" />
                     Today
                   </span>
                 </div>
                 {selectedDateStr && (
-                  <span className="text-fg font-medium">
-                    {activeDatesSet.has(selectedDateStr) ? '🔥 Activity logged' : 'No records'}
+                  <span className="text-fg font-semibold">
+                    {activeDatesSet.has(selectedDateStr) ? 'Activity logged' : 'No records'}
                   </span>
                 )}
               </div>
-            </div>
+            </Card>
           )}
 
           {/* TAB 2: MILESTONES & BADGES */}
-          {activeTab === 'badges' && (
-            <div className="space-y-2.5">
-              {(streakData?.badges || []).map((b) => {
-                const pct = Math.round((b.progress / b.maxProgress) * 100);
-
-                return (
-                  <div
-                    key={b.id}
-                    className={`p-3.5 rounded-2xl border transition-all flex items-center gap-3.5 ${
-                      b.unlocked
-                        ? 'bg-gradient-to-r from-fg/[0.07] to-fg/[0.03] border-fg/10'
-                        : 'bg-card border-fg/5 opacity-70'
-                    }`}
-                  >
-                    {/* Badge Icon Circle */}
+          {activeTab === 'badges' &&
+            ((streakData?.badges || []).length === 0 ? (
+              <Card as="div">
+                <EmptyState compact icon={Trophy} title="No badges yet" body="Keep logging and your badges will show up here." />
+              </Card>
+            ) : (
+              <Card as="div" className="divide-y divide-line/60 overflow-hidden">
+                {(streakData?.badges || []).map((b) => (
+                  <div key={b.id} className="p-4 flex items-center gap-3">
                     <div
-                      className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                        b.unlocked
-                          ? 'bg-gradient-to-tr from-warn to-danger shadow-md shadow-orange-500/20'
-                          : 'bg-fg/5 border border-fg/10'
+                      className={`w-12 h-12 rounded-full flex items-center justify-center shrink-0 ${
+                        b.unlocked ? 'bg-warn/40' : 'bg-elevated'
                       }`}
+                      aria-hidden="true"
                     >
                       {renderBadgeIcon(b.icon, b.unlocked)}
                     </div>
 
-                    {/* Details */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <h4 className={`text-xs font-bold truncate ${b.unlocked ? 'text-fg' : 'text-zinc-400'}`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className={`min-w-0 text-sm font-bold truncate ${b.unlocked ? 'text-fg' : 'text-fg-soft'}`}>
                           {b.title}
                         </h4>
                         {b.unlocked ? (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-green-ink bg-accent/10 px-2 py-0.5 rounded-full">
-                            <CheckCircle2 className="w-3 h-3" />
+                          <span className="shrink-0 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-success/20 text-activity-ink text-[11px] font-bold">
+                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                             Unlocked
                           </span>
                         ) : (
-                          <span className="text-[10px] text-zinc-500 font-medium">
+                          <span className="shrink-0 text-xs font-semibold text-muted tabular-nums">
                             {b.progress} / {b.maxProgress}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-zinc-400 mt-0.5 leading-snug line-clamp-1">
-                        {b.description}
-                      </p>
+                      <p className="mt-0.5 text-xs text-muted leading-snug line-clamp-2">{b.description}</p>
 
                       {/* Progress Bar (if not unlocked) */}
                       {!b.unlocked && (
-                        <div className="w-full bg-fg/10 h-1.5 rounded-full mt-2 overflow-hidden">
-                          <div
-                            className="bg-gradient-to-r from-warn to-danger h-full rounded-full transition-all"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
+                        <ProgressBar value={b.progress} max={b.maxProgress} tone="warn" label={b.title} className="mt-2" />
                       )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </Card>
+            ))}
+        </div>
         </div>
       </div>
-    </div>
     </>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Brain, Check, RotateCcw, Plus, Trash2, Info } from 'lucide-react';
+import { Brain, ChevronRight, RotateCcw, Plus, Trash2 } from 'lucide-react';
 import { Profile } from '@/types/database';
 import { NuviaBottomSheet } from '../NuviaBottomSheet';
 
@@ -90,73 +90,48 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
   };
 
   return (
-    <div className="ios-card p-4 space-y-3">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <Brain className="w-3.5 h-3.5 text-green-ink" />
-          <span className="text-xs font-bold text-fg uppercase tracking-wider">
-            AI Personalization
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsMemoryModalOpen(true)}
-          className="text-xs text-green-ink hover:underline font-semibold"
-        >
-          Manage Memory
-        </button>
-      </div>
+    <div className="space-y-3">
+      <h2 className="text-sm font-bold text-fg">Nuvia AI</h2>
 
-      {/* Explanatory note */}
-      <p className="text-[11px] text-muted leading-relaxed">
-        Nuvia uses your stored health targets and verified log patterns to personalize daily meal recommendations and workout pacing.
-      </p>
-
-      {/* Stored Food & Lifestyle Preferences */}
-      <div className="space-y-2 pt-0.5">
-        <div className="p-3 rounded-2xl bg-fg/[0.03] border border-fg/[0.04] space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
-              Dietary Profile
+      <div className="ios-card overflow-hidden divide-y divide-line/60">
+        <button type="button" onClick={() => setIsMemoryModalOpen(true)} className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer">
+          <span className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-info/20 text-blue-ink">
+              <Brain className="w-5 h-5" />
             </span>
-            <span className="text-[10px] text-green-ink font-semibold">User Confirmed</span>
-          </div>
-          <p className="text-xs font-medium text-fg">
+            <span className="min-w-0">
+              <span className="block text-[15px] font-semibold text-fg">What Nuvia knows about you</span>
+              <span className="block text-xs text-muted truncate">Review, add or remove rules</span>
+            </span>
+          </span>
+          <ChevronRight className="w-4 h-4 text-subtle shrink-0" />
+        </button>
+
+        <div className="px-4 py-3 flex items-center justify-between gap-3 text-sm">
+          <span className="text-muted">Diet</span>
+          <span className="font-semibold text-fg text-right">
             {profile?.dietary_preference?.startsWith('pace:') ? 'Balanced / Halal' : profile?.dietary_preference || 'Balanced / Halal'}
-          </p>
+          </span>
         </div>
 
         {/* Cautious Learned Habits */}
-        <div className="p-3 rounded-2xl bg-fg/[0.03] border border-fg/[0.04] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-muted uppercase tracking-wider">
-              Identified Patterns
-            </span>
-            <span className="text-[10px] text-zinc-400 font-medium">Adaptive Memory</span>
-          </div>
-
-          <div className="space-y-1.5">
-            {customPreferences.length > 0 ? (
-              customPreferences.slice(0, 3).map((pref) => (
-                <div key={pref.id} className="flex items-start gap-2 text-xs text-zinc-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5 shrink-0" />
-                  <span className="leading-snug">{pref.text}</span>
-                </div>
-              ))
-            ) : (
-              <p className="text-xs text-muted italic">
-                Your personalization profile is still learning. Keep using Nuvia and your preferences will become more tailored.
-              </p>
-            )}
-          </div>
+        <div className="px-4 py-3.5">
+          {customPreferences.length > 0 ? (
+            <ul className="space-y-2">
+              {customPreferences.slice(0, 3).map((pref) => (
+                <li key={pref.id} className="flex items-start gap-2.5 text-[13px] text-fg-soft leading-snug">
+                  <span className="w-1.5 h-1.5 rounded-full bg-info mt-1.5 shrink-0" aria-hidden="true" />
+                  <span>{pref.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[13px] text-muted leading-relaxed">
+              Nuvia is still learning. Keep logging and its suggestions will fit you better.
+            </p>
+          )}
+          <p className="mt-3 text-xs text-subtle">What you tell Nuvia always beats what it guesses.</p>
         </div>
-      </div>
-
-      {/* Control Trigger Callout */}
-      <div className="p-2.5 rounded-xl bg-app/30 border border-fg/[0.04] flex items-center gap-2 text-xs">
-        <Info className="w-3.5 h-3.5 text-blue-ink shrink-0" />
-        <span className="text-[11px] text-zinc-400">Explicit user corrections always override AI assumptions.</span>
       </div>
 
       {/* ============================================================ */}
@@ -169,36 +144,36 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
         ariaLabel="AI personalization memory"
         contentClassName="space-y-4"
         title={
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-[10px] bg-accent/15 text-green-ink flex items-center justify-center shrink-0">
-              <Brain className="w-4 h-4" />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-info/20 text-blue-ink">
+              <Brain className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-fg leading-snug">AI Personalization Memory</h3>
-              <p className="text-[11px] text-muted">Review and control what Nuvia learns about you</p>
+              <h3 className="text-base font-bold text-fg leading-snug">What Nuvia knows about you</h3>
+              <p className="text-xs text-muted">Used for meal and workout suggestions</p>
             </div>
           </div>
         }
       >
         {resetNotice && (
-          <div className="p-2.5 rounded-[var(--radius-control)] bg-accent/15 border border-accent/30 text-green-ink text-xs font-semibold">
-            AI learned memory has been reset to default.
+          <div className="p-3.5 rounded-2xl bg-success/25 text-activity-ink text-[13px] font-semibold">
+            Memory reset to the starting rules.
           </div>
         )}
 
         {/* Active rules */}
         <div className="space-y-2">
-          <span className="text-[11px] font-bold text-muted uppercase tracking-wider block">
-            Active Personalization Rules
+          <span className="text-sm font-bold text-fg block">
+            Your rules
           </span>
           {customPreferences.length === 0 ? (
-            <p className="text-xs text-muted py-2">No rules yet. Add one below.</p>
+            <p className="text-[13px] text-muted py-2">No rules yet. Add one below.</p>
           ) : (
             <div className="space-y-2">
               {customPreferences.map((pref) => (
                 <div
                   key={pref.id}
-                  className="p-3 rounded-[var(--radius-control)] bg-elevated/50 border border-line flex items-center justify-between gap-3 text-xs"
+                  className="pl-4 pr-2 py-2 rounded-2xl bg-elevated flex items-center justify-between gap-3 text-[13px]"
                 >
                   <span className="text-fg-soft leading-snug">{pref.text}</span>
                   <button
@@ -206,9 +181,9 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
                     onClick={() => handleDeletePreference(pref.id)}
                     title="Remove preference"
                     aria-label={'Remove ' + pref.text}
-                    className="w-8 h-8 rounded-lg hover:bg-danger/15 text-muted hover:text-red-ink flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    className="w-10 h-10 rounded-full hover:bg-danger/15 text-muted hover:text-red-ink flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               ))}
@@ -217,9 +192,9 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
         </div>
 
         {/* Add a rule */}
-        <form onSubmit={handleAddPreference} className="space-y-2 pt-4 border-t border-line">
-          <label htmlFor="new-ai-rule" className="block text-[11px] font-bold text-muted uppercase tracking-wider">
-            Add Explicit Rule / Override
+        <form onSubmit={handleAddPreference} className="pt-4 border-t border-line/60">
+          <label htmlFor="new-ai-rule" className="block text-[13px] font-semibold text-fg-soft mb-1.5">
+            Add a rule
           </label>
           <div className="flex gap-2">
             <input
@@ -227,13 +202,13 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
               type="text"
               value={newPrefText}
               onChange={(e) => setNewPrefText(e.target.value)}
-              placeholder="e.g. Prefer Malaysian cuisine, no dairy after 8pm"
-              className="flex-1 min-w-0 h-11 px-3 rounded-[var(--radius-control)] bg-elevated/40 border border-line text-fg text-sm placeholder:text-subtle focus:outline-none focus:border-accent"
+              placeholder="e.g. No dairy after 8pm"
+              className="flex-1 min-w-0 h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base placeholder:text-subtle focus:outline-none focus:border-accent"
             />
             <button
               type="submit"
               disabled={!newPrefText.trim()}
-              className="h-11 px-4 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent text-sm font-extrabold transition-colors flex items-center gap-1 cursor-pointer"
+              className="px-4 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add</span>
@@ -242,19 +217,19 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
         </form>
 
         {/* Reset / Done */}
-        <div className="pt-4 flex items-center justify-between border-t border-line text-xs">
+        <div className="pt-4 flex items-center justify-between gap-3 border-t border-line/60 text-[13px]">
           <button
             type="button"
             onClick={handleResetPreferences}
-            className="text-red-ink hover:opacity-80 font-semibold flex items-center gap-1.5 transition-opacity cursor-pointer py-2"
+            className="text-red-ink hover:opacity-80 font-semibold flex items-center gap-1.5 transition-opacity cursor-pointer h-12"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset AI Memory</span>
+            <span>Reset memory</span>
           </button>
           <button
             type="button"
             onClick={() => setIsMemoryModalOpen(false)}
-            className="h-10 px-5 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg text-sm font-bold transition-colors cursor-pointer"
+            className="h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition-colors cursor-pointer px-8"
           >
             Done
           </button>

@@ -3,20 +3,16 @@
 import React, { useState } from 'react';
 import {
   Play,
-  CheckCircle2,
-  Calendar,
   Sparkles,
   ArrowRight,
-  Flame,
   Clock,
-  Dumbbell,
   Heart,
   RotateCcw,
   AlertCircle,
   Check,
-  X,
   Footprints,
 } from 'lucide-react';
+import { Card, ProgressBar } from '@/components/ui';
 import { NextTrainingAction, RescheduleProposal, AdaptiveScheduleChange } from '@/types/adaptive-training';
 import { DataService, getLocalDateString } from '@/lib/data-service';
 
@@ -111,7 +107,7 @@ export function NuviaNextActionCard({
     <div className="space-y-2">
       {/* ── UNDO BANNER ─────────────────────────────────────────────────── */}
       {undoAdaptationId && (
-        <div className="p-3 rounded-2xl bg-info/15 border border-info/30 flex items-center justify-between gap-2 text-xs text-fg animate-fadeIn">
+        <div className="p-3 pl-4 rounded-2xl bg-info/20 flex items-center justify-between gap-2 text-[13px] font-medium text-fg animate-fadeIn">
           <div className="flex items-center gap-2">
             <Check className="w-4 h-4 text-blue-ink" />
             <span>Plan updated successfully.</span>
@@ -120,7 +116,7 @@ export function NuviaNextActionCard({
             type="button"
             onClick={handleUndo}
             disabled={loading}
-            className="px-3 py-1 rounded-xl bg-fg/10 hover:bg-fg/20 text-blue-ink font-bold text-xs flex items-center gap-1 transition-colors"
+            className="h-10 px-3.5 rounded-[var(--radius-control)] bg-card text-blue-ink font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Undo</span>
@@ -132,97 +128,86 @@ export function NuviaNextActionCard({
 
       {/* 1. START WORKOUT */}
       {action.type === 'start_workout' && (
-        <div className="rounded-3xl p-5 bg-gradient-to-br from-card via-card dark:via-[#161E18] to-card dark:to-[#121814] border border-accent/30 shadow-xl shadow-black/10 dark:shadow-black/40 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-accent/20 text-green-ink border border-accent/30">
-              <Sparkles className="w-3 h-3" />
-              Next Recommended Step
+        <Card className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-info/20 text-blue-ink">
+              <Sparkles className="w-3.5 h-3.5" />
+              Up now
             </span>
-            <span className="text-xs font-semibold text-muted flex items-center gap-1">
+            <span className="text-xs font-semibold text-muted flex items-center gap-1 tabular-nums">
               <Clock className="w-3.5 h-3.5" />
               ~{action.durationMinutes} min
             </span>
           </div>
 
           <div>
-            <h3 className="text-xl font-extrabold text-fg tracking-tight">
+            <h3 className="text-xl font-extrabold text-fg tracking-tight leading-tight">
               {action.routineTitle}
             </h3>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
-              {action.reason} Focus: <strong className="text-fg">{action.focus}</strong> ({action.exerciseCount} exercises).
+            <p className="text-xs font-semibold text-muted mt-1">
+              {action.focus} · {action.exerciseCount} exercises
             </p>
+            <p className="text-[13px] text-fg-soft mt-2 leading-relaxed">{action.reason}</p>
           </div>
 
           <button
             type="button"
             onClick={() => (onActionClick ? onActionClick(action) : onStartWorkout?.(action.routineId))}
-            className="w-full py-3.5 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-extrabold text-sm transition-transform active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-accent/25 cursor-pointer"
+            className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-[transform,background-color] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Play className="w-4 h-4 fill-black" />
-            <span>Start Today’s Workout</span>
+            <Play className="w-4 h-4 fill-current" />
+            <span>Start today’s workout</span>
           </button>
-        </div>
+        </Card>
       )}
 
       {/* 2. CONTINUE WORKOUT (In-Progress or Partial) */}
       {action.type === 'continue_workout' && (
-        <div className="rounded-3xl p-5 bg-gradient-to-br from-card via-card dark:via-[#1D1A15] to-card dark:to-[#14120E] border border-warn/40 shadow-xl shadow-black/10 dark:shadow-black/40 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-warn/20 text-orange-ink border border-warn/30">
-              <Clock className="w-3 h-3" />
-              Resume Session ({action.percentage}%)
+        <Card className="p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-warn/25 text-orange-ink">
+              <Clock className="w-3.5 h-3.5" />
+              Unfinished
             </span>
-            <span className="text-xs text-muted font-semibold">
+            <span className="text-xs text-muted font-semibold tabular-nums">
               {action.remainingExercises} exercises left
             </span>
           </div>
 
           <div>
-            <h3 className="text-xl font-extrabold text-fg tracking-tight">
+            <h3 className="text-xl font-extrabold text-fg tracking-tight leading-tight">
               Continue {action.routineTitle}
             </h3>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
-              {action.reason}
-            </p>
+            <p className="text-[13px] text-fg-soft mt-1.5 leading-relaxed">{action.reason}</p>
           </div>
 
-          {/* Progress bar */}
-          <div className="w-full h-2 rounded-full bg-fg/10 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-warn to-accent transition-all duration-500 rounded-full"
-              style={{ width: `${Math.max(8, action.percentage)}%` }}
-            />
+          <div className="flex items-center gap-3">
+            <ProgressBar value={action.percentage} max={100} tone="activity" label="Workout progress" className="!h-2" />
+            <span className="text-xs font-bold text-fg tabular-nums">{action.percentage}%</span>
           </div>
 
           <button
             type="button"
             onClick={() => (onActionClick ? onActionClick(action) : onResumeWorkout?.(action.routineId))}
-            className="w-full py-3.5 px-4 rounded-2xl bg-warn hover:bg-warn text-black font-extrabold text-sm transition-transform active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-warn/25 cursor-pointer"
+            className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-[transform,background-color] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
           >
-            <Play className="w-4 h-4 fill-black" />
-            <span>Resume Workout</span>
+            <Play className="w-4 h-4 fill-current" />
+            <span>Resume workout</span>
           </button>
-        </div>
+        </Card>
       )}
 
       {/* 3. RECOVERY DAY */}
       {action.type === 'recovery' && (
-        <div className="rounded-3xl p-5 bg-card border border-fg/[0.08] shadow-xl shadow-black/10 dark:shadow-black/40 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-sky-400/15 text-sky-400 border border-sky-400/30">
-              <Heart className="w-3 h-3" />
-              Recovery Window
+        <Card className="p-5 space-y-3">
+          <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-info/20 text-blue-ink">
+              <Heart className="w-3.5 h-3.5" />
+              Recovery day
             </span>
-            <span className="text-xs text-muted">Active Rest</span>
-          </div>
 
           <div>
-            <h3 className="text-lg font-bold text-fg tracking-tight">
-              Physical Recovery &amp; Rebuilding
-            </h3>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
-              {action.reason}
-            </p>
+            <h3 className="text-lg font-bold text-fg tracking-tight">Rest and rebuild</h3>
+            <p className="text-[13px] text-fg-soft mt-1 leading-relaxed">{action.reason}</p>
           </div>
 
           {action.suggestedActivities && action.suggestedActivities.length > 0 && (
@@ -230,61 +215,55 @@ export function NuviaNextActionCard({
               {action.suggestedActivities.map((act, i) => (
                 <span
                   key={i}
-                  className="px-3 py-1.5 rounded-xl bg-fg/[0.05] border border-fg/[0.06] text-xs text-fg-soft font-medium"
+                  className="px-3 py-2 rounded-full bg-elevated text-xs text-fg-soft font-medium"
                 >
                   {act}
                 </span>
               ))}
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {/* 4. OPTIONAL ACTIVITY / CARDIO */}
       {action.type === 'optional_activity' && (
-        <div className="rounded-3xl p-5 bg-gradient-to-br from-card to-card dark:to-[#171C20] border border-sky-400/30 shadow-xl shadow-black/10 dark:shadow-black/40 space-y-3.5">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-sky-400/15 text-sky-400 border border-sky-400/30">
-              <Footprints className="w-3 h-3" />
-              Optional Movement
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-activity/25 text-activity-ink">
+              <Footprints className="w-3.5 h-3.5" />
+              Optional movement
             </span>
-            <span className="text-xs text-muted">
+            <span className="text-xs font-semibold text-muted tabular-nums">
               ~{action.suggestedDurationMinutes} min
             </span>
           </div>
 
           <div>
-            <h3 className="text-lg font-bold text-fg tracking-tight">
-              {action.activityType}
-            </h3>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
-              {action.reason}
-            </p>
+            <h3 className="text-lg font-bold text-fg tracking-tight">{action.activityType}</h3>
+            <p className="text-[13px] text-fg-soft mt-1 leading-relaxed">{action.reason}</p>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* 5. RESCHEDULE PROPOSAL (MISSED WORKOUT REVIEW) */}
       {action.type === 'reschedule' && (
-        <div className="rounded-3xl p-5 bg-gradient-to-br from-card via-card dark:via-[#20181A] to-card dark:to-[#171214] border border-danger/40 shadow-xl shadow-black/10 dark:shadow-black/40 space-y-4 animate-fadeIn">
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-danger/20 text-red-ink border border-danger/30">
-              <AlertCircle className="w-3 h-3" />
-              Schedule Adaptation
+        <Card className="p-5 space-y-4 animate-fadeIn">
+          <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-warn/25 text-orange-ink">
+              <AlertCircle className="w-3.5 h-3.5" />
+              Missed session
             </span>
-            <span className="text-xs text-muted">Action Needed</span>
-          </div>
 
           <div>
             <h3 className="text-lg font-bold text-fg tracking-tight">
               {action.proposal.routine_title} was missed
             </h3>
-            <p className="text-xs text-muted mt-1 leading-relaxed">
+            <p className="text-[13px] text-fg-soft mt-1 leading-relaxed">
               {action.proposal.reason} {action.proposal.recovery_analysis}
             </p>
             {action.proposal.conflict_warning && (
-              <p className="text-xs text-orange-ink mt-1.5 font-medium">
-                ⚠️ {action.proposal.conflict_warning}
+              <p className="text-[13px] text-orange-ink mt-2 font-medium flex items-start gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
+                <span>{action.proposal.conflict_warning}</span>
               </p>
             )}
           </div>
@@ -303,10 +282,10 @@ export function NuviaNextActionCard({
                     handleApplyReschedule(action.proposal, action.proposal.from_date, 'cancel_workout');
                   }
                 }}
-                className={`w-full py-3 px-4 rounded-2xl text-xs font-bold transition-all text-left flex items-center justify-between ${
+                className={`w-full min-h-12 py-2.5 px-4 rounded-[var(--radius-control)] text-sm transition-[transform,background-color] active:scale-[0.98] text-left flex items-center justify-between gap-3 cursor-pointer disabled:opacity-50 ${
                   opt.action === 'move'
-                    ? 'bg-fg text-app hover:bg-fg/85'
-                    : 'bg-fg/10 hover:bg-fg/15 text-fg border border-fg/10'
+                    ? 'bg-accent text-on-accent hover:bg-accent-hover font-bold'
+                    : 'bg-elevated hover:bg-elevated-2 text-fg font-semibold'
                 }`}
               >
                 <span>{opt.label}</span>
@@ -314,7 +293,7 @@ export function NuviaNextActionCard({
               </button>
             ))}
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

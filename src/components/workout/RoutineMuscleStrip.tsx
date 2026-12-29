@@ -53,9 +53,9 @@ export function RoutineMuscleStrip({ exercises, logs }: { exercises: RoutineExer
   if (groups.length === 0) return null;
 
   return (
-    <div className="space-y-2">
-      <span className="text-[11px] font-bold uppercase tracking-wider text-muted block px-1">Muscles in this workout</span>
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1" role="list">
+    <section className="space-y-3" aria-label="Muscles in this workout">
+      <h2 className="text-sm font-bold text-fg">Muscles in this workout</h2>
+      <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 [scrollbar-width:none]" role="list">
         {groups.map(({ group, sets, muscles }) => {
           const percent = recovery.get(group)?.percent ?? 100;
           const view: AnatomyView = BACK_VIEW.includes(group) ? 'back' : 'front';
@@ -64,17 +64,17 @@ export function RoutineMuscleStrip({ exercises, logs }: { exercises: RoutineExer
             <div
               key={group}
               role="listitem"
-              className="shrink-0 w-[84px] rounded-[var(--radius-card)] bg-card border border-line/60 p-2 flex flex-col items-center text-center"
+              className="shrink-0 w-[92px] rounded-2xl bg-card border border-line/60 px-2 py-3 flex flex-col items-center text-center"
             >
               <div className="relative">
                 <AnatomyFigure
                   view={view}
                   className="w-10 h-20"
                   label={`${group}, ${percent}% recovered`}
-                  fillFor={(id) => (muscles.has(id) ? recoveryColor(percent) || 'color-mix(in srgb, var(--theme-fg) 55%, var(--theme-card))' : null)}
+                  fillFor={(id) => (muscles.has(id) ? recoveryColor(percent) || 'var(--theme-accent)' : null)}
                 />
                 <span
-                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 rounded-full text-[10px] font-extrabold tabular-nums border-2 border-card"
+                  className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 rounded-full text-[11px] font-bold tabular-nums border-2 border-card"
                   style={{
                     backgroundColor: recoveryColor(percent) || 'var(--theme-elevated)',
                     color: fresh ? 'var(--theme-fg)' : 'var(--theme-on-accent)',
@@ -83,13 +83,13 @@ export function RoutineMuscleStrip({ exercises, logs }: { exercises: RoutineExer
                   {percent}%
                 </span>
               </div>
-              <span className="mt-2 text-[11px] font-bold text-fg leading-tight">{group}</span>
-              <span className="text-[10px] text-subtle">{sets} sets</span>
+              <span className="mt-2.5 text-xs font-bold text-fg leading-tight">{group}</span>
+              <span className="text-[11px] text-muted mt-0.5 tabular-nums">{sets} sets</span>
             </div>
           );
         })}
       </div>
-      <p className="text-[10px] text-subtle px-1">Percent = how recovered each muscle group is now.</p>
-    </div>
+      <p className="text-xs text-muted">The percentage shows how recovered each muscle group is now.</p>
+    </section>
   );
 }

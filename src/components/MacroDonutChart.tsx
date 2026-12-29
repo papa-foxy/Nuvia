@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PieChart, Activity, Flame, ShieldAlert, Sparkles } from 'lucide-react';
+import { Card, ProgressBar, SegmentedControl } from '@/components/ui';
 
 interface MacroDonutChartProps {
   calories: number;
@@ -43,24 +43,32 @@ export function MacroDonutChart({
 
   // SVG circular arc calculation for Donut
   const size = 180;
-  const strokeWidth = 20;
+  const strokeWidth = 18;
   const center = size / 2;
   const radius = center - strokeWidth;
   const circumference = 2 * Math.PI * radius;
 
-  // Offsets for 3 macro segments
-  const proteinDash = (proteinPct / 100) * circumference;
-  const carbsDash = (carbsPct / 100) * circumference;
-  const fatDash = (fatPct / 100) * circumference;
-
-  const proteinOffset = 0;
-  const carbsOffset = -proteinDash;
-  const fatOffset = -(proteinDash + carbsDash);
+  // One arc per macro, inset so the round caps leave a small gap between arcs.
+  const hasMacros = proteinCals + carbsCals + fatCals > 0;
+  const macroRows = [
+    { key: 'protein' as const, label: 'Protein', grams: protein, target: proteinTarget, cals: proteinCals, pct: proteinPct, color: 'var(--theme-protein)', dot: 'bg-protein', active: 'bg-protein/15' },
+    { key: 'carbs' as const, label: 'Carbs', grams: carbs, target: carbsTarget, cals: carbsCals, pct: carbsPct, color: 'var(--theme-carbs)', dot: 'bg-carbs', active: 'bg-carbs/15' },
+    { key: 'fat' as const, label: 'Fat', grams: fat, target: fatTarget, cals: fatCals, pct: fatPct, color: 'var(--theme-fat)', dot: 'bg-fat', active: 'bg-fat/15' },
+  ];
+  const isSingle = macroRows.filter((m) => m.pct > 0).length === 1;
+  const inset = isSingle ? 0 : strokeWidth + 4;
+  const arcs = macroRows.map((m, i) => {
+    const length = (m.pct / 100) * circumference;
+    const start = macroRows.slice(0, i).reduce((sum, p) => sum + (p.pct / 100) * circumference, 0);
+    // A sliver too short for two caps becomes a dot in the middle of its share.
+    const dash = Math.max(0.01, length - inset);
+    return { ...m, dash, offset: -(start + (length - dash) / 2) };
+  });
 
   // Concentric Rings calculation (Apple Watch style)
-  const ring1Radius = 72; // Calories
-  const ring2Radius = 54; // Protein
-  const ring3Radius = 36; // Exercise
+  const ring1Radius = 80; // Calories
+  const ring2Radius = 64; // Protein
+  const ring3Radius = 48; // Exercise
   const ringWidth = 12;
 
   const calCompletion = Math.min(1.5, calories / Math.max(1, calorieTarget));
@@ -71,315 +79,162 @@ export function MacroDonutChart({
   const ring2Circumference = 2 * Math.PI * ring2Radius;
   const ring3Circumference = 2 * Math.PI * ring3Radius;
 
+  const rings = [
+    { key: 'calories', label: 'Calories', detail: `${calories.toLocaleString()} / ${calorieTarget.toLocaleString()} kcal`, value: calCompletion, radius: ring1Radius, length: ring1Circumference, color: 'var(--theme-calories)', dot: 'bg-calories', tint: 'bg-calories/15', ink: 'text-calories-ink' },
+    { key: 'protein', label: 'Protein', detail: `${protein} / ${proteinTarget} g`, value: proteinCompletion, radius: ring2Radius, length: ring2Circumference, color: 'var(--theme-protein)', dot: 'bg-protein', tint: 'bg-protein/15', ink: 'text-protein-ink' },
+    { key: 'exercise', label: 'Exercise', detail: `${exerciseMinutes} / ${exerciseTarget} min`, value: exCompletion, radius: ring3Radius, length: ring3Circumference, color: 'var(--theme-activity)', dot: 'bg-activity', tint: 'bg-activity/15', ink: 'text-activity-ink' },
+  ];
+
   return (
-    <div className="ios-card p-4 space-y-4">
+    <Card className="p-4">
       {/* Header & Mode Switch */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-            Nutrition & Activity Balance
-          </h3>
-          <p className="text-sm font-bold text-fg mt-0.5">
-            {chartMode === 'macros' ? 'Macronutrient Split' : 'Daily Goal Rings'}
-          </p>
-        </div>
-
-        <div className="flex bg-fg/5 p-0.5 rounded-lg border border-fg/5">
-          <button
-            onClick={() => setChartMode('macros')}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all ${
-              chartMode === 'macros'
-                ? 'bg-fg/15 text-fg shadow-sm'
-                : 'text-zinc-400 hover:text-fg'
-            }`}
-          >
-            Macros
-          </button>
-          <button
-            onClick={() => setChartMode('rings')}
-            className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all ${
-              chartMode === 'rings'
-                ? 'bg-fg/15 text-fg shadow-sm'
-                : 'text-zinc-400 hover:text-fg'
-            }`}
-          >
-            Rings
-          </button>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-bold text-fg min-w-0">
+          {chartMode === 'macros' ? 'Macro split' : 'Goal rings'}
+        </h3>
+        <SegmentedControl
+          ariaLabel="Chart type"
+          className="w-[152px] shrink-0"
+          options={[
+            { value: 'macros', label: 'Macros' },
+            { value: 'rings', label: 'Rings' },
+          ]}
+          value={chartMode}
+          onChange={setChartMode}
+        />
       </div>
 
-      {/* Chart Center Area */}
-      <div className="flex flex-col sm:flex-row items-center justify-around gap-4 py-1">
-        {/* SVG Graphic */}
-        <div className="relative flex items-center justify-center">
-          {chartMode === 'macros' ? (
-            <svg width={size} height={size} className="transform -rotate-90">
-              {/* Background Track */}
-              <circle
-                cx={center}
-                cy={center}
-                r={radius}
-                fill="transparent"
-                stroke="color-mix(in srgb, var(--theme-fg) 6%, transparent)"
-                strokeWidth={strokeWidth}
-              />
-
-              {/* Protein Arc (Emerald) */}
-              <circle
-                cx={center}
-                cy={center}
-                r={radius}
-                fill="transparent"
-                stroke="var(--theme-accent)"
-                strokeWidth={hoveredMacro === 'protein' ? strokeWidth + 3 : strokeWidth}
-                strokeDasharray={`${proteinDash} ${circumference}`}
-                strokeDashoffset={proteinOffset}
-                strokeLinecap="round"
-                className="transition-all duration-500 cursor-pointer"
-                onMouseEnter={() => setHoveredMacro('protein')}
-                onMouseLeave={() => setHoveredMacro(null)}
-              />
-
-              {/* Carbs Arc (Amber) */}
-              <circle
-                cx={center}
-                cy={center}
-                r={radius}
-                fill="transparent"
-                stroke="var(--theme-warn)"
-                strokeWidth={hoveredMacro === 'carbs' ? strokeWidth + 3 : strokeWidth}
-                strokeDasharray={`${carbsDash} ${circumference}`}
-                strokeDashoffset={carbsOffset}
-                strokeLinecap="round"
-                className="transition-all duration-500 cursor-pointer"
-                onMouseEnter={() => setHoveredMacro('carbs')}
-                onMouseLeave={() => setHoveredMacro(null)}
-              />
-
-              {/* Fat Arc (Rose) */}
-              <circle
-                cx={center}
-                cy={center}
-                r={radius}
-                fill="transparent"
-                stroke="#FF375F"
-                strokeWidth={hoveredMacro === 'fat' ? strokeWidth + 3 : strokeWidth}
-                strokeDasharray={`${fatDash} ${circumference}`}
-                strokeDashoffset={fatOffset}
-                strokeLinecap="round"
-                className="transition-all duration-500 cursor-pointer"
-                onMouseEnter={() => setHoveredMacro('fat')}
-                onMouseLeave={() => setHoveredMacro(null)}
-              />
-            </svg>
-          ) : (
-            /* Apple Watch Rings Graphic */
-            <svg width={size} height={size} className="transform -rotate-90">
-              {/* Ring 1 Track - Calories */}
-              <circle
-                cx={center}
-                cy={center}
-                r={ring1Radius}
-                fill="transparent"
-                stroke="rgba(255, 59, 48, 0.15)"
-                strokeWidth={ringWidth}
-              />
-              <circle
-                cx={center}
-                cy={center}
-                r={ring1Radius}
-                fill="transparent"
-                stroke="var(--theme-danger)"
-                strokeWidth={ringWidth}
-                strokeDasharray={ring1Circumference}
-                strokeDashoffset={ring1Circumference * (1 - Math.min(1, calCompletion))}
-                strokeLinecap="round"
-                className="transition-all duration-700"
-              />
-
-              {/* Ring 2 Track - Protein */}
-              <circle
-                cx={center}
-                cy={center}
-                r={ring2Radius}
-                fill="transparent"
-                stroke="rgba(48, 209, 88, 0.15)"
-                strokeWidth={ringWidth}
-              />
-              <circle
-                cx={center}
-                cy={center}
-                r={ring2Radius}
-                fill="transparent"
-                stroke="var(--theme-accent)"
-                strokeWidth={ringWidth}
-                strokeDasharray={ring2Circumference}
-                strokeDashoffset={ring2Circumference * (1 - Math.min(1, proteinCompletion))}
-                strokeLinecap="round"
-                className="transition-all duration-700"
-              />
-
-              {/* Ring 3 Track - Exercise */}
-              <circle
-                cx={center}
-                cy={center}
-                r={ring3Radius}
-                fill="transparent"
-                stroke="rgba(0, 122, 255, 0.15)"
-                strokeWidth={ringWidth}
-              />
-              <circle
-                cx={center}
-                cy={center}
-                r={ring3Radius}
-                fill="transparent"
-                stroke="var(--theme-info)"
-                strokeWidth={ringWidth}
-                strokeDasharray={ring3Circumference}
-                strokeDashoffset={ring3Circumference * (1 - Math.min(1, exCompletion))}
-                strokeLinecap="round"
-                className="transition-all duration-700"
-              />
-            </svg>
-          )}
-
-          {/* Center Graphic Details */}
-          <div className="absolute flex flex-col items-center justify-center text-center pointer-events-none">
-            {chartMode === 'macros' ? (
-              <>
-                <span className="text-2xl font-bold tracking-tight text-fg leading-none">
-                  {calories.toLocaleString()}
-                </span>
-                <span className="text-[10px] text-zinc-400 mt-0.5">kcal logged</span>
-                <span className="text-[9px] text-green-ink font-medium mt-0.5">
-                  {protein}g protein
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="text-xl font-bold tracking-tight text-fg leading-none">
-                  {Math.round(calCompletion * 100)}%
-                </span>
-                <span className="text-[10px] text-zinc-400 mt-0.5">daily goal</span>
-              </>
+      {/* Chart */}
+      <div className="relative mt-4 mx-auto flex items-center justify-center" style={{ width: size, height: size }}>
+        {chartMode === 'macros' ? (
+          <svg
+            width={size}
+            height={size}
+            className="-rotate-90"
+            role="img"
+            aria-label={
+              hasMacros
+                ? `Calories by macro: ${macroRows.map((m) => `${m.label} ${m.pct}%`).join(', ')}`
+                : 'No macros logged'
+            }
+          >
+            {/* Track: only when there is nothing to show */}
+            {!hasMacros && (
+              <circle cx={center} cy={center} r={radius} fill="none" stroke="var(--theme-elevated)" strokeWidth={strokeWidth} />
             )}
-          </div>
-        </div>
+            {hasMacros &&
+              arcs
+                .filter((a) => a.pct > 0)
+                .map((a) => (
+                  <circle
+                    key={a.key}
+                    cx={center}
+                    cy={center}
+                    r={radius}
+                    fill="none"
+                    stroke={a.color}
+                    strokeWidth={hoveredMacro === a.key ? strokeWidth + 3 : strokeWidth}
+                    strokeDasharray={`${a.dash} ${circumference}`}
+                    strokeDashoffset={a.offset}
+                    strokeLinecap="round"
+                    className="transition-all duration-300 cursor-pointer"
+                    onMouseEnter={() => setHoveredMacro(a.key)}
+                    onMouseLeave={() => setHoveredMacro(null)}
+                  />
+                ))}
+          </svg>
+        ) : (
+          <svg
+            width={size}
+            height={size}
+            className="-rotate-90"
+            role="img"
+            aria-label={`Daily goals: ${rings.map((r) => `${r.label} ${Math.round(r.value * 100)}%`).join(', ')}`}
+          >
+            {rings.map((r) => (
+              <React.Fragment key={r.key}>
+                <circle cx={center} cy={center} r={r.radius} fill="none" stroke={r.color} strokeOpacity={0.2} strokeWidth={ringWidth} />
+                {r.value > 0 && (
+                  <circle
+                    cx={center}
+                    cy={center}
+                    r={r.radius}
+                    fill="none"
+                    stroke={r.color}
+                    strokeWidth={ringWidth}
+                    strokeDasharray={r.length}
+                    strokeDashoffset={r.length * (1 - Math.min(1, r.value))}
+                    strokeLinecap="round"
+                    className="transition-[stroke-dashoffset] duration-700"
+                  />
+                )}
+              </React.Fragment>
+            ))}
+          </svg>
+        )}
 
-        {/* Legend / Metrics Grid */}
-        <div className="flex-1 w-full space-y-2">
+        {/* Center */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
           {chartMode === 'macros' ? (
             <>
-              {/* Protein */}
-              <div
-                onMouseEnter={() => setHoveredMacro('protein')}
-                onMouseLeave={() => setHoveredMacro(null)}
-                className={`p-2 rounded-xl transition-all border flex items-center justify-between ${
-                  hoveredMacro === 'protein'
-                    ? 'bg-accent/15 border-accent/30'
-                    : 'bg-fg/[0.03] border-fg/5'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-accent shadow-sm shadow-emerald-500/50" />
-                  <div>
-                    <span className="text-xs font-semibold text-fg block">Protein</span>
-                    <span className="text-[10px] text-zinc-400">{protein}g / {proteinTarget}g target</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-green-ink">{proteinPct}%</span>
-                  <span className="text-[10px] text-zinc-500 block">{proteinCals} kcal</span>
-                </div>
-              </div>
-
-              {/* Carbs */}
-              <div
-                onMouseEnter={() => setHoveredMacro('carbs')}
-                onMouseLeave={() => setHoveredMacro(null)}
-                className={`p-2 rounded-xl transition-all border flex items-center justify-between ${
-                  hoveredMacro === 'carbs'
-                    ? 'bg-warn/15 border-warn/30'
-                    : 'bg-fg/[0.03] border-fg/5'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-warn shadow-sm shadow-orange-500/50" />
-                  <div>
-                    <span className="text-xs font-semibold text-fg block">Carbs</span>
-                    <span className="text-[10px] text-zinc-400">{carbs}g / {carbsTarget}g target</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-orange-ink">{carbsPct}%</span>
-                  <span className="text-[10px] text-zinc-500 block">{carbsCals} kcal</span>
-                </div>
-              </div>
-
-              {/* Fat */}
-              <div
-                onMouseEnter={() => setHoveredMacro('fat')}
-                onMouseLeave={() => setHoveredMacro(null)}
-                className={`p-2 rounded-xl transition-all border flex items-center justify-between ${
-                  hoveredMacro === 'fat'
-                    ? 'bg-[#FF375F]/15 border-[#FF375F]/30'
-                    : 'bg-fg/[0.03] border-fg/5'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#FF375F] shadow-sm shadow-pink-500/50" />
-                  <div>
-                    <span className="text-xs font-semibold text-fg block">Fats</span>
-                    <span className="text-[10px] text-zinc-400">{fat}g / {fatTarget}g target</span>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-pink-ink">{fatPct}%</span>
-                  <span className="text-[10px] text-zinc-500 block">{fatCals} kcal</span>
-                </div>
-              </div>
+              <span className="text-[28px] font-extrabold tracking-tight text-fg leading-none tabular-nums">
+                {calories.toLocaleString()}
+              </span>
+              <span className="mt-1 text-xs font-semibold text-muted">kcal eaten</span>
             </>
           ) : (
             <>
-              {/* Calories Ring Legend */}
-              <div className="p-2 rounded-xl bg-fg/[0.03] border border-fg/5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-danger shadow-sm shadow-red-500/50" />
-                  <div>
-                    <span className="text-xs font-semibold text-fg block">Calories</span>
-                    <span className="text-[10px] text-zinc-400">{calories} / {calorieTarget} kcal</span>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-red-ink">{Math.round(calCompletion * 100)}%</span>
-              </div>
-
-              {/* Protein Ring Legend */}
-              <div className="p-2 rounded-xl bg-fg/[0.03] border border-fg/5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-accent shadow-sm shadow-emerald-500/50" />
-                  <div>
-                    <span className="text-xs font-semibold text-fg block">Protein Target</span>
-                    <span className="text-[10px] text-zinc-400">{protein}g / {proteinTarget}g</span>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-green-ink">{Math.round(proteinCompletion * 100)}%</span>
-              </div>
-
-              {/* Exercise Ring Legend */}
-              <div className="p-2 rounded-xl bg-fg/[0.03] border border-fg/5 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-info shadow-sm shadow-blue-500/50" />
-                  <div>
-                    <span className="text-xs font-semibold text-fg block">Exercise Time</span>
-                    <span className="text-[10px] text-zinc-400">{exerciseMinutes}m / {exerciseTarget}m</span>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-blue-ink">{Math.round(exCompletion * 100)}%</span>
-              </div>
+              <span className="text-xl font-extrabold tracking-tight text-fg leading-none tabular-nums">
+                {Math.round(calCompletion * 100)}%
+              </span>
+              <span className="mt-1 text-[11px] font-semibold text-muted">kcal goal</span>
             </>
           )}
         </div>
       </div>
-    </div>
+
+      {/* Legend */}
+      {chartMode === 'macros' ? (
+        <div className="mt-4 -mx-2 space-y-1">
+          {macroRows.map((m) => (
+            <div
+              key={m.key}
+              onMouseEnter={() => setHoveredMacro(m.key)}
+              onMouseLeave={() => setHoveredMacro(null)}
+              className={`px-2 py-2 rounded-2xl transition-colors ${hoveredMacro === m.key ? m.active : ''}`}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="flex items-center gap-2 text-sm font-semibold text-fg">
+                  <span className={`w-2.5 h-2.5 rounded-full ${m.dot}`} aria-hidden="true" />
+                  {m.label}
+                </span>
+                <span className="text-xs text-muted tabular-nums">
+                  <span className="text-sm font-bold text-fg">{m.grams}</span> / {m.target} g
+                </span>
+              </div>
+              <ProgressBar value={m.grams} max={m.target} tone={m.key} label={m.label} className="mt-2" />
+              <p className="mt-1.5 text-[11px] text-subtle tabular-nums">
+                {hasMacros ? `${m.pct}% of macro calories · ${Math.round(m.cals)} kcal` : 'Nothing logged yet'}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="mt-4 space-y-2">
+          {rings.map((r) => (
+            <div key={r.key} className={`px-3 py-2.5 rounded-2xl flex items-center justify-between gap-3 ${r.tint}`}>
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${r.dot}`} aria-hidden="true" />
+                <div className="min-w-0">
+                  <span className="block text-sm font-semibold text-fg">{r.label}</span>
+                  <span className="block text-xs text-muted tabular-nums">{r.detail}</span>
+                </div>
+              </div>
+              <span className={`text-sm font-bold tabular-nums shrink-0 ${r.ink}`}>{Math.round(r.value * 100)}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }

@@ -25,15 +25,15 @@ function CopyRow({ label, value, secret = false }: { label: string; value: strin
     }
   };
   return (
-    <div className="rounded-[var(--radius-control)] border border-line bg-elevated/40 p-3 flex items-center gap-3">
+    <div className="rounded-2xl bg-elevated p-3 flex items-center gap-3">
       <div className="min-w-0 flex-1">
-        <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted">{label}</p>
-        <p className="mt-0.5 text-xs font-semibold text-fg truncate font-mono">{shown}</p>
+        <p className="text-xs font-semibold text-muted">{label}</p>
+        <p className="mt-0.5 text-[13px] font-semibold text-fg truncate font-mono">{shown}</p>
       </div>
       <button
         type="button"
         onClick={copy}
-        className="h-9 px-3 rounded-[10px] bg-fg text-app text-xs font-extrabold flex items-center gap-1.5 shrink-0 cursor-pointer"
+        className="h-10 px-3.5 rounded-[12px] bg-accent text-on-accent text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
         aria-label={`Copy ${label}`}
       >
         {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
@@ -46,12 +46,12 @@ function CopyRow({ label, value, secret = false }: { label: string; value: strin
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="w-6 h-6 rounded-full bg-accent text-on-accent text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
+      <span className="w-7 h-7 rounded-full bg-accent/25 text-green-ink text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
         {n}
       </span>
       <div className="min-w-0 space-y-1">
         <p className="text-sm font-bold text-fg">{title}</p>
-        <div className="text-xs text-fg-soft leading-relaxed space-y-1">{children}</div>
+        <div className="text-[13px] text-fg-soft leading-relaxed space-y-1">{children}</div>
       </div>
     </li>
   );
@@ -96,16 +96,16 @@ export function HealthSyncConnect() {
       <button
           type="button"
           onClick={open}
-          className="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-fg/[0.03] transition-colors cursor-pointer"
+          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
         >
           <span className="flex items-center gap-3 min-w-0">
-            <IntegrationIcon app="adidas" badge="apple-health" size={34} />
+            <IntegrationIcon app="adidas" badge="apple-health" size={40} />
             <span className="min-w-0">
-              <span className="block text-sm font-bold text-fg">Connect adidas Running</span>
-              <span className="block text-[11px] text-muted truncate">Auto-import runs through Apple Health</span>
+              <span className="block text-[15px] font-semibold text-fg">Connect adidas Running</span>
+              <span className="block text-xs text-muted truncate">Auto-import runs through Apple Health</span>
             </span>
           </span>
-          <ChevronRight className="w-4 h-4 text-muted shrink-0" />
+          <ChevronRight className="w-4 h-4 text-subtle shrink-0" />
         </button>
 
       <NuviaBottomSheet
@@ -115,11 +115,11 @@ export function HealthSyncConnect() {
         ariaLabel="Connect adidas Running"
         contentClassName="space-y-5"
         title={
-          <div className="flex items-center gap-2">
-            <IntegrationIcon app="adidas" badge="apple-health" size={34} label="adidas Running and Apple Health" />
+          <div className="flex items-center gap-3">
+            <IntegrationIcon app="adidas" badge="apple-health" size={40} label="adidas Running and Apple Health" />
             <div>
               <h3 className="text-base font-bold text-fg leading-snug">Connect adidas Running</h3>
-              <p className="text-[11px] text-muted">adidas Running → Apple Health → Shortcut → Nuvia</p>
+              <p className="text-xs text-muted">adidas Running → Apple Health → Shortcut → Nuvia</p>
             </div>
           </div>
         }
@@ -130,7 +130,7 @@ export function HealthSyncConnect() {
         </p>
 
         {!signedIn ? (
-          <div className="rounded-[var(--radius-control)] border border-line bg-elevated/40 p-3 text-xs text-fg-soft">
+          <div className="rounded-2xl bg-elevated p-3 text-xs text-fg-soft">
             Sign in to your Nuvia account to get your personal key. The demo profile can&apos;t receive workouts.
           </div>
         ) : keyState.status === 'ready' ? (
@@ -138,24 +138,24 @@ export function HealthSyncConnect() {
             <CopyRow label="Your key (keep private)" value={keyState.token} secret />
             <CopyRow label="Import URL" value={keyState.endpoint} />
             <CopyRow label="Test URL (saves nothing)" value={`${keyState.endpoint}?dryRun=1`} />
-            <p className="flex items-start gap-1.5 text-[11px] text-muted leading-relaxed">
+            <p className="flex items-start gap-1.5 text-xs text-muted leading-relaxed">
               <KeyRound className="w-3.5 h-3.5 shrink-0 mt-px" />
               The key can only add workouts to your account. It can&apos;t read your data.
             </p>
           </div>
         ) : keyState.status === 'error' ? (
-          <div className="rounded-[var(--radius-control)] border border-danger/40 bg-danger/10 p-3 text-xs font-semibold text-red-ink flex items-center justify-between gap-3">
+          <div className="rounded-2xl bg-danger/20 p-3.5 text-xs font-semibold text-red-ink flex items-center justify-between gap-3">
             <span>{keyState.message}</span>
-            <button type="button" onClick={loadKey} className="underline cursor-pointer shrink-0">
+            <button type="button" onClick={loadKey} className="h-10 -my-2 px-2 cursor-pointer shrink-0 font-bold">
               Retry
             </button>
           </div>
         ) : (
-          <div className="h-[150px] rounded-[var(--radius-control)] bg-elevated/50 animate-pulse" aria-label="Loading your key" />
+          <div className="h-[150px] rounded-[var(--radius-control)] bg-elevated animate-pulse" aria-label="Loading your key" />
         )}
 
-        <div className="pt-4 border-t border-line">
-          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Set up the Shortcut (once)</p>
+        <div className="pt-4 border-t border-line/60">
+          <p className="text-sm font-bold text-fg">Set up the Shortcut (once)</p>
           <ol className="mt-3 space-y-4">
             <Step n={1} title="Create the automation">
               <p>
@@ -181,7 +181,7 @@ export function HealthSyncConnect() {
                 <code className="font-mono text-fg">Bearer</code> + a space + your key.
               </p>
               <p>Request Body: <b>JSON</b>. Add Text fields, each set to <b>Repeat Item</b> and then tap it to pick the detail:</p>
-              <div className="pl-2 border-l-2 border-line space-y-0.5">
+              <div className="pl-3 border-l-2 border-line space-y-0.5">
                 {field('start', 'Start Date (Date Format: ISO 8601)')}
                 {field('end', 'End Date (Date Format: ISO 8601)')}
                 {field('type', 'Type')}
@@ -199,7 +199,7 @@ export function HealthSyncConnect() {
           </ol>
         </div>
 
-        <p className="flex items-start gap-1.5 text-[11px] text-muted leading-relaxed pb-2">
+        <p className="flex items-start gap-1.5 text-xs text-muted leading-relaxed pb-2">
           <Link2 className="w-3.5 h-3.5 shrink-0 mt-px" />
           Make sure adidas Running is allowed to write workouts: Health app → your profile → Apps → adidas Running.
         </p>

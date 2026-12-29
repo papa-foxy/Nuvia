@@ -1,19 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  Circle,
-  ArrowRight,
-  XCircle,
-  Calendar,
-  Sparkles,
-  Info,
-  Clock,
-  Dumbbell,
-  Heart,
-  ChevronRight,
-} from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
+import { SectionHeader } from '@/components/ui';
 import { WeeklyDayPlan } from '@/types/adaptive-training';
 
 interface WeeklyAdaptationStripProps {
@@ -40,26 +29,47 @@ export function WeeklyAdaptationStrip({
   const getStatusIcon = (status: WeeklyDayPlan['statusBadge']) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle2 className="w-3.5 h-3.5 text-green-ink" />;
+        return (
+          <span className="w-5 h-5 rounded-full bg-success text-on-accent flex items-center justify-center">
+            <Check className="w-3 h-3 stroke-[3]" />
+          </span>
+        );
       case 'partial':
-        return <div className="w-2.5 h-2.5 rounded-full bg-warn" />;
+        return <span className="w-2.5 h-2.5 rounded-full bg-warn" />;
       case 'missed':
-        return <XCircle className="w-3.5 h-3.5 text-red-ink" />;
+        return (
+          <span className="w-5 h-5 rounded-full bg-danger/25 text-red-ink flex items-center justify-center">
+            <X className="w-3 h-3 stroke-[3]" />
+          </span>
+        );
       case 'adapted':
-        return <ArrowRight className="w-3.5 h-3.5 text-blue-ink" />;
+        return (
+          <span className="w-5 h-5 rounded-full bg-info/25 text-blue-ink flex items-center justify-center">
+            <ArrowRight className="w-3 h-3 stroke-[3]" />
+          </span>
+        );
       case 'planned':
-        return <div className="w-2.5 h-2.5 rounded-full border border-fg/60" />;
+        return <span className="w-2.5 h-2.5 rounded-full border-2 border-accent" />;
       case 'rest':
       default:
-        return <div className="w-1.5 h-1.5 rounded-full bg-fg/20" />;
+        return <span className="w-1.5 h-1.5 rounded-full bg-elevated-2" />;
     }
   };
 
+  // Nothing to show until the week has loaded: no empty card.
+  if (effectiveDays.length === 0) return null;
+
   return (
-    <div className="space-y-2">
+    <section className="space-y-3" aria-label="This week">
+      <SectionHeader
+        title="This week"
+        action={onOpenWeeklyReport ? 'Weekly report' : undefined}
+        onAction={onOpenWeeklyReport}
+      />
+
       {/* ── 7-DAY PILL STRIP ────────────────────────────────────────────── */}
-      <div className="ios-card p-3">
-        <div className="flex items-center justify-between gap-1">
+      <div className="ios-card p-2">
+        <div className="grid grid-cols-7 gap-1">
           {effectiveDays.map((day) => {
             const isSelected = activeDay?.date === day.date;
             return (
@@ -67,31 +77,21 @@ export function WeeklyAdaptationStrip({
                 key={day.date}
                 type="button"
                 onClick={() => handleDayTap(day)}
-                className={`flex-1 flex flex-col items-center py-2 px-1 rounded-2xl transition-all cursor-pointer ${
-                  day.isToday
-                    ? isSelected
-                      ? 'bg-accent/25 border border-accent'
-                      : 'bg-accent/15 border border-accent/40'
-                    : isSelected
-                    ? 'bg-fg/15 border border-fg/25'
-                    : 'hover:bg-fg/[0.04]'
-                }`}
+                aria-pressed={isSelected}
+                aria-label={`${day.dayName}, ${day.statusBadge}`}
+                className={`min-w-0 flex flex-col items-center pt-2.5 pb-2 rounded-2xl transition-colors cursor-pointer ${
+                  day.isToday ? 'bg-accent/20' : isSelected ? 'bg-elevated' : 'hover:bg-elevated/60'
+                } ${isSelected ? 'ring-2 ring-inset ring-accent' : ''}`}
               >
-                <span
-                  className={`text-[10px] font-bold uppercase tracking-wider ${
-                    day.isToday ? 'text-green-ink' : 'text-muted'
-                  }`}
-                >
+                <span className={`text-[11px] font-semibold ${day.isToday ? 'text-green-ink' : 'text-muted'}`}>
                   {day.dayShort}
                 </span>
 
-                <span className="text-xs font-extrabold text-fg mt-0.5">
+                <span className="text-sm font-bold text-fg mt-0.5 tabular-nums">
                   {parseInt(day.date.split('-')[2], 10)}
                 </span>
 
-                <div className="mt-2 h-4 flex items-center justify-center">
-                  {getStatusIcon(day.statusBadge)}
-                </div>
+                <span className="mt-1.5 h-5 flex items-center justify-center">{getStatusIcon(day.statusBadge)}</span>
               </button>
             );
           })}
@@ -100,35 +100,37 @@ export function WeeklyAdaptationStrip({
 
       {/* ── SELECTED DAY DETAIL INSET ────────────────────────────────────── */}
       {activeDay && (
-        <div className="p-3.5 rounded-2xl bg-card border border-fg/[0.08] shadow-lg animate-fadeIn text-xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-fg flex items-center gap-1.5">
-              <span>{activeDay.dayName}</span>
-              <span className="text-muted font-normal">({activeDay.date})</span>
+        <div className="p-4 rounded-2xl bg-card border border-line/60 animate-fadeIn space-y-1.5" role="status">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-fg">
+              {activeDay.dayName}
+              <span className="ml-1.5 text-xs text-muted font-medium tabular-nums">{activeDay.date}</span>
             </span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold capitalize ${
                 activeDay.statusBadge === 'completed'
-                  ? 'bg-accent/15 text-green-ink border border-accent/30'
+                  ? 'bg-success/25 text-activity-ink'
                   : activeDay.statusBadge === 'partial'
-                  ? 'bg-warn/15 text-orange-ink border border-warn/30'
+                  ? 'bg-warn/25 text-orange-ink'
                   : activeDay.statusBadge === 'adapted'
-                  ? 'bg-info/15 text-blue-ink border border-info/30'
+                  ? 'bg-info/20 text-blue-ink'
                   : activeDay.statusBadge === 'missed'
-                  ? 'bg-danger/15 text-red-ink border border-danger/30'
-                  : 'bg-fg/10 text-fg'
+                  ? 'bg-danger/20 text-red-ink'
+                  : activeDay.statusBadge === 'planned'
+                  ? 'bg-accent/20 text-green-ink'
+                  : 'bg-elevated text-fg-soft'
               }`}
             >
               {activeDay.statusBadge}
             </span>
           </div>
 
-          <p className="text-muted leading-relaxed">
+          <p className="text-[13px] text-muted leading-relaxed">
             {activeDay.displayText}
             {activeDay.adaptationReason && ` · ${activeDay.adaptationReason}`}
           </p>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -2,10 +2,68 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
+import { ProgressBar, ProgressRing } from '@/components/ui';
 
 interface LandingViewProps {
   onStartOnboarding: () => void;
   onEnterDashboard: () => void;
+}
+
+const PRIMARY_BUTTON =
+  'w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition active:scale-[0.98] cursor-pointer disabled:bg-elevated disabled:text-muted disabled:cursor-not-allowed disabled:active:scale-100';
+const LABEL = 'block text-sm font-semibold text-fg-soft mb-1.5';
+const FIELD =
+  'w-full h-12 px-4 text-base rounded-[var(--radius-control)] bg-elevated border border-line text-fg placeholder:text-subtle focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/40 transition-shadow';
+const CODE_FIELD =
+  'w-full h-14 text-center tracking-[0.4em] tabular-nums font-bold text-2xl rounded-[var(--radius-control)] bg-elevated border border-line text-fg placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/40 transition-shadow';
+const QUIET_LINK = 'h-10 text-xs font-semibold text-muted hover:text-fg transition-colors cursor-pointer';
+const ACCENT_LINK =
+  'h-10 text-xs font-semibold text-green-ink hover:underline disabled:text-muted disabled:no-underline cursor-pointer disabled:cursor-default';
+
+const PREVIEW_MACROS = [
+  { label: 'Protein', grams: 82, target: 120, tone: 'protein', dot: 'bg-protein' },
+  { label: 'Carbs', grams: 135, target: 210, tone: 'carbs', dot: 'bg-carbs' },
+  { label: 'Fat', grams: 41, target: 64, tone: 'fat', dot: 'bg-fat' },
+] as const;
+
+/** Decorative sample of the Home summary. Hidden when the screen is too short for it. */
+function DayPreview() {
+  return (
+    <div
+      aria-hidden="true"
+      className="ios-card p-4 mb-6 select-none pointer-events-none [@media(max-height:640px)]:hidden"
+    >
+      <p className="text-[11px] font-semibold text-muted mb-2.5">Example day</p>
+      <div className="flex items-center gap-5">
+        <ProgressRing
+          value={1240}
+          max={1900}
+          size={104}
+          stroke={11}
+          label="Example"
+          from="var(--theme-calories)"
+          to="var(--theme-calories-2)"
+        >
+          <span className="text-xl font-extrabold tracking-tight text-fg tabular-nums leading-none">1,240</span>
+          <span className="text-[11px] text-muted mt-1">kcal</span>
+        </ProgressRing>
+        <div className="flex-1 min-w-0 space-y-2.5">
+          {PREVIEW_MACROS.map((m) => (
+            <div key={m.label}>
+              <div className="flex items-center justify-between text-xs mb-1">
+                <span className="flex items-center gap-1.5 text-muted font-medium">
+                  <span className={`w-2 h-2 rounded-full ${m.dot}`} />
+                  {m.label}
+                </span>
+                <span className="font-bold text-fg tabular-nums">{m.grams} g</span>
+              </div>
+              <ProgressBar value={m.grams} max={m.target} tone={m.tone} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingViewProps) {
@@ -179,32 +237,29 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
   };
 
   return (
-    <div data-theme="dark" className="relative min-h-screen w-full bg-app text-fg overflow-hidden flex flex-col justify-between">
-      {/* Ambient background with glowing emerald waves & dot matrix */}
-      <div
-        className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat"
-        style={{
-          backgroundImage: "url('/onboarding-bg.webp'), url('/onboarding-bg.png')",
-        }}
-      >
-        {/* Soft vignette/gradient overlay for contrast */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/30 to-black/65 backdrop-blur-[1px]" />
-      </div>
+    <div
+      className="relative w-full bg-app text-fg overflow-y-auto overflow-x-hidden overscroll-contain"
+      style={{
+        // The page itself never scrolls, so this screen does when a phone is very short.
+        height: 'var(--sheet-viewport-h, 100dvh)',
+      }}
+    >
+      <div aria-hidden="true" className="ambient fixed inset-0 pointer-events-none z-0" />
 
       {/* Main Container */}
       <div
-        className="relative z-10 w-full max-w-md mx-auto min-h-screen flex flex-col justify-between px-6"
+        className="relative z-10 w-full max-w-md mx-auto min-h-full flex flex-col px-6"
         style={{
-          paddingTop: 'max(40px, var(--screen-top))',
-          paddingBottom: 'max(40px, calc(env(safe-area-inset-bottom, 0px) + 16px))',
+          paddingTop: 'calc(var(--screen-top) + 16px)',
+          paddingBottom: 'max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px))',
         }}
       >
         {/* Top Brand Mark */}
-        <div className="pt-2 flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5">
           <img
             src="/icon.png"
             alt="Nuvia Logo"
-            className="w-8 h-8 rounded-xl shadow-lg shadow-emerald-500/25 border border-emerald-400/20"
+            className="w-10 h-10 rounded-xl shadow-lg shadow-accent/30"
           />
           <span className="text-xl font-bold tracking-tight text-fg">
             Nuvia
@@ -212,41 +267,35 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
         </div>
 
         {/* Hero Body */}
-        <div className="my-auto py-12 space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400/90 flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            Intelligent Nutrition &amp; Fitness
-          </p>
-          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-fg leading-tight">
-            Your Health,<br />
-            <span className="bg-gradient-to-r from-white via-emerald-200 to-emerald-400 bg-clip-text text-transparent">
-              Smarter.
-            </span>
+        <div className="my-auto py-5">
+          <DayPreview />
+          <h1 className="text-[32px] sm:text-4xl [@media(max-height:700px)]:text-[28px] font-extrabold tracking-tight text-fg leading-[1.15] text-balance">
+            Track your food and fitness in one place
           </h1>
-          <p className="text-sm text-[#A1A1A6] leading-relaxed max-w-xs font-normal">
-            Track what you eat with a photo or natural prompt, record movement, and let Nuvia provide clear, actionable daily nutrition advice.
+          <p className="mt-3 text-base text-fg-soft leading-relaxed">
+            Snap a photo or describe your meal, log your workouts, and get clear advice every day.
           </p>
         </div>
 
         {/* Action Buttons */}
-        <div className="space-y-3 pb-4">
+        <div className="space-y-2.5">
           <button
             onClick={() => openModal('signup')}
-            className="w-full py-4 rounded-full bg-fg hover:bg-fg/85 text-app font-bold text-sm transition-all shadow-xl shadow-fg/10 active:scale-[0.98]"
+            className={PRIMARY_BUTTON}
           >
             Get Started
           </button>
 
           <button
             onClick={() => openModal('login')}
-            className="w-full py-4 rounded-full bg-black/40 hover:bg-black/60 text-white font-semibold text-sm transition-colors border border-fg/15 backdrop-blur-md"
+            className="w-full h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 border border-line text-fg font-semibold text-sm transition active:scale-[0.98] cursor-pointer"
           >
             Log In
           </button>
 
           <button
             onClick={onStartOnboarding}
-            className="w-full py-2.5 text-center text-xs text-muted hover:text-emerald-400 transition-colors font-medium"
+            className="w-full h-10 text-center text-xs text-muted hover:text-fg transition-colors font-semibold cursor-pointer"
           >
             Or preview onboarding as guest →
           </button>
@@ -255,12 +304,20 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
 
       {/* Modal */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-sm bg-[#0E1511]/95 border border-emerald-500/20 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl shadow-emerald-950/60 backdrop-blur-2xl animate-slideUp">
-            
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-title"
+            className="w-full max-w-md sm:max-w-sm overflow-y-auto overscroll-contain bg-card border border-line/60 rounded-t-[28px] sm:rounded-[28px] px-5 pt-6 soft-card animate-slideUp"
+            style={{
+              maxHeight: 'calc(var(--sheet-viewport-h, 100dvh) - var(--screen-top))',
+              paddingBottom: 'max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px))',
+            }}
+          >
             {/* Header */}
-            <div className="mb-4">
-              <h3 className="text-lg font-bold text-fg mb-1">
+            <div className="mb-5">
+              <h3 id="auth-title" className="text-[22px] leading-tight font-extrabold tracking-tight text-fg mb-1.5">
                 {showAuthModal === 'signup'
                   ? otpStep === 'verify'
                     ? 'Verify Your Email'
@@ -271,7 +328,7 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                     : 'Reset Password'
                   : 'Welcome Back'}
               </h3>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted leading-relaxed break-words">
                 {showAuthModal === 'signup'
                   ? otpStep === 'verify'
                     ? `Enter the 6-digit code sent to ${email}`
@@ -285,18 +342,22 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
             </div>
 
             {errorMsg && (
-              <div className="mb-3.5 p-3 rounded-xl bg-danger/10 border border-danger/20 text-xs text-red-ink">
+              <div
+                role="alert"
+                className="mb-4 p-3 rounded-[var(--radius-control)] bg-danger/20 text-sm font-medium text-red-ink break-words"
+              >
                 {errorMsg}
               </div>
             )}
 
             {successMsg && (
-              <div className="mb-3.5 p-3 rounded-xl bg-accent/10 border border-accent/20 text-xs text-green-ink">
+              <div
+                role="status"
+                className="mb-4 p-3 rounded-[var(--radius-control)] bg-success/20 text-sm font-medium text-activity-ink"
+              >
                 {successMsg}
               </div>
             )}
-
-
 
             {/* ======================================================= */}
             {/* 1. REGISTRATION (SIGN UP) FLOW                          */}
@@ -304,49 +365,52 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
             {showAuthModal === 'signup' && (
               <>
                 {otpStep === 'form' ? (
-                  <form onSubmit={handleRegisterSubmit} className="space-y-3">
+                  <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                        Full Name
+                      <label className={LABEL}>
+                        Full name
                       </label>
                       <input
                         type="text"
                         required
+                        aria-label="Full name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Syazwan"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface border border-fg/[0.06] text-fg focus:outline-none focus:border-accent"
+                        placeholder="Your name"
+                        className={FIELD}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                        Email Address
+                      <label className={LABEL}>
+                        Email address
                       </label>
                       <input
                         type="email"
                         required
+                        aria-label="Email address"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface border border-fg/[0.06] text-fg focus:outline-none focus:border-accent"
+                        className={FIELD}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                        Create Password
+                      <label className={LABEL}>
+                        Create password
                       </label>
                       <input
                         type="password"
                         required
                         minLength={6}
+                        aria-label="Create password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface border border-fg/[0.06] text-fg focus:outline-none focus:border-accent"
+                        className={FIELD}
                       />
-                      <p className="text-[11px] text-subtle mt-1">
+                      <p className="text-xs text-subtle mt-1.5">
                         Must be at least 6 characters long.
                       </p>
                     </div>
@@ -354,7 +418,7 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full mt-2 py-3.5 rounded-full bg-accent hover:bg-accent-hover text-on-accent font-semibold text-sm transition-colors"
+                      className={PRIMARY_BUTTON}
                     >
                       {loading ? 'Sending code...' : 'Continue & Verify Email'}
                     </button>
@@ -362,8 +426,8 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                 ) : (
                   <form onSubmit={handleVerifyRegisterOtp} className="space-y-4">
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5 text-center">
-                        6-Digit Verification Code
+                      <label className={LABEL}>
+                        6-digit verification code
                       </label>
                       <input
                         type="text"
@@ -372,29 +436,30 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                         maxLength={6}
                         required
                         autoFocus
+                        aria-label="6-digit verification code"
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         placeholder="123456"
-                        className="w-full text-center tracking-[0.4em] font-mono text-2xl py-3 rounded-2xl bg-surface border border-fg/[0.1] text-fg focus:outline-none focus:border-accent"
+                        className={CODE_FIELD}
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={loading || otpCode.length !== 6}
-                      className="w-full py-3.5 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-semibold text-sm transition-colors"
+                      className={PRIMARY_BUTTON}
                     >
                       {loading ? 'Verifying...' : 'Verify & Complete Registration'}
                     </button>
 
-                    <div className="flex items-center justify-between text-xs pt-1">
+                    <div className="flex items-center justify-between">
                       <button
                         type="button"
                         onClick={() => {
                           setOtpStep('form');
                           setErrorMsg('');
                         }}
-                        className="text-muted hover:text-fg"
+                        className={QUIET_LINK}
                       >
                         Change Details
                       </button>
@@ -403,7 +468,7 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                         type="button"
                         disabled={resendCooldown > 0 || loading}
                         onClick={(e) => handleRegisterSubmit(e)}
-                        className="text-green-ink hover:underline disabled:text-muted font-medium"
+                        className={ACCENT_LINK}
                       >
                         {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend Code'}
                       </button>
@@ -417,30 +482,31 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
             {/* 2. LOGIN FLOW (EMAIL & PASSWORD ONLY)                    */}
             {/* ======================================================= */}
             {showAuthModal === 'login' && (
-              <form onSubmit={handlePasswordLogin} className="space-y-3">
+              <form onSubmit={handlePasswordLogin} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                    Email Address
+                  <label className={LABEL}>
+                    Email address
                   </label>
                   <input
                     type="email"
                     required
+                    aria-label="Email address"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface border border-fg/[0.06] text-fg focus:outline-none focus:border-accent"
+                    className={FIELD}
                   />
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-sm font-semibold text-fg-soft">
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={() => openModal('forgot_password')}
-                      className="text-xs text-green-ink hover:underline"
+                      className={`${ACCENT_LINK} -my-2.5`}
                     >
                       Forgot password?
                     </button>
@@ -448,17 +514,18 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                   <input
                     type="password"
                     required
+                    aria-label="Password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface border border-fg/[0.06] text-fg focus:outline-none focus:border-accent"
+                    className={FIELD}
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full mt-2 py-3.5 rounded-full bg-accent hover:bg-accent-hover text-on-accent font-semibold text-sm transition-colors"
+                  className={PRIMARY_BUTTON}
                 >
                   {loading ? 'Signing in...' : 'Sign In'}
                 </button>
@@ -471,34 +538,35 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
             {showAuthModal === 'forgot_password' && (
               <>
                 {otpStep === 'form' ? (
-                  <form onSubmit={handleSendResetCode} className="space-y-3">
+                  <form onSubmit={handleSendResetCode} className="space-y-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                        Email Address
+                      <label className={LABEL}>
+                        Email address
                       </label>
                       <input
                         type="email"
                         required
+                        aria-label="Email address"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@example.com"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface border border-fg/[0.06] text-fg focus:outline-none focus:border-accent"
+                        className={FIELD}
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full mt-2 py-3.5 rounded-full bg-accent hover:bg-accent-hover text-on-accent font-semibold text-sm transition-colors"
+                      className={PRIMARY_BUTTON}
                     >
                       {loading ? 'Sending code...' : 'Send Reset Code'}
                     </button>
                   </form>
                 ) : (
-                  <form onSubmit={handleVerifyAndResetPassword} className="space-y-3">
+                  <form onSubmit={handleVerifyAndResetPassword} className="space-y-3.5">
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5 text-center">
-                        6-Digit Reset Code
+                      <label className={LABEL}>
+                        6-digit reset code
                       </label>
                       <input
                         type="text"
@@ -507,44 +575,46 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                         maxLength={6}
                         required
                         autoFocus
+                        aria-label="6-digit reset code"
                         value={otpCode}
                         onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         placeholder="123456"
-                        className="w-full text-center tracking-[0.4em] font-mono text-2xl py-3 rounded-2xl bg-surface border border-fg/[0.1] text-fg focus:outline-none focus:border-accent"
+                        className={CODE_FIELD}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                        New Password
+                      <label className={LABEL}>
+                        New password
                       </label>
                       <input
                         type="password"
                         required
                         minLength={6}
+                        aria-label="New password"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-surface border border-fg/[0.06] text-fg focus:outline-none focus:border-accent"
+                        className={FIELD}
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={loading || otpCode.length !== 6 || newPassword.length < 6}
-                      className="w-full mt-2 py-3.5 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-semibold text-sm transition-colors"
+                      className={PRIMARY_BUTTON}
                     >
                       {loading ? 'Resetting...' : 'Save New Password & Sign In'}
                     </button>
 
-                    <div className="flex items-center justify-between text-xs pt-1">
+                    <div className="flex items-center justify-between">
                       <button
                         type="button"
                         onClick={() => {
                           setOtpStep('form');
                           setErrorMsg('');
                         }}
-                        className="text-muted hover:text-fg"
+                        className={QUIET_LINK}
                       >
                         Change Email
                       </button>
@@ -553,7 +623,7 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
                         type="button"
                         disabled={resendCooldown > 0 || loading}
                         onClick={(e) => handleSendResetCode(e)}
-                        className="text-green-ink hover:underline disabled:text-muted font-medium"
+                        className={ACCENT_LINK}
                       >
                         {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend Code'}
                       </button>
@@ -564,13 +634,13 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
             )}
 
             {/* Modal Bottom Switchers */}
-            <div className="mt-5 pt-3 border-t border-fg/[0.06] flex items-center justify-between text-xs">
+            <div className="mt-4 pt-2 border-t border-line/60 flex items-center justify-between">
               <button
                 type="button"
                 onClick={() =>
                   openModal(showAuthModal === 'login' ? 'signup' : 'login')
                 }
-                className="text-muted hover:text-fg"
+                className={ACCENT_LINK}
               >
                 {showAuthModal === 'login'
                   ? 'Need an account? Sign up'
@@ -580,7 +650,7 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
               <button
                 type="button"
                 onClick={() => setShowAuthModal(null)}
-                className="text-muted hover:text-fg"
+                className={QUIET_LINK}
               >
                 Cancel
               </button>

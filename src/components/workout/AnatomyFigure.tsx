@@ -40,9 +40,9 @@ const BADGE_AT: Record<AnatomyView, Partial<Record<MuscleId, [number, number]>>>
 };
 
 const MUSCLE_SET = new Set<string>(MUSCLE_IDS);
-// Mixed from the text colour so muscles stay visible in both themes.
-const NEUTRAL = 'color-mix(in srgb, var(--theme-fg) 24%, var(--theme-card))';
-const NON_MUSCLE = 'color-mix(in srgb, var(--theme-fg) 13%, var(--theme-card))';
+// Mixed from the muted text colour so muscles stay visible, and calm, in both themes.
+export const NEUTRAL_MUSCLE = 'color-mix(in srgb, var(--theme-muted) 34%, var(--theme-card))';
+const NON_MUSCLE = 'color-mix(in srgb, var(--theme-muted) 18%, var(--theme-card))';
 
 interface AnatomyFigureProps {
   view: AnatomyView;
@@ -88,7 +88,7 @@ export function AnatomyFigure({ view, fillFor, selected, onSelect, describe, bad
         }
         const id = slug as MuscleId;
         const isSelected = selected === id;
-        const fill = fillFor(id) || NEUTRAL;
+        const fill = fillFor(id) || NEUTRAL_MUSCLE;
         return (
           <g
             key={slug}

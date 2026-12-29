@@ -78,7 +78,7 @@ export function IntentProposalCard({
 
   if (appliedAdaptationId) {
     return (
-      <div className="p-3.5 rounded-2xl bg-info/15 border border-info/30 text-xs text-fg flex items-center justify-between gap-3 animate-fadeIn">
+      <div className="p-3 pl-4 rounded-2xl bg-info/20 text-[13px] font-medium text-fg flex items-center justify-between gap-3 animate-fadeIn">
         <div className="flex items-center gap-2">
           <Check className="w-4 h-4 text-blue-ink" />
           <span>Plan updated based on your intent.</span>
@@ -87,7 +87,7 @@ export function IntentProposalCard({
           type="button"
           onClick={handleUndo}
           disabled={loading}
-          className="px-3 py-1 rounded-xl bg-fg/10 hover:bg-fg/20 text-blue-ink font-bold text-xs flex items-center gap-1 transition-colors"
+          className="h-10 px-3.5 rounded-[var(--radius-control)] bg-card text-blue-ink font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3 h-3" />
           <span>Undo</span>
@@ -97,19 +97,20 @@ export function IntentProposalCard({
   }
 
   return (
-    <div className="p-4 rounded-2xl bg-gradient-to-br from-card to-card dark:to-[#121A15] border border-emerald-500/30 text-xs space-y-3 shadow-lg animate-fadeIn">
+    <div className="ios-card p-4 text-[13px] space-y-3 animate-fadeIn">
       <div className="flex items-center justify-between">
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-          <Sparkles className="w-3 h-3" />
-          Proposed Plan Adaptation
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-info/20 text-blue-ink">
+          <Sparkles className="w-3.5 h-3.5" />
+          Suggested plan change
         </span>
         {(onDismiss || onReject) && (
           <button
             type="button"
             onClick={onReject || onDismiss}
-            className="text-muted hover:text-fg p-1"
+            aria-label="Dismiss"
+            className="w-10 h-10 -my-2 -mr-2 rounded-full flex items-center justify-center text-muted hover:text-fg cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -144,14 +145,14 @@ export function IntentProposalCard({
                 onDismiss?.();
               }
             }}
-            className={`w-full py-2.5 px-3.5 rounded-xl font-bold text-xs flex items-center justify-between transition-all ${
+            className={`w-full min-h-11 py-2.5 px-4 rounded-[var(--radius-control)] text-[13px] text-left flex items-center justify-between gap-3 active:scale-[0.98] transition-[transform,background-color] cursor-pointer disabled:opacity-50 ${
               opt.action === 'move'
-                ? 'bg-fg text-app hover:bg-fg/85'
-                : 'bg-fg/10 hover:bg-fg/15 text-fg border border-fg/10'
+                ? 'bg-accent text-on-accent hover:bg-accent-hover font-bold'
+                : 'bg-elevated hover:bg-elevated-2 text-fg font-semibold'
             }`}
           >
             <span>{opt.label}</span>
-            <ArrowRight className="w-3 h-3 shrink-0" />
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </button>
         ))}
       </div>

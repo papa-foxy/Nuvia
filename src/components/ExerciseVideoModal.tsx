@@ -33,45 +33,28 @@ export function ExerciseVideoModal({
   return (
     // Same placement as the shared bottom sheet: above the nav, below the status bar.
     <div
-      className="fixed inset-x-0 top-0 z-[45] bg-black/75 backdrop-blur-sm flex items-end justify-center animate-fadeIn"
+      className="fixed inset-x-0 top-0 z-[45] bg-black/40 backdrop-blur-sm flex items-end justify-center animate-fadeIn"
       style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
     >
-      <div className="w-full max-w-lg bg-card border-t border-x border-fg/[0.12] rounded-t-[28px] overflow-hidden shadow-2xl animate-slideUp flex flex-col max-h-[var(--sheet-max-h)]">
+      <div className="w-full max-w-lg bg-card border-t border-x border-line/60 rounded-t-[28px] overflow-hidden shadow-2xl animate-slideUp flex flex-col max-h-[var(--sheet-max-h)]">
         {/* Modal Header */}
-        <div className="p-4 sm:p-5 flex items-start justify-between border-b border-fg/[0.08] bg-surface">
-          <div className="flex items-center gap-3 pr-2">
-            <ExerciseThumbnail
-              exercise={exercise}
-              aspectRatio="1/1"
-              rounded="rounded-xl"
-              className="w-11 h-11 shrink-0"
-            />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent/15 text-green-ink border border-accent/20">
-                  {exercise.target_muscle}
-                </span>
-                <span className="text-xs text-muted font-medium">
-                  {exercise.sets} sets × {exercise.reps}
-                </span>
-              </div>
-              <h3 className="text-base font-bold text-fg mt-0.5 leading-snug">
-                {exercise.name}
-              </h3>
-            </div>
+        <div className="p-5 pb-4 flex items-center gap-3 shrink-0">
+          <ExerciseThumbnail exercise={exercise} aspectRatio="1/1" className="w-12 h-12 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-bold text-fg leading-snug line-clamp-2">{exercise.name}</h3>
+            <p className="text-xs text-muted mt-0.5 tabular-nums">
+              {exercise.target_muscle} · {exercise.sets} sets × {exercise.reps}
+            </p>
           </div>
 
-          <button
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg transition-colors shrink-0"
-          >
+          <button type="button" onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg shrink-0 transition-colors cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Video Player or Fallback */}
         {hasVideo && !videoFailed ? (
-          <div className="relative w-full aspect-video bg-app flex items-center justify-center overflow-hidden border-b border-fg/[0.06]">
+          <div className="relative w-full aspect-video bg-elevated flex items-center justify-center overflow-hidden shrink-0">
             {/* We use an invisible overlay to detect iframe load failures */}
             <iframe
               key={targetVideoId}
@@ -85,24 +68,24 @@ export function ExerciseVideoModal({
           </div>
         ) : (
           /* Fallback: show exercise description / instructions when video unavailable */
-          <div className="border-b border-fg/[0.06] bg-app/40 px-5 py-6 space-y-3">
+          <div className="mx-5 p-4 rounded-2xl bg-elevated space-y-3">
             {videoFailed && (
-              <div className="flex items-center gap-2 text-orange-ink text-xs mb-2">
+              <div className="flex items-center gap-2 text-orange-ink text-[13px] font-medium">
                 <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>Video unavailable — showing exercise guide instead.</span>
+                <span>This video is unavailable. Here is a short guide instead.</span>
               </div>
             )}
             {!hasVideo && (
-              <div className="flex items-center gap-2 text-muted text-xs mb-2">
+              <div className="flex items-center gap-2 text-muted text-[13px]">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>No video linked for this custom exercise.</span>
               </div>
             )}
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted uppercase tracking-wider">
+              <p className="text-sm font-bold text-fg">
                 How to perform
               </p>
-              <p className="text-sm text-fg leading-relaxed">
+              <p className="text-sm text-fg-soft leading-relaxed">
                 {exercise.notes || `Perform ${exercise.sets} sets of ${exercise.reps} with proper form and controlled movement. Focus on your ${exercise.target_muscle.toLowerCase()} muscles throughout the entire range of motion.`}
               </p>
               {exercise.rest_seconds && (
@@ -115,41 +98,35 @@ export function ExerciseVideoModal({
         )}
 
         {/* Action Bar & Details */}
-        <div className="p-4 sm:p-5 space-y-4 bg-card overflow-y-auto">
-          {/* External YouTube Link (only if video exists) */}
-          {hasVideo && (
-            <div className="flex items-center justify-between gap-3 bg-surface p-3 rounded-2xl border border-fg/[0.06]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#FF0000]/15 text-[#FF0000] flex items-center justify-center">
-                  <Play className="w-4 h-4 fill-[#FF0000]" />
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-fg">YouTube Tutorial</p>
-                  <p className="text-[10px] text-muted">HD exercise form &amp; technique</p>
-                </div>
-              </div>
-
-              <a
-                href={youtubeWatchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-fg/[0.08] hover:bg-fg/[0.15] text-fg text-xs font-medium transition-colors"
-              >
-                <span>Open in YouTube</span>
-                <ExternalLink className="w-3.5 h-3.5 text-muted" />
-              </a>
-            </div>
+        <div className="p-5 space-y-3 overflow-y-auto">
+          {exercise.notes && hasVideo && !videoFailed && (
+            <p className="text-[13px] text-fg-soft leading-relaxed">
+              <span className="font-semibold text-fg">Setup: </span>
+              {exercise.notes}
+            </p>
           )}
 
-          {exercise.notes && (
-            <div className="text-xs text-[#A1A1A6] bg-elevated/50 px-3.5 py-2.5 rounded-xl border border-fg/[0.04]">
-              <span className="font-semibold text-fg">Focus / Setup: </span>
-              {exercise.notes}
-            </div>
+          {/* External YouTube Link (only if video exists) */}
+          {hasVideo && (
+            <a
+              href={youtubeWatchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-3 p-3 rounded-2xl bg-elevated hover:bg-elevated-2 transition-colors"
+            >
+              <span className="w-10 h-10 rounded-xl bg-danger/25 text-red-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                <Play className="w-4 h-4 fill-current" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-fg">Open in YouTube</span>
+                <span className="block text-xs text-muted">Watch it full screen</span>
+              </span>
+              <ExternalLink className="w-4 h-4 text-muted shrink-0" />
+            </a>
           )}
 
           {/* Buttons */}
-          <div className="pt-1 flex items-center gap-3">
+          <div className="pt-1 flex items-center gap-2">
             {onCompleteExercise && (
               <button
                 type="button"
@@ -157,17 +134,17 @@ export function ExerciseVideoModal({
                   onCompleteExercise(exercise);
                   onClose();
                 }}
-                className="flex-1 py-3 px-4 rounded-full bg-accent hover:bg-accent-hover text-on-accent font-semibold text-xs transition-colors flex items-center justify-center gap-2"
+                className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Mark Completed &amp; Log</span>
+                <span>Mark done and log</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={onClose}
-              className="py-3 px-5 rounded-full bg-elevated hover:bg-elevated-2 text-fg font-medium text-xs transition-colors"
+              className={`h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition-colors cursor-pointer ${onCompleteExercise ? 'px-6' : 'flex-1'}`}
             >
               Close
             </button>

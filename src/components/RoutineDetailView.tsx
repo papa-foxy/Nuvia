@@ -7,26 +7,17 @@ import {
   Play,
   Pause,
   CheckCircle2,
-  Circle,
   Flame,
-  Clock,
-  Dumbbell,
   Trash2,
   Award,
-  Sparkles,
-  ExternalLink,
   Minus,
   Plus,
-  RotateCcw,
   Pencil,
   Copy,
   RefreshCw,
   Info,
-  Calendar,
   Check,
-  Weight,
   History,
-  TrendingUp,
 } from 'lucide-react';
 import { WorkoutRoutine, RoutineExercise, LoggedSet, ExercisePerformance, RoutineWorkoutStats } from '@/types/routine';
 import { ExerciseVideoModal } from './ExerciseVideoModal';
@@ -37,6 +28,7 @@ import { useAuth } from '@/lib/auth-context';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import { RoutineMuscleStrip } from './workout/RoutineMuscleStrip';
 import type { ExerciseLog } from '@/types/database';
+import { Card, ProgressBar, Skeleton } from './ui';
 import { cleanActivityTitle } from '@/lib/activity-utils';
 import {
   NuviaCache,
@@ -586,28 +578,24 @@ export function RoutineDetailView({
   // =========================================================================
   if (viewMode === 'overview') {
     return (
-      <div className="flex-1 flex flex-col pb-28 px-4 pt-3 w-full max-w-md mx-auto space-y-4 animate-fadeIn">
+      <div className="flex-1 flex flex-col pb-28 px-5 pt-3 w-full max-w-md mx-auto space-y-5 animate-fadeIn">
         {/* Navigation & Action Bar */}
-        <div className="flex items-center justify-between pt-1">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-1 text-xs font-semibold text-muted hover:text-fg transition-colors py-1.5 px-2.5 rounded-xl bg-fg/[0.06] hover:bg-fg/[0.12]"
-          >
+        <div className="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onClick={onBack} className="h-10 pl-2.5 pr-3.5 rounded-full bg-card border border-line/60 flex items-center gap-1.5 text-[13px] font-semibold text-fg-soft hover:text-fg transition-colors cursor-pointer">
             <ArrowLeft className="w-4 h-4" />
-            <span>Plans</span>
+            <span>Routines</span>
           </button>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             {onEditRoutine && (
               <button
                 type="button"
                 onClick={() => onEditRoutine(currentRoutine)}
-                className="py-1.5 px-3 rounded-xl bg-fg/[0.06] hover:bg-fg/[0.12] text-xs font-semibold text-fg flex items-center gap-1.5 transition-colors"
+                className="w-10 h-10 rounded-full bg-card border border-line/60 flex items-center justify-center text-muted transition-colors cursor-pointer hover:text-fg"
                 title="Edit Routine"
+                aria-label="Edit routine"
               >
-                <Pencil className="w-3.5 h-3.5 text-green-ink" />
-                <span>Edit</span>
+                <Pencil className="w-4 h-4" />
               </button>
             )}
 
@@ -615,202 +603,172 @@ export function RoutineDetailView({
               <button
                 type="button"
                 onClick={() => onDuplicateRoutine(currentRoutine.id)}
-                className="p-2 rounded-xl bg-fg/[0.04] hover:bg-fg/[0.08] text-muted hover:text-fg transition-colors"
+                className="w-10 h-10 rounded-full bg-card border border-line/60 flex items-center justify-center text-muted transition-colors cursor-pointer hover:text-fg"
                 title="Duplicate Routine"
+                aria-label="Duplicate routine"
               >
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-4 h-4" />
               </button>
             )}
 
             <button
               type="button"
               onClick={() => onDeleteRoutine(currentRoutine.id)}
-              className="p-2 rounded-xl bg-fg/[0.04] hover:bg-fg/[0.08] text-muted hover:text-red-400 transition-colors"
+              className="w-10 h-10 rounded-full bg-card border border-line/60 flex items-center justify-center text-muted transition-colors cursor-pointer hover:text-red-ink"
               title="Delete Routine"
+              aria-label="Delete routine"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Hero Card with Title, Focus, and Training Days */}
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent/15 text-green-ink border border-accent/25">
-              {currentRoutine.focus || 'Workout'}
-            </span>
-            <span className="text-xs text-muted">
-              {currentRoutine.exercises.length} Movements · ~{defaultEstMinutes} min
-            </span>
-          </div>
+        {/* Title, focus and training days */}
+        <div>
+          <span className="inline-flex items-center h-7 px-3 rounded-full bg-activity/25 text-activity-ink text-xs font-semibold">
+            {currentRoutine.focus || 'Workout'}
+          </span>
 
-          <h1 className="text-2xl font-bold tracking-tight text-fg leading-tight">
+          <h1 className="mt-2.5 text-[28px] font-extrabold tracking-tight text-fg leading-tight">
             {currentRoutine.title}
           </h1>
+          <p className="mt-1 text-sm text-muted tabular-nums">
+            {currentRoutine.exercises.length} exercises · about {defaultEstMinutes} min
+          </p>
 
           {currentRoutine.description && (
-            <p className="text-xs text-muted leading-relaxed">{currentRoutine.description}</p>
+            <p className="mt-2 text-sm text-fg-soft leading-relaxed">{currentRoutine.description}</p>
           )}
 
-          {/* Days Chips */}
-          <div className="flex flex-wrap items-center gap-1 pt-1">
-            <span className="text-[11px] text-muted mr-1">Scheduled on:</span>
-            {currentRoutine.days.map((day) => (
-              <span
-                key={day}
-                className="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-fg/[0.08] text-fg border border-fg/5"
-              >
-                {day}
-              </span>
-            ))}
-          </div>
+          {currentRoutine.days.length > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Scheduled days">
+              {currentRoutine.days.map((day) => (
+                <span key={day} className="h-7 inline-flex items-center px-3 rounded-full bg-elevated text-fg-soft text-xs font-semibold">
+                  {day}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Recovery Awareness Guidance (Phase 11) */}
         {hasRecentlyTrained && (
-          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-start gap-2.5 text-xs text-amber-200">
+          <div className="p-3.5 rounded-2xl bg-warn/20 flex items-start gap-2.5">
             <Info className="w-4 h-4 text-orange-ink shrink-0 mt-0.5" />
-            <p className="leading-snug text-[11px]">
-              Target muscle groups were trained recently. You can still train today — listen to your body and adjust resistance or volume as needed.
+            <p className="text-[13px] text-fg-soft leading-relaxed">
+              You trained some of these muscles recently. You can still train today; go a little lighter if you need to.
             </p>
           </div>
         )}
 
+        {/* Primary action */}
+        <button
+          type="button"
+          onClick={handleStartWorkout}
+          className="w-full h-13 rounded-2xl bg-accent hover:bg-accent-hover active:scale-[0.98] text-on-accent font-bold text-[15px] transition-[transform,background-color] flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <Play className="w-5 h-5 fill-current" />
+          <span>Start workout</span>
+        </button>
+
         {/* Real Lifetime Performance Statistics (Phase 3) */}
-        <div className="p-4 rounded-3xl bg-gradient-to-b from-card to-card dark:to-[#141416] border border-fg/[0.08] space-y-3 shadow-xl">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1.5">
-              <TrendingUp className="w-3.5 h-3.5 text-green-ink" />
-              <span>Routine Activity History</span>
-            </span>
-            {stats && stats.completedCount > 0 && (
-              <span className="text-[10px] text-green-ink font-semibold bg-accent/10 px-2 py-0.5 rounded-full">
-                Active Routine
-              </span>
-            )}
-          </div>
-
-          {loadingStats ? (
-            <div className="grid grid-cols-3 gap-2 py-2">
-              <div className="h-12 bg-fg/5 rounded-xl animate-pulse" />
-              <div className="h-12 bg-fg/5 rounded-xl animate-pulse" />
-              <div className="h-12 bg-fg/5 rounded-xl animate-pulse" />
-            </div>
-          ) : stats && stats.completedCount > 0 ? (
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="p-2.5 rounded-xl bg-app/40 border border-fg/[0.04]">
-                <p className="text-[10px] text-muted">Workouts</p>
-                <p className="text-base font-bold text-fg mt-0.5">{stats.completedCount}</p>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-app/40 border border-fg/[0.04]">
-                <p className="text-[10px] text-muted">Total Time</p>
-                <p className="text-base font-bold text-fg mt-0.5">
-                  {stats.totalDurationMinutes >= 60
-                    ? `${Math.floor(stats.totalDurationMinutes / 60)}h ${stats.totalDurationMinutes % 60}m`
-                    : `${stats.totalDurationMinutes}m`}
-                </p>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-app/40 border border-fg/[0.04]">
-                <p className="text-[10px] text-muted">Calories</p>
-                <p className="text-base font-bold text-orange-ink mt-0.5">{stats.totalCaloriesBurned}</p>
-              </div>
-            </div>
-          ) : (
-            <div className="py-2 text-center space-y-1">
-              <p className="text-xs text-zinc-300 font-medium">No sessions completed yet.</p>
-              <p className="text-[11px] text-muted">Start your first workout to begin tracking consistency & progressive overload.</p>
-            </div>
-          )}
-
-          {stats?.lastCompletedDate && (
-            <div className="flex items-center justify-between pt-1 border-t border-fg/[0.04] text-[11px] text-muted">
-              <span className="flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-green-ink" />
-                <span>Last completed:</span>
-              </span>
-              <span className="text-fg font-medium">
+        <Card className="p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-bold text-fg">Your history</h2>
+            {stats?.lastCompletedDate && (
+              <span className="text-xs text-muted tabular-nums">
+                Last done{' '}
                 {new Date(stats.lastCompletedDate).toLocaleDateString('en-US', {
                   month: 'short',
                   day: 'numeric',
                 })}
               </span>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        {/* Big Apple-Style [ Start Workout ] Primary CTA */}
-        <button
-          type="button"
-          onClick={handleStartWorkout}
-          className="w-full py-4 rounded-2xl bg-accent hover:bg-accent-hover active:scale-[0.99] text-on-accent font-extrabold text-sm tracking-wide transition-all flex items-center justify-center gap-2 shadow-xl shadow-accent/25"
-        >
-          <Play className="w-5 h-5 fill-black" />
-          <span>Start Workout Session</span>
-        </button>
+          {loadingStats ? (
+            <div className="grid grid-cols-3 gap-2">
+              <Skeleton className="h-16" />
+              <Skeleton className="h-16" />
+              <Skeleton className="h-16" />
+            </div>
+          ) : stats && stats.completedCount > 0 ? (
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: 'Workouts', value: String(stats.completedCount), dot: 'bg-activity', tint: 'bg-activity/20' },
+                {
+                  label: 'Time',
+                  value:
+                    stats.totalDurationMinutes >= 60
+                      ? `${Math.floor(stats.totalDurationMinutes / 60)}h ${stats.totalDurationMinutes % 60}m`
+                      : `${stats.totalDurationMinutes}m`,
+                  dot: 'bg-activity',
+                  tint: 'bg-activity/20',
+                },
+                { label: 'kcal', value: String(stats.totalCaloriesBurned), dot: 'bg-calories', tint: 'bg-calories/20' },
+              ].map((s) => (
+                <div key={s.label} className={`rounded-2xl p-3 ${s.tint}`}>
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
+                    {s.label}
+                  </p>
+                  <p className="mt-1.5 text-base font-extrabold text-fg tabular-nums leading-none whitespace-nowrap">{s.value}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[13px] text-muted leading-relaxed">
+              No sessions yet. Finish this workout once and your totals and last weights show up here.
+            </p>
+          )}
+        </Card>
 
         {/* Muscles trained, with current recovery */}
         <RoutineMuscleStrip exercises={currentRoutine.exercises} logs={recentLogs} />
 
         {/* Exercise Preview List */}
-        <div className="space-y-2.5 pt-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted block px-1">
-            Planned Exercises ({currentRoutine.exercises.length})
-          </span>
+        <section className="space-y-3" aria-label="Exercises">
+          <h2 className="text-sm font-bold text-fg">
+            Exercises <span className="font-semibold text-muted tabular-nums">{currentRoutine.exercises.length}</span>
+          </h2>
 
-          <div className="space-y-2.5">
+          <Card className="divide-y divide-line/60 overflow-hidden">
             {currentRoutine.exercises.map((ex, idx) => (
               <div
                 key={ex.id || idx}
                 onClick={() => setSelectedVideoExercise(ex)}
-                className="p-3 rounded-2xl bg-fg/[0.03] hover:bg-fg/[0.06] border border-fg/[0.06] flex items-center justify-between transition-colors cursor-pointer group"
+                className="p-3 flex items-center gap-3 hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-app shrink-0 border border-fg/10 relative">
-                    <ExerciseThumbnail exercise={ex} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
-                    <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Play className="w-4 h-4 text-fg fill-white" />
-                    </div>
-                  </div>
+                <ExerciseThumbnail exercise={ex} aspectRatio="1/1" className="w-14 h-14" />
 
-                  <div>
-                    <p className="text-xs font-bold text-fg group-hover:text-green-ink transition-colors leading-tight">
-                      {ex.name}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-fg leading-snug line-clamp-2">{ex.name}</p>
+                  <p className="mt-0.5 text-xs text-muted tabular-nums">
+                    <span className="font-semibold text-fg-soft">
+                      {ex.sets} × {ex.reps}
+                    </span>
+                    {ex.target_weight_kg ? ` · ${ex.target_weight_kg} kg` : ''} · {ex.target_muscle}
+                  </p>
+
+                  {/* Progressive Overload Insight Badge (Phase 10) */}
+                  {exerciseHistoryMap[ex.name.toLowerCase()] && (
+                    <p className="text-xs text-subtle mt-0.5 flex items-center gap-1">
+                      <History className="w-3 h-3 shrink-0" />
+                      <span className="truncate">Last: {exerciseHistoryMap[ex.name.toLowerCase()]}</span>
                     </p>
-                    <div className="flex items-center gap-2 mt-1 text-[10px] text-muted">
-                      <span className="font-semibold text-zinc-300">
-                        {ex.sets} sets × {ex.reps}
-                      </span>
-                      {ex.target_weight_kg && (
-                        <>
-                          <span>·</span>
-                          <span className="text-blue-ink font-medium">{ex.target_weight_kg} kg</span>
-                        </>
-                      )}
-                      <span>·</span>
-                      <span>{ex.target_muscle}</span>
-                    </div>
-
-                    {/* Progressive Overload Insight Badge (Phase 10) */}
-                    {exerciseHistoryMap[ex.name.toLowerCase()] && (
-                      <p className="text-[10px] text-zinc-400 mt-0.5 flex items-center gap-1">
-                        <History className="w-2.5 h-2.5 text-green-ink" />
-                        <span>Last: {exerciseHistoryMap[ex.name.toLowerCase()]}</span>
-                      </p>
-                    )}
-                  </div>
+                  )}
                 </div>
 
-                <div className="text-right shrink-0">
-                  <span className="text-[10px] text-muted group-hover:text-fg transition-colors">
-                    Watch ›
-                  </span>
-                </div>
+                <span
+                  className="w-9 h-9 rounded-full bg-accent/20 text-green-ink flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                </span>
               </div>
             ))}
-          </div>
-        </div>
+          </Card>
+        </section>
 
         {/* Video Modal */}
         <ExerciseVideoModal
@@ -826,81 +784,65 @@ export function RoutineDetailView({
   // 2. ACTIVE WORKOUT PLAYER MODE (Timer, Set-by-Set Tracking & Replacement)
   // =========================================================================
   return (
-    <div className="flex-1 flex flex-col pb-28 px-4 pt-3 w-full max-w-md mx-auto space-y-4 animate-fadeIn">
+    <div className="flex-1 flex flex-col pb-28 px-5 pt-3 w-full max-w-md mx-auto space-y-4 animate-fadeIn">
       {/* Active Workout Header */}
-      <div className="flex items-center justify-between pt-1">
-        <button
-          type="button"
-          onClick={() => setViewMode('overview')}
-          className="flex items-center gap-1 text-xs font-semibold text-muted hover:text-fg transition-colors py-1.5 px-2.5 rounded-xl bg-fg/[0.06] hover:bg-fg/[0.12]"
-        >
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <button type="button" onClick={() => setViewMode('overview')} className="h-10 pl-2.5 pr-3.5 rounded-full bg-card border border-line/60 flex items-center gap-1.5 text-[13px] font-semibold text-fg-soft hover:text-fg transition-colors cursor-pointer">
           <ArrowLeft className="w-4 h-4" />
           <span>Overview</span>
         </button>
-
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-fg">
-            {completedSetsCount}/{totalSetsCount} Sets Done
-          </span>
-          <div className="w-16 h-2 bg-fg/10 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-accent transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
-        </div>
+        <span className="min-w-0 truncate text-[13px] font-semibold text-muted">{currentRoutine.title}</span>
       </div>
 
       {/* Live Controller Card */}
-      <div className="p-4 rounded-3xl bg-gradient-to-b from-card to-card dark:to-[#141416] border border-fg/[0.1] shadow-xl space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                status === 'active'
-                  ? 'bg-accent animate-pulse'
-                  : status === 'paused'
-                  ? 'bg-warn'
-                  : 'bg-[#8E8E93]'
-              }`}
-            />
-            <span className="text-xs font-bold uppercase tracking-wider text-fg">
-              {status === 'active' ? 'Live Session' : status === 'paused' ? 'Paused' : 'Workout Ready'}
-            </span>
+      <Card className="p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-2 text-xs font-semibold text-muted">
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  status === 'active' ? 'bg-success animate-pulse' : status === 'paused' ? 'bg-warn' : 'bg-elevated-2'
+                }`}
+              />
+              {status === 'active' ? 'In progress' : status === 'paused' ? 'Paused' : 'Ready'}
+            </p>
+            <p className="mt-2 text-[44px] leading-none font-extrabold tracking-tight text-fg tabular-nums">
+              {formatTimer(elapsedSeconds)}
+            </p>
           </div>
 
-          {/* Stopwatch Display */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-app/60 border border-fg/[0.08] text-fg">
-              <Clock className="w-3.5 h-3.5 text-green-ink" />
-              <span className="font-mono text-sm font-bold tracking-wider">{formatTimer(elapsedSeconds)}</span>
-            </div>
-
-            <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-accent/10 border border-accent/25 text-green-ink">
-              <Flame className="w-3 h-3 fill-accent" />
-              <span className="text-xs font-bold">{currentCaloriesBurned} kcal</span>
-            </div>
+          <div className="rounded-2xl bg-calories/20 px-3.5 py-3 text-right">
+            <p className="flex items-center justify-end gap-1.5 text-[11px] font-semibold text-muted">
+              <Flame className="w-3.5 h-3.5 text-calories-ink" />
+              Burned
+            </p>
+            <p className="mt-1.5 text-lg leading-none font-extrabold text-fg tabular-nums">
+              {currentCaloriesBurned} <span className="text-xs font-semibold text-muted">kcal</span>
+            </p>
           </div>
         </div>
 
+        {/* Sets done */}
+        <div>
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-muted">Sets done</span>
+            <span className="font-bold text-fg tabular-nums">
+              {completedSetsCount} of {totalSetsCount}
+            </span>
+          </div>
+          <ProgressBar value={progressPercent} max={100} tone="activity" label="Sets done" className="mt-2 !h-2" />
+        </div>
+
         {/* Adjustable Duration Controls */}
-        <div className="p-2.5 rounded-2xl bg-app/40 border border-fg/[0.06] flex items-center justify-between text-xs">
-          <span className="text-[11px] text-muted">Duration:</span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => handleAdjustDuration(-5)}
-              className="px-2 py-1 rounded-lg bg-fg/5 hover:bg-fg/10 text-muted text-[10px]"
-            >
-              -5m
+        <div className="pl-3.5 pr-1.5 py-1.5 rounded-2xl bg-elevated flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-muted">Duration</span>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => handleAdjustDuration(-5)} aria-label="5 minutes less" className="h-10 px-3 rounded-[12px] bg-card text-fg text-xs font-bold tabular-nums cursor-pointer active:scale-95 transition-transform">
+              −5
             </button>
-            <span className="font-bold text-fg px-1.5">{durationMinutes} min</span>
-            <button
-              type="button"
-              onClick={() => handleAdjustDuration(5)}
-              className="px-2 py-1 rounded-lg bg-fg/5 hover:bg-fg/10 text-muted text-[10px]"
-            >
-              +5m
+            <span className="min-w-[60px] text-center text-sm font-bold text-fg tabular-nums">{durationMinutes} min</span>
+            <button type="button" onClick={() => handleAdjustDuration(5)} aria-label="5 minutes more" className="h-10 px-3 rounded-[12px] bg-card text-fg text-xs font-bold tabular-nums cursor-pointer active:scale-95 transition-transform">
+              +5
             </button>
           </div>
         </div>
@@ -909,12 +851,8 @@ export function RoutineDetailView({
         <div className="flex gap-2">
           {status === 'active' ? (
             <>
-              <button
-                type="button"
-                onClick={handlePauseWorkout}
-                className="flex-1 py-3 px-4 rounded-2xl bg-elevated hover:bg-elevated-2 text-orange-ink font-bold text-xs flex items-center justify-center gap-2 border border-warn/30 transition-all"
-              >
-                <Pause className="w-4 h-4 fill-warn" />
+              <button type="button" onClick={handlePauseWorkout} className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+                <Pause className="w-4 h-4 fill-current" />
                 <span>Pause</span>
               </button>
 
@@ -924,59 +862,51 @@ export function RoutineDetailView({
                   setStatus('finished');
                   setShowCompletionModal(true);
                 }}
-                className="flex-1 py-3 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-accent/20 transition-all"
+                className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Finish Workout</span>
+                <span>Finish</span>
               </button>
             </>
           ) : (
             <>
               <button
                 type="button"
-                onClick={handleResumeWorkout}
-                className="flex-1 py-3 px-4 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-accent/20 transition-all"
-              >
-                <Play className="w-4 h-4 fill-black" />
-                <span>Resume Session</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => {
                   setStatus('finished');
                   setShowCompletionModal(true);
                 }}
-                className="flex-1 py-3 px-4 rounded-2xl bg-elevated hover:bg-elevated-2 text-fg font-bold text-xs flex items-center justify-center gap-2 border border-fg/[0.1] transition-all"
+                className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
               >
-                <CheckCircle2 className="w-4 h-4 text-green-ink" />
-                <span>Finish Early</span>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Finish early</span>
+              </button>
+
+              <button type="button" onClick={handleResumeWorkout} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+                <Play className="w-4 h-4 fill-current" />
+                <span>Resume</span>
               </button>
             </>
           )}
         </div>
 
         {status === 'paused' && (
-          <div className="pt-1 flex justify-center">
-            <button
-              type="button"
-              onClick={handleDiscardWorkout}
-              className="text-[11px] font-semibold text-rose-400 hover:text-rose-300 transition-colors flex items-center gap-1 py-1 px-2.5 rounded-lg hover:bg-rose-500/10"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Discard in-progress session</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleDiscardWorkout}
+            className="w-full h-10 -mb-2 rounded-[var(--radius-control)] text-[13px] font-semibold text-red-ink hover:bg-danger/15 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Discard this session</span>
+          </button>
         )}
-      </div>
+      </Card>
 
       {/* Exercises with Set-by-Set Logging (Phase 4) */}
       <div className="space-y-3 pt-1">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
-            Track Sets & Reps
-          </span>
-          <span className="text-[10px] text-muted">Check set to start rest timer</span>
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-sm font-bold text-fg">Exercises</h2>
+          <span className="text-xs text-muted">Tick a set to start the rest timer</span>
         </div>
 
         {currentRoutine.exercises.map((ex, exIdx) => {
@@ -989,98 +919,92 @@ export function RoutineDetailView({
           return (
             <div
               key={ex.id || exIdx}
-              className={`p-3.5 rounded-2xl border transition-all space-y-3 ${
-                allSetsDone
-                  ? 'bg-accent/[0.03] border-accent/30 shadow-sm'
-                  : 'bg-fg/[0.02] border-fg/[0.08]'
-              }`}
+              className="ios-card p-4 space-y-3"
             >
               {/* Exercise Header */}
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div
-                    onClick={() => setSelectedVideoExercise(ex)}
-                    className="w-11 h-11 rounded-xl overflow-hidden bg-app shrink-0 border border-fg/10 cursor-pointer relative group"
-                  >
-                    <ExerciseThumbnail exercise={ex} className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Play className="w-3.5 h-3.5 text-fg fill-white" />
-                    </div>
-                  </div>
+              <div className="flex items-start gap-3">
+                <button
+                  type="button"
+                  onClick={() => setSelectedVideoExercise(ex)}
+                  aria-label={`Watch how to do ${ex.name}`}
+                  className="relative shrink-0 cursor-pointer"
+                >
+                  <ExerciseThumbnail exercise={ex} aspectRatio="1/1" className="w-14 h-14" />
+                  <span className="absolute -right-1 -bottom-1 w-6 h-6 rounded-full bg-card text-green-ink flex items-center justify-center soft-card">
+                    <Play className="w-3 h-3 fill-current ml-px" />
+                  </span>
+                </button>
 
-                  <div>
-                    <h4 className="text-xs font-bold text-fg leading-tight">{ex.name}</h4>
-                    <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-muted">
-                      <span>Planned: {ex.sets} × {ex.reps}</span>
-                      <span>·</span>
-                      <span className="text-green-ink font-medium">{ex.target_muscle}</span>
-                    </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[15px] font-bold text-fg leading-snug">{ex.name}</h3>
+                  <p className="mt-0.5 text-xs text-muted tabular-nums">
+                    {ex.sets} × {ex.reps} · {ex.target_muscle}
+                  </p>
 
-                    {/* Progressive Overload Badge */}
-                    {exerciseHistoryMap[ex.name.toLowerCase()] && (
-                      <p className="text-[10px] text-zinc-400 mt-0.5 flex items-center gap-1">
-                        <History className="w-2.5 h-2.5 text-green-ink" />
-                        <span>Last: {exerciseHistoryMap[ex.name.toLowerCase()]}</span>
-                      </p>
-                    )}
-                  </div>
+                  {/* Progressive Overload Badge */}
+                  {exerciseHistoryMap[ex.name.toLowerCase()] && (
+                    <p className="text-xs text-subtle mt-0.5 flex items-center gap-1">
+                      <History className="w-3 h-3 shrink-0" />
+                      <span className="truncate">Last: {exerciseHistoryMap[ex.name.toLowerCase()]}</span>
+                    </p>
+                  )}
                 </div>
 
                 {/* Replace Exercise Button (Phase 5) */}
                 <button
                   type="button"
                   onClick={() => setReplacingExercise(ex)}
-                  className="px-2.5 py-1 rounded-xl bg-fg/5 hover:bg-fg/10 text-[10px] font-semibold text-zinc-300 hover:text-fg border border-fg/5 flex items-center gap-1 transition-colors"
+                  className="w-10 h-10 -mt-1 -mr-1 rounded-full bg-elevated hover:bg-elevated-2 text-muted hover:text-fg flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   title="Replace with alternative movement"
+                  aria-label={`Replace ${ex.name}`}
                 >
-                  <RefreshCw className="w-3 h-3 text-orange-ink" />
-                  <span>Replace</span>
+                  <RefreshCw className="w-4 h-4" />
                 </button>
               </div>
 
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+                <span
+                  className={`h-7 px-2.5 rounded-full inline-flex items-center gap-1.5 ${
+                    allSetsDone ? 'bg-success/25 text-activity-ink' : 'bg-elevated text-fg-soft'
+                  }`}
+                >
+                  {allSetsDone && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                  {doneCount} of {sets.length} sets
+                </span>
+                <span className="text-muted flex items-center gap-1">
+                  <Timer className="w-3.5 h-3.5" />
+                  {formatTimer(restSec)} rest
+                </span>
+              </div>
+
               {/* Set-by-Set Table (Phase 4) */}
-              <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between px-1 pb-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                    {sets.length} working set{sets.length === 1 ? '' : 's'}
-                  </span>
-                  <span className="text-[10px] font-semibold text-subtle tabular-nums flex items-center gap-1">
-                    <Timer className="w-3 h-3" />
-                    {formatTimer(restSec)} rest · {doneCount}/{sets.length} done
-                  </span>
-                </div>
-                <div className="grid grid-cols-12 gap-1 text-[10px] text-muted font-semibold px-2">
-                  <span className="col-span-2">SET</span>
-                  <span className="col-span-4 text-center">REPS</span>
-                  <span className="col-span-4 text-center">WEIGHT (KG)</span>
-                  <span className="col-span-2 text-right">DONE</span>
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-[46px_minmax(0,1fr)_64px_44px] gap-2 px-2 text-[11px] text-muted font-semibold">
+                  <span>Set</span>
+                  <span className="text-center">Reps</span>
+                  <span className="text-center">kg</span>
+                  <span className="text-center">Done</span>
                 </div>
 
                 {sets.map((set, sIdx) => (
-                  <React.Fragment key={sIdx}>
-                  {sIdx > 0 && (
-                    <div className="flex items-center gap-2 pl-[19px] h-4" aria-hidden="true">
-                      <span className={`w-0.5 h-full rounded-full ${sets[sIdx - 1].completed ? 'bg-accent/60' : 'bg-fg/10'}`} />
-                      <span className="text-[10px] text-subtle tabular-nums">{formatTimer(restSec)} rest</span>
-                    </div>
-                  )}
                   <div
-                    className={`grid grid-cols-12 gap-1 items-center px-2 py-1.5 rounded-xl border transition-colors ${
+                    key={sIdx}
+                    className={`grid grid-cols-[46px_minmax(0,1fr)_64px_44px] gap-2 items-center px-2 py-2 rounded-2xl transition-colors ${
                       set.completed
-                        ? 'bg-accent/10 border-accent/25'
+                        ? 'bg-success/20'
                         : sIdx === nextSetIdx
-                          ? 'bg-app/30 border-fg/30'
-                          : 'bg-app/30 border-fg/[0.04]'
+                          ? 'bg-accent/15 ring-1 ring-inset ring-accent/60'
+                          : 'bg-elevated/60'
                     }`}
                   >
-                    <span className="col-span-2 flex flex-col items-start leading-tight">
+                    <span className="flex flex-col items-start leading-tight">
                       <span
-                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold tabular-nums ${
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold tabular-nums ${
                           set.completed
-                            ? 'bg-accent text-on-accent'
+                            ? 'bg-success text-on-accent'
                             : sIdx === nextSetIdx
-                              ? 'bg-fg text-app'
-                              : 'bg-elevated text-muted'
+                              ? 'bg-accent text-on-accent'
+                              : 'bg-elevated-2 text-fg-soft'
                         }`}
                       >
                         {set.set_number}
@@ -1090,7 +1014,7 @@ export function RoutineDetailView({
                         if (!prev) return null;
                         return (
                           <span
-                            className="mt-0.5 text-[10px] font-semibold text-subtle tabular-nums whitespace-nowrap"
+                            className="mt-0.5 text-[11px] font-medium text-muted tabular-nums whitespace-nowrap"
                             title="Last session"
                           >
                             {prev.weight_kg ? `${prev.weight_kg}×${prev.reps}` : `×${prev.reps}`}
@@ -1100,65 +1024,60 @@ export function RoutineDetailView({
                     </span>
 
                     {/* Reps stepper */}
-                    <div className="col-span-4 flex items-center justify-center gap-1">
+                    <div className="flex items-center justify-center gap-0.5 min-w-0">
                       <button
                         type="button"
                         onClick={() => handleUpdateSetReps(ex.id, sIdx, -1)}
-                        className="w-8 h-8 rounded-lg bg-elevated text-fg flex items-center justify-center text-base font-bold cursor-pointer active:scale-95"
+                        aria-label={`One rep less for set ${set.set_number}`}
+                        className="w-9 min-w-0 h-10 rounded-[12px] bg-card text-fg flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                       >
-                        -
+                        <Minus className="w-4 h-4" />
                       </button>
-                      <span className="font-bold tabular-nums text-fg text-sm w-6 text-center">
+                      <span className="font-bold tabular-nums text-fg text-[15px] w-7 text-center shrink-0">
                         {set.reps}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleUpdateSetReps(ex.id, sIdx, 1)}
-                        className="w-8 h-8 rounded-lg bg-elevated text-fg flex items-center justify-center text-base font-bold cursor-pointer active:scale-95"
+                        aria-label={`One rep more for set ${set.set_number}`}
+                        className="w-9 min-w-0 h-10 rounded-[12px] bg-card text-fg flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                       >
-                        +
+                        <Plus className="w-4 h-4" />
                       </button>
                     </div>
 
                     {/* Weight input */}
-                    <div className="col-span-4 flex items-center justify-center">
-                      <input
-                        type="number"
-                        min={0}
-                        step={0.5}
-                        value={set.weight_kg ?? ''}
-                        placeholder="—"
-                        onChange={(e) =>
-                          handleUpdateSetWeight(
-                            ex.id,
-                            sIdx,
-                            e.target.value ? Number(e.target.value) : undefined
-                          )
-                        }
-                        inputMode="decimal"
-                        aria-label={`Weight for set ${set.set_number} in kilograms`}
-                        className="w-16 h-9 px-1.5 text-center tabular-nums text-sm font-bold rounded-lg bg-app/40 border border-fg/10 text-fg focus:outline-none focus:border-accent"
-                      />
-                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={set.weight_kg ?? ''}
+                      placeholder="–"
+                      onChange={(e) =>
+                        handleUpdateSetWeight(
+                          ex.id,
+                          sIdx,
+                          e.target.value ? Number(e.target.value) : undefined
+                        )
+                      }
+                      inputMode="decimal"
+                      aria-label={`Weight for set ${set.set_number} in kilograms`}
+                      className="w-full h-10 px-1 text-center tabular-nums text-[15px] font-bold rounded-[12px] bg-card border border-line/60 text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
+                    />
 
                     {/* Completion Toggle */}
-                    <div className="col-span-2 flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleSetComplete(ex.id, sIdx, ex.rest_seconds ?? 90)}
-                        aria-label={`${set.completed ? 'Unmark' : 'Complete'} set ${set.set_number}`}
-                        aria-pressed={set.completed}
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer active:scale-95 ${
-                          set.completed
-                            ? 'bg-accent text-on-accent shadow'
-                            : 'bg-elevated hover:bg-elevated-2 text-muted'
-                        }`}
-                      >
-                        <Check className="w-5 h-5 stroke-[3]" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSetComplete(ex.id, sIdx, ex.rest_seconds ?? 90)}
+                      aria-label={`${set.completed ? 'Unmark' : 'Complete'} set ${set.set_number}`}
+                      aria-pressed={set.completed}
+                      className={`w-11 h-11 rounded-[var(--radius-control)] flex items-center justify-center transition-[transform,background-color] cursor-pointer active:scale-95 ${
+                        set.completed ? 'bg-success text-on-accent' : 'bg-card border border-line/60 text-subtle'
+                      }`}
+                    >
+                      <Check className="w-5 h-5 stroke-[3]" />
+                    </button>
                   </div>
-                  </React.Fragment>
                 ))}
 
                 {/* Log the next set in one tap */}
@@ -1166,7 +1085,7 @@ export function RoutineDetailView({
                   <button
                     type="button"
                     onClick={() => handleToggleSetComplete(ex.id, nextSetIdx, restSec)}
-                    className="mt-2 w-full h-11 rounded-xl bg-accent hover:bg-accent-hover text-on-accent text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform"
+                    className="mt-3 w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent text-sm font-bold tabular-nums flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
                   >
                     <Check className="w-4 h-4 stroke-[3]" />
                     <span>
@@ -1174,34 +1093,27 @@ export function RoutineDetailView({
                       {sets[nextSetIdx].weight_kg ? ` × ${sets[nextSetIdx].weight_kg} kg` : ''}
                     </span>
                   </button>
-                ) : (
-                  sets.length > 0 && (
-                    <p className="mt-2 text-center text-xs font-semibold text-green-ink flex items-center justify-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      All sets done
-                    </p>
-                  )
-                )}
+                ) : null}
               </div>
 
               {/* Add / Remove Set Row */}
-              <div className="flex items-center justify-between pt-0.5 text-xs">
+              <div className="flex items-center justify-between -my-1.5">
                 <button
                   type="button"
                   onClick={() => handleAddSet(ex.id, parseTargetReps(ex.reps))}
-                  className="text-[11px] font-semibold text-green-ink hover:underline flex items-center gap-1"
+                  className="h-10 text-[13px] font-semibold text-green-ink flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" />
-                  <span>Add Set</span>
+                  <Plus className="w-4 h-4" />
+                  <span>Add set</span>
                 </button>
 
                 {sets.length > 1 && (
                   <button
                     type="button"
                     onClick={() => handleRemoveSet(ex.id, sets.length - 1)}
-                    className="text-[10px] text-zinc-500 hover:text-red-400 transition-colors"
+                    className="h-10 text-[13px] font-medium text-muted hover:text-red-ink transition-colors cursor-pointer"
                   >
-                    Remove Last Set
+                    Remove last set
                   </button>
                 )}
               </div>
@@ -1215,12 +1127,12 @@ export function RoutineDetailView({
         <div
           role="timer"
           aria-label="Rest timer"
-          className="sticky z-30 rounded-[var(--radius-card)] bg-surface border border-line shadow-xl shadow-black/30 p-3 flex items-center justify-between gap-3 animate-fadeIn"
+          className="sticky z-30 glass rounded-[26px] p-3 pl-5 flex items-center justify-between gap-3 animate-fadeIn"
           style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 12px)' }}
         >
-          <div className="pl-1">
-            <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted">Rest</p>
-            <p className="text-[30px] leading-none font-extrabold tabular-nums text-fg">
+          <div>
+            <p className="text-xs font-semibold text-fg-soft">Rest</p>
+            <p className="mt-0.5 text-[28px] leading-none font-extrabold tabular-nums text-fg">
               {formatTimer(restSecondsRemaining)}
             </p>
           </div>
@@ -1228,14 +1140,14 @@ export function RoutineDetailView({
             <button
               type="button"
               onClick={() => setRestSecondsRemaining((prev) => Math.max(1, (prev ?? 0) - 15))}
-              className="h-11 min-w-[52px] px-3 rounded-[var(--radius-control)] bg-elevated text-fg text-sm font-bold tabular-nums cursor-pointer"
+              className="h-11 min-w-[48px] px-2.5 rounded-[var(--radius-control)] bg-card text-fg text-sm font-bold tabular-nums cursor-pointer"
             >
               −15
             </button>
             <button
               type="button"
               onClick={() => setRestSecondsRemaining((prev) => (prev ?? 0) + 15)}
-              className="h-11 min-w-[52px] px-3 rounded-[var(--radius-control)] bg-elevated text-fg text-sm font-bold tabular-nums cursor-pointer"
+              className="h-11 min-w-[48px] px-2.5 rounded-[var(--radius-control)] bg-card text-fg text-sm font-bold tabular-nums cursor-pointer"
             >
               +15
             </button>
@@ -1245,7 +1157,7 @@ export function RoutineDetailView({
                 setIsRestTimerActive(false);
                 setRestSecondsRemaining(0);
               }}
-              className="h-11 px-4 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-extrabold hover:bg-accent-hover cursor-pointer"
+              className="h-11 px-4 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-bold hover:bg-accent-hover cursor-pointer"
             >
               Skip
             </button>
@@ -1255,47 +1167,60 @@ export function RoutineDetailView({
 
       {/* Completion Dialog */}
       {showCompletionModal && (
-        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
-          <div className="w-full max-w-sm bg-card border border-fg/15 rounded-3xl p-6 shadow-2xl space-y-4 text-center">
-            <div className="w-14 h-14 rounded-full bg-accent/20 text-green-ink flex items-center justify-center mx-auto">
-              <Award className="w-7 h-7" />
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-5 animate-fadeIn">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Workout complete"
+            className="w-full max-w-sm bg-card border border-line/60 rounded-[28px] p-6 soft-card text-center"
+          >
+            <div className="w-16 h-16 rounded-full bg-success/30 text-activity-ink flex items-center justify-center mx-auto">
+              <Award className="w-8 h-8" />
             </div>
 
-            <div>
-              <h3 className="text-lg font-bold text-fg">Workout Complete!</h3>
-              <p className="text-xs text-muted mt-1">
-                {completedSetsCount} sets logged across {completedExercisesCount} movements.
-              </p>
-            </div>
+            <h3 className="mt-4 text-xl font-extrabold tracking-tight text-fg">Workout complete</h3>
+            <p className="text-sm text-muted mt-1">
+              {completedSetsCount} sets across {completedExercisesCount} exercises
+            </p>
 
-            <div className="p-3.5 rounded-2xl bg-fg/[0.04] border border-fg/[0.06] grid grid-cols-2 gap-3 text-center">
-              <div>
-                <p className="text-[11px] text-muted">Duration</p>
-                <p className="text-base font-extrabold text-fg mt-0.5">{durationMinutes} min</p>
+            <div className="mt-5 grid grid-cols-2 gap-2 text-left">
+              <div className="p-3.5 rounded-2xl bg-activity/20">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <span className="w-2 h-2 rounded-full bg-activity" aria-hidden="true" />
+                  Duration
+                </p>
+                <p className="mt-1.5 text-xl font-extrabold text-fg tabular-nums leading-none">
+                  {durationMinutes} <span className="text-xs font-semibold text-muted">min</span>
+                </p>
               </div>
-              <div>
-                <p className="text-[11px] text-muted">Burned</p>
-                <p className="text-base font-extrabold text-orange-ink mt-0.5">{currentCaloriesBurned} kcal</p>
+              <div className="p-3.5 rounded-2xl bg-calories/20">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <span className="w-2 h-2 rounded-full bg-calories" aria-hidden="true" />
+                  Burned
+                </p>
+                <p className="mt-1.5 text-xl font-extrabold text-fg tabular-nums leading-none">
+                  {currentCaloriesBurned} <span className="text-xs font-semibold text-muted">kcal</span>
+                </p>
               </div>
             </div>
 
-            <div className="space-y-2 pt-2">
+            <div className="mt-5 space-y-2">
               <button
                 type="button"
                 onClick={() => handleSaveAndConfirm(true)}
                 disabled={isSaving}
-                className="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover disabled:opacity-60 disabled:cursor-not-allowed text-on-accent font-extrabold text-xs shadow-lg shadow-accent/20 transition-all"
+                className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-60 disabled:cursor-not-allowed text-on-accent font-bold text-sm active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
               >
-                {isSaving ? 'Saving…' : 'Save & View Today Summary'}
+                {isSaving ? 'Saving…' : 'Save and see today'}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSaveAndConfirm(false)}
                 disabled={isSaving}
-                className="w-full py-3 rounded-2xl bg-fg/10 hover:bg-fg/15 disabled:opacity-60 disabled:cursor-not-allowed text-fg font-semibold text-xs transition-colors"
+                className="w-full h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 disabled:opacity-60 disabled:cursor-not-allowed text-fg font-semibold text-sm transition-colors cursor-pointer"
               >
-                {isSaving ? 'Saving…' : 'Save & Return to Plans'}
+                {isSaving ? 'Saving…' : 'Save and go to routines'}
               </button>
             </div>
           </div>

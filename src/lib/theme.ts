@@ -15,7 +15,7 @@ function readPreference(): ThemePreference {
   } catch {
     /* storage unavailable */
   }
-  return 'system';
+  return 'light'; // light is the main design; System and Dark are choices in Profile
 }
 
 function systemPrefersDark(): boolean {
@@ -43,8 +43,8 @@ export function setThemePreference(pref: ThemePreference) {
 
 /** Current preference + setter; follows OS changes while set to 'system'. */
 export function useTheme() {
-  const [preference, setPreference] = useState<ThemePreference>('system');
-  const [resolved, setResolved] = useState<ResolvedTheme>('dark');
+  const [preference, setPreference] = useState<ThemePreference>('light');
+  const [resolved, setResolved] = useState<ResolvedTheme>('light');
 
   useEffect(() => {
     const sync = () => {

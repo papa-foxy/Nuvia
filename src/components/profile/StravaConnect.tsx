@@ -146,18 +146,18 @@ export function StravaConnect() {
           setIsOpen(true);
           refresh();
         }}
-        className="w-full p-3.5 flex items-center justify-between gap-3 text-left hover:bg-fg/[0.03] transition-colors cursor-pointer"
+        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
       >
         <span className="flex items-center gap-3 min-w-0">
-          <IntegrationIcon app="strava" size={34} />
+          <IntegrationIcon app="strava" size={40} />
           <span className="min-w-0">
-            <span className="block text-sm font-bold text-fg">Strava</span>
-            <span className="block text-[11px] text-muted truncate">{subtitle}</span>
+            <span className="block text-[15px] font-semibold text-fg">Strava</span>
+            <span className="block text-xs text-muted truncate">{subtitle}</span>
           </span>
         </span>
         <span className="flex items-center gap-2 shrink-0">
-          {status?.connected && <CheckCircle2 className="w-4 h-4 text-green-ink" aria-label="Connected" />}
-          <ChevronRight className="w-4 h-4 text-muted" />
+          {status?.connected && <CheckCircle2 className="w-5 h-5 text-activity-ink" aria-label="Connected" />}
+          <ChevronRight className="w-4 h-4 text-subtle" />
         </span>
       </button>
 
@@ -171,11 +171,11 @@ export function StravaConnect() {
         ariaLabel="Strava"
         contentClassName="space-y-5"
         title={
-          <div className="flex items-center gap-2">
-            <IntegrationIcon app="strava" size={34} label="Strava" />
+          <div className="flex items-center gap-3">
+            <IntegrationIcon app="strava" size={40} label="Strava" />
             <div>
               <h3 className="text-base font-bold text-fg leading-snug">Strava</h3>
-              <p className="text-[11px] text-muted">New activities appear in Nuvia automatically</p>
+              <p className="text-xs text-muted">New activities appear in Nuvia automatically</p>
             </div>
           </div>
         }
@@ -183,8 +183,8 @@ export function StravaConnect() {
         {notice && (
           <div
             role="status"
-            className={`rounded-[var(--radius-control)] border p-3 text-xs font-semibold ${
-              notice.ok ? 'border-accent/30 bg-accent/10 text-green-ink' : 'border-danger/40 bg-danger/10 text-red-ink'
+            className={`rounded-2xl p-3.5 text-[13px] font-semibold ${
+              notice.ok ? 'bg-success/25 text-activity-ink' : 'bg-danger/20 text-red-ink'
             }`}
           >
             {notice.text}
@@ -194,28 +194,28 @@ export function StravaConnect() {
         {!signedIn ? (
           <p className="text-sm text-fg-soft">Sign in to your Nuvia account to connect Strava.</p>
         ) : !status ? (
-          <div className="h-24 rounded-[var(--radius-control)] bg-elevated/50 animate-pulse" aria-label="Loading" />
+          <div className="h-24 rounded-[var(--radius-control)] bg-elevated animate-pulse" aria-label="Loading" />
         ) : !status.configured ? (
-          <div className="rounded-[var(--radius-control)] border border-line bg-elevated/40 p-3 text-xs text-fg-soft leading-relaxed">
+          <div className="rounded-2xl bg-elevated p-3 text-xs text-fg-soft leading-relaxed">
             Strava isn&apos;t set up on the server yet. It needs a Strava API app, three Vercel settings and the{' '}
             <code className="font-mono text-fg">strava_connections</code> table (see docs/STRAVA_SETUP.md).
           </div>
         ) : status.connected ? (
           <div className="space-y-4">
-            <div className="rounded-[var(--radius-control)] border border-line bg-elevated/40 p-3.5 flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-green-ink shrink-0" />
+            <div className="rounded-2xl bg-elevated p-3.5 flex items-center gap-3">
+              <CheckCircle2 className="w-5 h-5 text-activity-ink shrink-0" />
               <div className="min-w-0">
                 <p className="text-sm font-bold text-fg truncate">
                   Connected{status.athleteName ? ` as ${status.athleteName}` : ''}
                 </p>
-                <p className="text-[11px] text-muted">{lastSync ? `Last sync ${lastSync}` : 'Not synced yet'}</p>
+                <p className="text-xs text-muted">{lastSync ? `Last sync ${lastSync}` : 'Not synced yet'}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={sync}
               disabled={!!busy}
-              className="w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-extrabold flex items-center justify-center gap-2 hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-bold flex items-center justify-center gap-2 hover:bg-accent-hover disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`w-4 h-4 ${busy === 'sync' ? 'animate-spin' : ''}`} />
               {busy === 'sync' ? 'Syncing…' : 'Sync now'}
@@ -225,20 +225,20 @@ export function StravaConnect() {
               <button
                 type="button"
                 onClick={() => setConfirmDisconnect(true)}
-                className="w-full h-11 rounded-[var(--radius-control)] text-sm font-bold text-red-ink hover:bg-danger/10 cursor-pointer"
+                className="w-full h-11 rounded-[var(--radius-control)] text-sm font-bold text-red-ink hover:bg-danger/15 cursor-pointer"
               >
                 Disconnect Strava
               </button>
             ) : (
-              <div className="rounded-[var(--radius-control)] border border-danger/40 p-3.5 space-y-3">
+              <div className="rounded-2xl bg-danger/15 p-4 space-y-3">
                 <p className="text-sm font-bold text-fg">Disconnect Strava?</p>
-                <p className="text-xs text-fg-soft">Nuvia stops receiving activities and its access on Strava is revoked.</p>
-                <label className="flex items-center gap-2 text-xs font-semibold text-fg cursor-pointer">
+                <p className="text-[13px] leading-relaxed text-fg-soft">Nuvia stops receiving activities and its access on Strava is revoked.</p>
+                <label className="flex items-center gap-2.5 min-h-10 text-[13px] font-semibold text-fg cursor-pointer">
                   <input
                     type="checkbox"
                     checked={removeActivities}
                     onChange={(e) => setRemoveActivities(e.target.checked)}
-                    className="w-4 h-4 accent-[var(--theme-accent)]"
+                    className="w-5 h-5 accent-[var(--theme-accent)]"
                   />
                   Also remove activities imported from Strava
                 </label>
@@ -246,7 +246,7 @@ export function StravaConnect() {
                   <button
                     type="button"
                     onClick={() => setConfirmDisconnect(false)}
-                    className="h-10 rounded-[var(--radius-control)] bg-elevated text-fg text-sm font-bold cursor-pointer"
+                    className="h-11 rounded-[var(--radius-control)] bg-card text-fg text-sm font-bold cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -254,7 +254,7 @@ export function StravaConnect() {
                     type="button"
                     onClick={disconnect}
                     disabled={!!busy}
-                    className="h-10 rounded-[var(--radius-control)] bg-danger text-on-accent text-sm font-extrabold disabled:opacity-50 cursor-pointer"
+                    className="h-11 rounded-[var(--radius-control)] bg-danger text-on-accent text-sm font-bold disabled:opacity-50 cursor-pointer"
                   >
                     {busy === 'disconnect' ? 'Disconnecting…' : 'Disconnect'}
                   </button>
@@ -272,14 +272,14 @@ export function StravaConnect() {
               type="button"
               onClick={connect}
               disabled={!!busy}
-              className="w-full h-12 rounded-[var(--radius-control)] bg-[#FC4C02] text-white text-sm font-extrabold flex items-center justify-center gap-2 hover:brightness-95 disabled:opacity-60 cursor-pointer"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-[#FC4C02] text-white text-sm font-bold flex items-center justify-center gap-2 hover:brightness-95 disabled:opacity-60 cursor-pointer"
             >
               {busy === 'connect' ? 'Opening Strava…' : 'Connect with Strava'}
             </button>
           </div>
         )}
 
-        <p className="text-[11px] font-semibold text-muted text-center pb-2">Powered by Strava</p>
+        <p className="text-xs font-medium text-muted text-center pb-2">Powered by Strava</p>
       </NuviaBottomSheet>
     </>
   );

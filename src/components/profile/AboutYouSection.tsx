@@ -2,12 +2,9 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  User,
-  X,
   Check,
   RefreshCw,
   Sparkles,
-  Flame,
   Pencil,
   CheckCircle2,
   AlertCircle,
@@ -311,213 +308,183 @@ export function AboutYouSection({
   };
 
   return (
-    <div className="ios-card divide-y divide-fg/[0.06] overflow-hidden text-xs">
+    <section className="space-y-3" aria-label="About you">
       {/* Header */}
-      <div className="p-4 flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <User className="w-3.5 h-3.5 text-green-ink" />
-          <span className="font-bold text-fg uppercase tracking-wider text-xs">
-            About You
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* Recalculate CTA */}
-          <button
-            type="button"
-            disabled={isRecalculating}
-            onClick={handleRecalculate}
-            className="text-[11px] text-green-ink hover:text-green-ink disabled:opacity-50 flex items-center gap-1.5 transition-colors cursor-pointer font-semibold"
-            title="Recalculate calorie & macro targets from current measurements"
-          >
-            <RefreshCw className={`w-3 h-3 ${isRecalculating ? 'animate-spin' : ''}`} />
-            <span>{isRecalculating ? 'Recalculating...' : 'Recalculate'}</span>
-          </button>
-
-          {/* Edit Parameters CTA */}
-          <button
-            type="button"
-            onClick={openEditModal}
-            className="text-[11px] text-muted hover:text-fg flex items-center gap-1 transition-colors cursor-pointer"
-            title="Edit profile measurements"
-          >
-            <Pencil className="w-3 h-3" />
-            <span>Edit</span>
-          </button>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-bold text-fg">About you</h2>
+        <button
+          type="button"
+          onClick={openEditModal}
+          className="-my-2 h-10 text-xs font-bold text-green-ink flex items-center gap-1 cursor-pointer"
+          title="Edit profile measurements"
+        >
+          <Pencil className="w-3.5 h-3.5" />
+          <span>Edit</span>
+        </button>
       </div>
 
       {/* Recalculation / Status Banner */}
       {statusBanner && (
         <div
-          className={`p-3 text-xs flex items-center gap-2 ${
-            statusBanner.type === 'success'
-              ? 'bg-accent/10 text-green-ink border-b border-accent/20'
-              : 'bg-red-500/10 text-red-400 border-b border-red-500/20'
+          role="status"
+          className={`p-3.5 rounded-2xl text-[13px] font-medium flex items-start gap-2 ${
+            statusBanner.type === 'success' ? 'bg-success/25 text-activity-ink' : 'bg-danger/20 text-red-ink'
           }`}
         >
           {statusBanner.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
           ) : (
-            <AlertCircle className="w-4 h-4 shrink-0" />
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
           )}
-          <span className="leading-tight">{statusBanner.message}</span>
+          <span className="leading-snug">{statusBanner.message}</span>
         </div>
       )}
 
-      {/* Clean iOS-style display rows */}
-      <div className="divide-y divide-fg/[0.04]">
-        <div className="w-full p-3.5 flex justify-between items-center text-left">
-          <span className="text-muted">Height</span>
-          <span className="font-semibold text-fg">{profile?.height_cm ? `${profile.height_cm} cm` : 'Not set'}</span>
-        </div>
+      <div className="ios-card p-4 space-y-4">
+        {/* Body details */}
+        <dl className="grid grid-cols-2 gap-2">
+          {[
+            { label: 'Height', value: profile?.height_cm ? `${profile.height_cm} cm` : 'Not set' },
+            { label: 'Weight', value: profile?.weight_kg ? `${profile.weight_kg} kg` : 'Not set' },
+            { label: 'Age', value: savedAge != null ? `${savedAge} years` : 'Not set' },
+            { label: 'Sex', value: profile?.sex || 'Not set' },
+          ].map((d) => (
+            <div key={d.label} className="rounded-2xl bg-elevated px-3.5 py-3">
+              <dt className="text-[11px] font-semibold text-muted">{d.label}</dt>
+              <dd className="mt-0.5 text-[15px] font-bold text-fg tabular-nums first-letter:uppercase">{d.value}</dd>
+            </div>
+          ))}
+        </dl>
 
-        <div className="w-full p-3.5 flex justify-between items-center text-left">
-          <span className="text-muted">Current Weight</span>
-          <span className="font-semibold text-fg">{profile?.weight_kg ? `${profile.weight_kg} kg` : 'Not set'}</span>
-        </div>
+        <dl className="divide-y divide-line/60 text-sm">
+          {[
+            { label: 'Activity', value: formatActivity(profile?.activity_level) },
+            { label: 'Goal', value: formatGoal(profile?.goal) },
+            { label: 'Diet', value: cleanDietaryPreference(profile?.dietary_preference) || 'Halal / Balanced' },
+          ].map((d) => (
+            <div key={d.label} className="py-3 first:pt-0 last:pb-0 flex items-baseline justify-between gap-4">
+              <dt className="text-muted shrink-0">{d.label}</dt>
+              <dd className="font-semibold text-fg text-right min-w-0 truncate">{d.value}</dd>
+            </div>
+          ))}
+        </dl>
 
-        <div className="w-full p-3.5 flex justify-between items-center text-left">
-          <span className="text-muted">Age</span>
-          <span className="font-semibold text-fg">{savedAge != null ? `${savedAge} years` : 'Not set'}</span>
-        </div>
+        {/* Recalculate CTA */}
+        <button
+          type="button"
+          disabled={isRecalculating}
+          onClick={handleRecalculate}
+          className="w-full h-11 rounded-[var(--radius-control)] bg-accent/20 hover:bg-accent/30 text-green-ink text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+          title="Recalculate calorie & macro targets from current measurements"
+        >
+          <RefreshCw className={`w-4 h-4 ${isRecalculating ? 'animate-spin' : ''}`} />
+          <span>{isRecalculating ? 'Recalculating…' : 'Recalculate my targets'}</span>
+        </button>
+      </div>
 
-        <div className="w-full p-3.5 flex justify-between items-center text-left">
-          <span className="text-muted">Biological Sex</span>
-          <span className="font-semibold text-fg capitalize">{profile?.sex || 'Not set'}</span>
-        </div>
+      {/* Qualitative Fitness Context & Transformation Direction */}
+      {(() => {
+        const fp = FitnessContextService.getStoredPreferences(profile?.id);
+        const currentType = fp.current_physique || 'soft_low_muscle';
+        const desiredType = fp.desired_physique || 'athletic';
+        return (
+          <div className="ios-card p-4 space-y-4">
+            <h3 className="text-sm font-bold text-fg">Where you&apos;re heading</h3>
 
-        <div className="w-full p-3.5 flex justify-between items-center text-left">
-          <span className="text-muted">Activity Level</span>
-          <span className="font-semibold text-fg">{formatActivity(profile?.activity_level)}</span>
-        </div>
-
-        <div className="w-full p-3.5 flex justify-between items-center text-left">
-          <span className="text-muted">Primary Goal</span>
-          <span className="font-semibold text-green-ink">{formatGoal(profile?.goal)}</span>
-        </div>
-
-        <div className="w-full p-3.5 flex justify-between items-center text-left">
-          <span className="text-muted">Dietary Style</span>
-          <span className="font-semibold text-fg truncate max-w-[170px]">
-            {cleanDietaryPreference(profile?.dietary_preference) || 'Halal / Balanced'}
-          </span>
-        </div>
-
-        {/* Qualitative Fitness Context & Transformation Direction */}
-        {(() => {
-          const fp = FitnessContextService.getStoredPreferences(profile?.id);
-          const currentType = fp.current_physique || 'soft_low_muscle';
-          const desiredType = fp.desired_physique || 'athletic';
-          return (
-            <div className="p-3.5 bg-app/40 border-b border-fg/[0.04] space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-                  Transformation Direction
-                </span>
-                <span className="text-[10px] text-green-ink bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20">
-                  Visual Baseline
-                </span>
-              </div>
-
-              <div className="flex items-center justify-around py-2 rounded-xl border border-line/60">
-                <div className="flex flex-col items-center">
-                  <span className="text-[9px] uppercase font-semibold text-muted mb-1">Starting</span>
-                  <div className="w-16 h-24 rounded-xl bg-card border border-line/60 p-1 flex items-center justify-center">
-                    <PhysiqueIllustration sex={profile?.sex || 'male'} type={currentType} className="w-full h-full" />
-                  </div>
-                  <span className="text-[10px] font-semibold text-fg mt-1 text-center truncate max-w-[90px]">
-                    {fp.current_physique_label || 'Soft'}
-                  </span>
+            <div className="flex items-center justify-around">
+              <div className="flex flex-col items-center min-w-0">
+                <div className="w-20 h-28 rounded-2xl bg-elevated p-1.5 flex items-center justify-center">
+                  <PhysiqueIllustration sex={profile?.sex || 'male'} type={currentType} className="w-full h-full" />
                 </div>
-
-                <div className="flex flex-col items-center text-green-ink">
-                  <ArrowRight className="w-4 h-4" />
-                  <span className="text-[8px] text-muted mt-0.5">Target</span>
-                </div>
-
-                <div className="flex flex-col items-center">
-                  <span className="text-[9px] uppercase font-semibold text-green-ink mb-1">Desired</span>
-                  <div className="w-16 h-24 rounded-xl bg-card border border-accent p-1 flex items-center justify-center">
-                    <PhysiqueIllustration sex={profile?.sex || 'male'} type={desiredType} className="w-full h-full" selected />
-                  </div>
-                  <span className="text-[10px] font-semibold text-green-ink mt-1 text-center truncate max-w-[90px]">
-                    {fp.desired_look || 'Athletic'}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center text-[11px] pt-1 text-left">
-                <span className="text-muted">Equipment Limits</span>
-                <span className="font-semibold text-fg truncate max-w-[190px]">
-                  {(fp.constraints.available_equipment || ['dumbbells', 'bodyweight']).slice(0, 3).join(', ')}
+                <span className="text-xs text-muted mt-2">Now</span>
+                <span className="text-[13px] font-semibold text-fg text-center truncate max-w-[110px]">
+                  {fp.current_physique_label || 'Soft'}
                 </span>
               </div>
 
-              <div className="flex justify-between items-center text-[11px] pt-1 text-left">
-                <span className="text-muted">Adaptive Training</span>
-                <span className="font-semibold text-fg">
-                  {fp.adaptive_plan_mode === 'auto_adjust' ? 'Auto-adjust minor changes' : 'Ask me before changing'}
+              <ArrowRight className="w-5 h-5 text-subtle shrink-0" aria-hidden="true" />
+
+              <div className="flex flex-col items-center min-w-0">
+                <div className="w-20 h-28 rounded-2xl bg-accent/20 p-1.5 flex items-center justify-center">
+                  <PhysiqueIllustration sex={profile?.sex || 'male'} type={desiredType} className="w-full h-full" selected />
+                </div>
+                <span className="text-xs text-muted mt-2">Goal</span>
+                <span className="text-[13px] font-semibold text-fg text-center truncate max-w-[110px]">
+                  {fp.desired_look || 'Athletic'}
                 </span>
               </div>
             </div>
-          );
-        })()}
 
-        {/* Recalibrate / Replay Onboarding Button */}
-        <div className="p-3 bg-fg/[0.02] flex justify-center">
-          <button
-            type="button"
-            onClick={onReplayOnboarding}
-            className="w-full py-2.5 rounded-xl bg-fg/[0.06] hover:bg-fg/[0.1] text-xs font-semibold text-zinc-300 hover:text-fg transition-all flex items-center justify-center gap-1.5"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-green-ink" />
-            <span>Recalibrate Body &amp; Training Vision</span>
-          </button>
-        </div>
-      </div>
+            <dl className="divide-y divide-line/60 text-sm">
+              <div className="py-3 pt-0 flex items-baseline justify-between gap-4">
+                <dt className="text-muted shrink-0">Equipment</dt>
+                <dd className="font-semibold text-fg text-right first-letter:uppercase">
+                  {(fp.constraints.available_equipment || ['dumbbells', 'bodyweight']).slice(0, 3).join(', ').replace(/_/g, ' ')}
+                </dd>
+              </div>
+
+              <div className="py-3 pb-0 flex items-baseline justify-between gap-4">
+                <dt className="text-muted shrink-0">Plan changes</dt>
+                <dd className="font-semibold text-fg text-right">
+                  {fp.adaptive_plan_mode === 'auto_adjust' ? 'Small ones happen automatically' : 'Ask me first'}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Recalibrate / Replay Onboarding Button */}
+            <button
+              type="button"
+              onClick={onReplayOnboarding}
+              className="w-full h-11 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-sm font-semibold text-fg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4 text-blue-ink" />
+              <span>Go through setup again</span>
+            </button>
+          </div>
+        );
+      })()}
 
       {/* QUICK INLINE EDIT MODAL (Powered by NuviaBottomSheet) */}
       <NuviaBottomSheet
         isOpen={isEditing}
         onClose={closeEditModal}
-        title="Edit Profile Parameters"
-        subtitle="Update your stored body & health measurements"
+        title="Edit profile"
+        subtitle="Your targets are worked out from these details"
       >
-        <form onSubmit={handleSave} className="space-y-3.5 text-xs">
+        <form onSubmit={handleSave} className="space-y-4 text-[13px]">
           {/* Name */}
           <div>
-            <label className="block text-muted mb-1 font-medium">Display Name</label>
+            <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Name</label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
+              className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
               placeholder="Your Name"
             />
           </div>
 
           {/* Profile Photo / Avatar URL */}
           <div>
-            <label className="block text-muted mb-1 font-medium">Profile Picture / Google Avatar URL</label>
+            <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Photo link</label>
             <input
               type="url"
               value={avatarUrl}
               onChange={(e) => setAvatarUrl(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-medium placeholder:text-zinc-500 focus:outline-none focus:border-accent"
+              className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
               placeholder="https://lh3.googleusercontent.com/... or image link"
             />
           </div>
 
-          {/* Sex & Height & Weight */}
-          <div className="grid grid-cols-3 gap-2.5">
+          {/* Sex, birth date, height and weight */}
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-muted mb-1 font-medium">Sex</label>
+              <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Sex</label>
               <select
                 value={sex}
                 onChange={(e) => setSex(e.target.value as 'male' | 'female' | '')}
                 required
-                className="w-full px-2.5 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
+                className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
               >
                 <option value="" disabled className="bg-card">Select</option>
                 <option value="male" className="bg-card">Male</option>
@@ -525,8 +492,21 @@ export function AboutYouSection({
               </select>
             </div>
 
+            {/* Date of birth (age changes your calorie estimate) */}
             <div>
-              <label className="block text-muted mb-1 font-medium">Height (cm)</label>
+              <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Date of birth</label>
+              <input
+                type="date"
+                required
+                max={new Date().toISOString().slice(0, 10)}
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Height (cm)</label>
               <input
                 type="number"
                 min={100}
@@ -535,12 +515,12 @@ export function AboutYouSection({
                 placeholder="e.g. 170"
                 value={heightCm}
                 onChange={(e) => setHeightCm(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
+                className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
               />
             </div>
 
             <div>
-              <label className="block text-muted mb-1 font-medium">Weight (kg)</label>
+              <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Weight (kg)</label>
               <input
                 type="number"
                 step="0.1"
@@ -550,32 +530,19 @@ export function AboutYouSection({
                 placeholder="e.g. 70"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
+                className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
               />
             </div>
           </div>
 
-          {/* Date of birth (age changes your calorie estimate) */}
-          <div>
-            <label className="block text-muted mb-1 font-medium">Date of Birth</label>
-            <input
-              type="date"
-              required
-              max={new Date().toISOString().slice(0, 10)}
-              value={dob}
-              onChange={(e) => setDob(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
-            />
-          </div>
-
           {/* Activity Level */}
           <div>
-            <label className="block text-muted mb-1 font-medium">Activity Level</label>
+            <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Activity level</label>
             <select
               value={activityLevel}
               onChange={(e) => setActivityLevel(e.target.value as ActivityLevel)}
               required
-              className="w-full px-3 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
+              className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
             >
               <option value="" disabled className="bg-card">Select</option>
               {(Object.keys(ACTIVITY_LABELS) as ActivityLevel[]).map((level) => (
@@ -584,19 +551,19 @@ export function AboutYouSection({
                 </option>
               ))}
             </select>
-            <p className="text-[10px] text-muted mt-1">
+            <p className="text-xs text-muted mt-1.5 leading-relaxed">
               Not sure? Pick the lower option. A level that is too high makes your calorie target too high.
             </p>
           </div>
 
           {/* Goal */}
           <div>
-            <label className="block text-muted mb-1 font-medium">Primary Goal</label>
+            <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Main goal</label>
             <select
               value={goal}
               onChange={(e) => setGoal(e.target.value as UserGoal)}
               required
-              className="w-full px-3 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
+              className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
             >
               <option value="" disabled className="bg-card">Select</option>
               <option value="recomposition" className="bg-card">Lose Fat &amp; Build Muscle (Recomposition)</option>
@@ -609,26 +576,26 @@ export function AboutYouSection({
 
           {/* Dietary Preference */}
           <div>
-            <label className="block text-muted mb-1 font-medium">Dietary Style & Restrictions</label>
+            <label className="block text-[13px] font-semibold text-fg-soft mb-1.5">Diet and restrictions</label>
             <input
               type="text"
               value={dietaryPreference}
               onChange={(e) => setDietaryPreference(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg font-semibold focus:outline-none focus:border-accent"
+              className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
               placeholder="e.g. Halal, High-Protein, Low-Carb, Peanut Allergy"
             />
           </div>
 
           {/* Starting & Target Physique Visual Selector */}
-          <div className="space-y-2 pt-2 border-t border-fg/[0.08]">
-            <label className="block text-muted font-medium">Starting &amp; Target Physique</label>
-            <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-3 pt-4 border-t border-line/60">
+            <p className="text-sm font-bold text-fg">Your body, now and next</p>
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <span className="text-[10px] text-muted mb-1 block">Current</span>
+                <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">Now</span>
                 <select
                   value={currentPhysique}
                   onChange={(e) => setCurrentPhysique(e.target.value as any)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-fg/5 border border-fg/10 text-fg text-xs font-semibold focus:outline-none focus:border-accent"
+                  className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
                 >
                   <option value="lean" className="bg-card">Lean</option>
                   <option value="average" className="bg-card">Average</option>
@@ -640,11 +607,11 @@ export function AboutYouSection({
               </div>
 
               <div>
-                <span className="text-[10px] text-muted mb-1 block">Desired</span>
+                <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">Goal</span>
                 <select
                   value={desiredPhysique}
                   onChange={(e) => setDesiredPhysique(e.target.value as any)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-fg/5 border border-fg/10 text-fg text-xs font-semibold focus:outline-none focus:border-accent"
+                  className="w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
                 >
                   <option value="lean" className="bg-card">Lean</option>
                   <option value="athletic" className="bg-card">Athletic</option>
@@ -656,128 +623,118 @@ export function AboutYouSection({
               </div>
             </div>
 
-            <div className="flex items-center justify-around py-2 rounded-xl border border-line/60">
-              <div className="flex flex-col items-center">
-                <span className="text-[8px] text-muted mb-0.5 uppercase font-medium">Current</span>
-                <div className="w-16 h-24 rounded-xl bg-card border border-line/60 p-1 flex items-center justify-center">
-                  <PhysiqueIllustration sex={sex || 'male'} type={currentPhysique} className="w-full h-full" />
-                </div>
+            <div className="flex items-center justify-around">
+              <div className="w-20 h-28 rounded-2xl bg-elevated p-1.5 flex items-center justify-center">
+                <PhysiqueIllustration sex={sex || 'male'} type={currentPhysique} className="w-full h-full" />
               </div>
-              <ArrowRight className="w-3.5 h-3.5 text-green-ink" />
-              <div className="flex flex-col items-center">
-                <span className="text-[8px] text-green-ink mb-0.5 uppercase font-medium">Desired</span>
-                <div className="w-16 h-24 rounded-xl bg-card border border-accent p-1 flex items-center justify-center">
-                  <PhysiqueIllustration sex={sex || 'male'} type={desiredPhysique} className="w-full h-full" selected />
-                </div>
+              <ArrowRight className="w-5 h-5 text-subtle" aria-hidden="true" />
+              <div className="w-20 h-28 rounded-2xl bg-accent/20 p-1.5 flex items-center justify-center">
+                <PhysiqueIllustration sex={sex || 'male'} type={desiredPhysique} className="w-full h-full" selected />
               </div>
             </div>
           </div>
 
           {/* Adaptive Training Plan Strategy */}
-          <div className="space-y-1.5 pt-2 border-t border-fg/[0.08]">
-            <label className="block text-muted font-medium">Adaptive Training Strategy</label>
-            <div className="space-y-2 pt-1">
+          <div className="space-y-3 pt-4 border-t border-line/60">
+            <p className="text-sm font-bold text-fg">When a workout is missed</p>
+            <div className="space-y-2">
               <button
                 type="button"
                 onClick={() => setAdaptivePlanMode('ask_first')}
-                className={`w-full p-3 rounded-xl border text-left flex items-start justify-between transition-all ${
+                className={`w-full p-4 rounded-2xl border text-left flex items-start justify-between gap-3 transition-colors cursor-pointer ${
                   adaptivePlanMode === 'ask_first'
-                    ? 'bg-accent/10 border-accent/40 text-fg'
-                    : 'bg-fg/5 border-fg/10 text-muted hover:text-fg'
+                    ? 'bg-accent/15 border-accent'
+                    : 'bg-elevated border-transparent'
                 }`}
               >
                 <div>
-                  <p className="text-xs font-semibold text-fg">Ask me before changing my plan</p>
-                  <p className="text-[10px] text-muted mt-0.5">
-                    Recommended. Proposals include explanation, recovery reasoning, and clear options.
+                  <p className="text-sm font-semibold text-fg">Ask me before changing my plan</p>
+                  <p className="text-xs text-muted mt-1 leading-relaxed">
+                    Recommended. Nuvia suggests a day and you decide.
                   </p>
                 </div>
                 {adaptivePlanMode === 'ask_first' && (
-                  <CheckCircle2 className="w-4 h-4 text-green-ink shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-5 h-5 text-green-ink shrink-0" />
                 )}
               </button>
 
               <button
                 type="button"
                 onClick={() => setAdaptivePlanMode('auto_adjust')}
-                className={`w-full p-3 rounded-xl border text-left flex items-start justify-between transition-all ${
+                className={`w-full p-4 rounded-2xl border text-left flex items-start justify-between gap-3 transition-colors cursor-pointer ${
                   adaptivePlanMode === 'auto_adjust'
-                    ? 'bg-accent/10 border-accent/40 text-fg'
-                    : 'bg-fg/5 border-fg/10 text-muted hover:text-fg'
+                    ? 'bg-accent/15 border-accent'
+                    : 'bg-elevated border-transparent'
                 }`}
               >
                 <div>
-                  <p className="text-xs font-semibold text-fg">Automatically adjust minor schedule changes</p>
-                  <p className="text-[10px] text-muted mt-0.5">
-                    Adapts missed workouts automatically with transparent inline [Undo].
+                  <p className="text-sm font-semibold text-fg">Make small schedule changes for me</p>
+                  <p className="text-xs text-muted mt-1 leading-relaxed">
+                    Missed workouts move automatically. You can undo it.
                   </p>
                 </div>
                 {adaptivePlanMode === 'auto_adjust' && (
-                  <CheckCircle2 className="w-4 h-4 text-green-ink shrink-0 mt-0.5" />
+                  <CheckCircle2 className="w-5 h-5 text-green-ink shrink-0" />
                 )}
               </button>
             </div>
           </div>
 
           {/* Scientific Live Calculation Preview */}
-          <div className="p-3.5 rounded-2xl bg-app/40 border border-accent/30 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold text-green-ink uppercase tracking-wider flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                <span>{previewMissing ? 'Rough Estimate' : 'Your New Targets'}</span>
-              </span>
-              <span className="text-[10px] font-semibold text-muted">Mifflin-St Jeor</span>
+          <div className="p-4 rounded-2xl bg-elevated space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="text-sm font-bold text-fg">{previewMissing ? 'Rough estimate' : 'Your new targets'}</h3>
+              <span className="text-[11px] text-muted">Mifflin-St Jeor</span>
             </div>
 
             {previewMissing && (
-              <p className="text-[11px] text-warn leading-relaxed">
+              <p className="text-[13px] text-orange-ink leading-relaxed">
                 Add your {previewMissing} above to get your real targets. Until then these numbers are only a rough guess and will not be saved as your targets.
               </p>
             )}
             {!previewMissing && calculatedPreview.limited_by !== 'none' && (
-              <p className="text-[11px] text-muted leading-relaxed">
+              <p className="text-[13px] text-muted leading-relaxed">
                 Your chosen pace of {calculatedPreview.weekly_pace_kg} kg / week needs a bigger calorie change than Nuvia will suggest, so this target gives about {calculatedPreview.expected_pace_kg} kg / week.
               </p>
             )}
 
-            <div className="flex items-baseline justify-between">
-              <div>
-                <span className="text-xl font-black text-fg">{calculatedPreview.calorie_target.toLocaleString()}</span>
-                <span className="text-[10px] text-muted ml-1">kcal / day</span>
-              </div>
-              <div className="text-right text-[10px] text-muted">
-                <span>At rest: <strong className="text-fg">{calculatedPreview.bmr}</strong></span>
-                <span className="mx-1">·</span>
-                <span>Maintenance: <strong className="text-fg">{calculatedPreview.tdee}</strong></span>
-              </div>
+            <div>
+              <p className="text-[28px] leading-none font-extrabold text-fg tabular-nums tracking-tight">
+                {calculatedPreview.calorie_target.toLocaleString()}
+                <span className="ml-1 text-xs font-semibold text-muted tracking-normal">kcal a day</span>
+              </p>
+              <p className="mt-1.5 text-xs text-muted tabular-nums">
+                At rest {calculatedPreview.bmr.toLocaleString()} · maintenance {calculatedPreview.tdee.toLocaleString()}
+              </p>
             </div>
 
-            {/* Macros Mini Badges */}
-            <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
-              <div className="p-1.5 rounded-lg bg-fg/[0.04] border border-fg/[0.06]">
-                <span className="text-emerald-400 block font-medium">Protein</span>
-                <strong className="text-fg text-xs">{calculatedPreview.protein_target}g</strong>
-              </div>
-              <div className="p-1.5 rounded-lg bg-fg/[0.04] border border-fg/[0.06]">
-                <span className="text-amber-400 block font-medium">Carbs</span>
-                <strong className="text-fg text-xs">{calculatedPreview.carbohydrate_target}g</strong>
-              </div>
-              <div className="p-1.5 rounded-lg bg-fg/[0.04] border border-fg/[0.06]">
-                <span className="text-sky-400 block font-medium">Fats</span>
-                <strong className="text-fg text-xs">{calculatedPreview.fat_target}g</strong>
-              </div>
+            {/* Macros */}
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: 'Protein', value: calculatedPreview.protein_target, dot: 'bg-protein', tint: 'bg-protein/20' },
+                { label: 'Carbs', value: calculatedPreview.carbohydrate_target, dot: 'bg-carbs', tint: 'bg-carbs/20' },
+                { label: 'Fat', value: calculatedPreview.fat_target, dot: 'bg-fat', tint: 'bg-fat/25' },
+              ].map((m) => (
+                <div key={m.label} className={`p-3 rounded-2xl ${m.tint}`}>
+                  <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+                    <span className={`w-2 h-2 rounded-full ${m.dot}`} aria-hidden="true" />
+                    {m.label}
+                  </span>
+                  <span className="block mt-1 text-[15px] font-extrabold text-fg tabular-nums">{m.value} g</span>
+                </div>
+              ))}
             </div>
 
             {/* Auto Sync Checkbox */}
-            <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
+            <label className="flex items-center gap-3 min-h-10 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={syncTargets}
                 onChange={(e) => setSyncTargets(e.target.checked)}
-                className="w-3.5 h-3.5 accent-accent rounded cursor-pointer"
+                className="w-5 h-5 shrink-0 accent-accent rounded cursor-pointer"
               />
-              <span className="text-[11px] text-fg-soft font-medium">
-                Update my daily calorie &amp; macro targets with these values
+              <span className="text-[13px] text-fg-soft font-medium leading-snug">
+                Use these as my daily targets
               </span>
             </label>
           </div>
@@ -787,21 +744,21 @@ export function AboutYouSection({
             <button
               type="button"
               onClick={closeEditModal}
-              className="flex-1 py-3 rounded-xl bg-fg/10 hover:bg-fg/15 text-fg font-semibold transition-colors cursor-pointer"
+              className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-bold transition-colors flex items-center justify-center gap-1.5 shadow cursor-pointer"
+              className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+              <span>{saving ? 'Saving…' : 'Save changes'}</span>
             </button>
           </div>
         </form>
       </NuviaBottomSheet>
-    </div>
+    </section>
   );
 }

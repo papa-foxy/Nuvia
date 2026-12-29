@@ -7,7 +7,7 @@ import type { RoutineExercise } from '@/types/routine';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import { ExerciseVideoModal } from './ExerciseVideoModal';
 import { NuviaBottomSheet } from './NuviaBottomSheet';
-import { Chip, EmptyState } from './ui';
+import { Card, Chip, EmptyState } from './ui';
 
 /** Muscle groups exactly as the catalog defines them (no invented sub-groups). */
 const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Abs', 'Legs', 'Full Body'] as const;
@@ -88,20 +88,20 @@ export function ExerciseLibraryView() {
       {/* Search */}
       <label className="relative block">
         <span className="sr-only">Search exercises</span>
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-subtle pointer-events-none" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`Search ${EXERCISE_CATALOG.length} exercises`}
-          className="w-full h-11 pl-10 pr-10 rounded-[var(--radius-control)] bg-card border border-line text-sm font-medium text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
+          className="w-full h-12 pl-11 pr-11 rounded-[var(--radius-control)] bg-card border border-line/60 text-base font-medium text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery('')}
             aria-label="Clear search"
-            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full text-muted hover:text-fg cursor-pointer"
+            className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-full text-muted hover:text-fg cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -110,7 +110,7 @@ export function ExerciseLibraryView() {
 
       {/* Filters */}
       <div className="space-y-2.5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Muscle group</p>
+        <p className="text-sm font-bold text-fg">Muscle group</p>
         <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 [scrollbar-width:none]">
           <Chip selected={muscle === null} onClick={() => setMuscle(null)}>
             All
@@ -121,7 +121,7 @@ export function ExerciseLibraryView() {
             </Chip>
           ))}
         </div>
-        <p className="pt-1 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">Equipment</p>
+        <p className="pt-1.5 text-sm font-bold text-fg">Equipment</p>
         <div className="flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 [scrollbar-width:none]">
           <Chip selected={equipment === null} onClick={() => setEquipment(null)}>
             Any
@@ -146,7 +146,7 @@ export function ExerciseLibraryView() {
               setMuscle(null);
               setEquipment(null);
             }}
-            className="text-xs font-semibold text-muted hover:text-fg cursor-pointer"
+            className="-my-2 h-10 text-xs font-bold text-green-ink cursor-pointer"
           >
             Clear filters
           </button>
@@ -155,11 +155,11 @@ export function ExerciseLibraryView() {
 
       {/* Results */}
       {results.length === 0 ? (
-        <div className="rounded-[var(--radius-card)] bg-card border border-line/60">
+        <Card>
           <EmptyState icon={SearchX} title="No matching exercises" body="Try another search term or remove a filter." />
-        </div>
+        </Card>
       ) : (
-        <ul className="rounded-[var(--radius-card)] bg-card border border-line/60 divide-y divide-line overflow-hidden">
+        <ul className="ios-card divide-y divide-line/60 overflow-hidden">
           {results.map((e) => (
             <li key={e.id}>
               <button
@@ -168,17 +168,17 @@ export function ExerciseLibraryView() {
                   setSelected(e);
                   setIsDetailOpen(true);
                 }}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-elevated/40 transition-colors cursor-pointer"
+                className="w-full flex items-center gap-3 p-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
               >
                 <div className="w-14 h-14 shrink-0">
-                  <ExerciseThumbnail exercise={e} aspectRatio="1/1" rounded="rounded-[10px]" className="w-14 h-14" />
+                  <ExerciseThumbnail exercise={e} aspectRatio="1/1" className="w-14 h-14" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-fg truncate">{displayName(e.name)}</p>
-                  <p className="mt-0.5 text-[11px] font-medium text-muted truncate">
+                  <p className="text-sm font-semibold text-fg truncate">{displayName(e.name)}</p>
+                  <p className="mt-0.5 text-xs text-muted truncate">
                     {e.target_muscle} · {e.equipment}
                   </p>
-                  <p className="mt-0.5 text-[11px] font-semibold text-subtle tabular-nums">
+                  <p className="mt-0.5 text-xs text-subtle tabular-nums">
                     {e.default_sets} sets · {e.default_reps} reps
                   </p>
                 </div>
@@ -197,28 +197,28 @@ export function ExerciseLibraryView() {
       >
         {selected && (
           <div className="space-y-4">
-            <ExerciseThumbnail exercise={selected} aspectRatio="16/9" rounded="rounded-[14px]" showPlayOverlay={!!selected.youtube_id} />
+            <ExerciseThumbnail exercise={selected} aspectRatio="16/9" rounded="rounded-2xl" showPlayOverlay={!!selected.youtube_id} />
             <dl className="grid grid-cols-3 gap-2">
               {[
                 ['Target', selected.target_muscle],
                 ['Equipment', selected.equipment],
                 ['Default', `${selected.default_sets} × ${selected.default_reps}`],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-[var(--radius-control)] bg-elevated/60 p-3">
-                  <dt className="text-[10px] font-bold uppercase tracking-[0.08em] text-muted">{k}</dt>
-                  <dd className="mt-1 text-xs font-bold text-fg leading-snug">{v}</dd>
+                <div key={k} className="rounded-2xl bg-elevated p-3 min-w-0">
+                  <dt className="text-[11px] font-semibold text-muted">{k}</dt>
+                  <dd className="mt-1 text-[13px] font-bold text-fg leading-snug break-words">{v}</dd>
                 </div>
               ))}
             </dl>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">How to</p>
+              <p className="text-sm font-bold text-fg">How to</p>
               <p className="mt-1.5 text-sm text-fg-soft leading-relaxed">{cleanText(selected.description)}</p>
             </div>
             {selected.youtube_id && (
               <button
                 type="button"
                 onClick={() => setVideo(toRoutineExercise(selected))}
-                className="w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-extrabold flex items-center justify-center gap-2 hover:bg-accent-hover transition-colors cursor-pointer"
+                className="w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-bold flex items-center justify-center gap-2 hover:bg-accent-hover active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
               >
                 <PlayCircle className="w-5 h-5" />
                 Watch demonstration

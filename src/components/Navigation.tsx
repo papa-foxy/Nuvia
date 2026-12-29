@@ -87,13 +87,12 @@ function NavItem({
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`relative flex flex-col items-center justify-center gap-1 h-12 min-w-[56px] transition-colors cursor-pointer ${
-        active ? 'text-fg' : 'text-subtle hover:text-fg'
+      className={`relative flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-[20px] transition-colors duration-200 cursor-pointer active:scale-95 ${
+        active ? 'bg-accent/25 text-green-ink' : 'text-muted hover:text-fg'
       }`}
     >
       <Icon className={`w-[22px] h-[22px] ${active ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
       <span className={`text-[10.5px] tracking-tight ${active ? 'font-bold' : 'font-semibold'}`}>{label}</span>
-      {active && <span className="absolute -top-1.5 h-[3px] w-6 rounded-full bg-accent" aria-hidden />}
     </button>
   );
 }
@@ -108,9 +107,11 @@ export function BottomNav({
 
   return (
     <>
+      {/* Floating glass bar. The strip around it lets taps through to the content. */}
+      <div className="nav-zone absolute bottom-0 left-0 right-0 z-50 h-[calc(var(--bottom-nav-height,74px)+env(safe-area-inset-bottom,0px))] pointer-events-none">
       <nav
         aria-label="Primary"
-        className="absolute bottom-0 left-0 right-0 z-50 w-full h-[calc(var(--bottom-nav-height,56px)+env(safe-area-inset-bottom,0px))] pb-[calc(4px+env(safe-area-inset-bottom,0px))] bg-app/95 backdrop-blur-xl border-t border-line px-3 pt-1.5 grid grid-cols-5 items-center"
+        className="glass absolute left-3 right-3 bottom-[max(8px,calc(env(safe-area-inset-bottom,0px)-8px))] h-[62px] rounded-[31px] px-1.5 grid grid-cols-5 items-center gap-0.5 pointer-events-auto"
       >
         <NavItem label="Home" icon={House} active={activeTab === 'home'} onClick={() => setActiveTab('home')} />
         <NavItem
@@ -121,19 +122,19 @@ export function BottomNav({
         />
 
         {/* Action Center: (+) rotates to (×) while the Log Entry sheet is open */}
-        <div className="relative -top-2 z-10 flex justify-center">
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={() => setShowLogSheet((prev) => !prev)}
-            className={`w-14 h-14 rounded-full flex items-center justify-center ring-4 ring-app active:scale-95 transition-all duration-300 cursor-pointer shadow-lg shadow-black/20 ${
+            className={`w-[50px] h-[50px] rounded-full flex items-center justify-center active:scale-90 transition-all duration-300 cursor-pointer ${
               showLogSheet
                 ? 'bg-elevated text-fg rotate-45'
-                : 'bg-accent text-on-accent rotate-0 hover:bg-accent-hover'
+                : 'bg-gradient-to-br from-accent to-info text-on-accent rotate-0 shadow-lg shadow-accent/40'
             }`}
             aria-label={showLogSheet ? 'Close log menu' : 'Log meal or activity'}
             aria-expanded={showLogSheet}
           >
-            <Plus className="w-7 h-7 stroke-[2.75] transition-transform duration-300" />
+            <Plus className="w-6 h-6 stroke-[2.5]" />
           </button>
         </div>
 
@@ -150,13 +151,14 @@ export function BottomNav({
           onClick={() => setActiveTab('progress')}
         />
       </nav>
+      </div>
 
       {/* Unified Compact Log Action Sheet */}
       <NuviaBottomSheet
         isOpen={showLogSheet}
         onClose={() => setShowLogSheet(false)}
         variant="standard"
-        title="Log Entry"
+        title="Add to today"
         subtitle="What would you like to log?"
         maxWidth="max-w-md"
       >
@@ -167,19 +169,14 @@ export function BottomNav({
               setShowLogSheet(false);
               onOpenAddMeal?.();
             }}
-            className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-accent/20 to-elevated hover:from-accent/30 border border-accent/40 text-left transition-all flex items-center gap-3.5 group cursor-pointer active:scale-[0.99]"
+            className="w-full p-4 rounded-[20px] bg-calories/15 text-left transition-transform flex items-center gap-4 cursor-pointer active:scale-[0.98]"
           >
-            <div className="w-10 h-10 rounded-xl bg-accent text-on-accent flex items-center justify-center shrink-0 shadow-md">
-              <Camera className="w-5 h-5 stroke-[2.5]" />
+            <div className="w-12 h-12 rounded-2xl bg-calories text-on-accent flex items-center justify-center shrink-0">
+              <Camera className="w-5 h-5" />
             </div>
             <div className="flex-1">
-              <div className="flex items-center gap-1.5">
-                <p className="text-sm font-bold text-fg">Log Meal</p>
-                <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-accent text-on-accent">
-                  AI Camera
-                </span>
-              </div>
-              <p className="text-xs text-muted">Photo capture & instant calorie calculation</p>
+              <p className="text-base font-bold text-fg">Log a meal</p>
+              <p className="text-[13px] text-fg-soft">Take a photo or type what you ate</p>
             </div>
           </button>
 
@@ -189,14 +186,14 @@ export function BottomNav({
               setShowLogSheet(false);
               onOpenAddExercise?.();
             }}
-            className="w-full p-3.5 rounded-2xl bg-elevated hover:bg-elevated-2 text-left transition-colors flex items-center gap-3.5 group cursor-pointer active:scale-[0.99]"
+            className="w-full p-4 rounded-[20px] bg-activity/15 text-left transition-transform flex items-center gap-4 cursor-pointer active:scale-[0.98]"
           >
-            <div className="w-10 h-10 rounded-xl bg-info/15 text-blue-ink flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-activity text-on-accent flex items-center justify-center shrink-0">
               <Activity className="w-5 h-5" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-fg">Log Activity</p>
-              <p className="text-xs text-muted">Workout, run, gym, or sports</p>
+              <p className="text-base font-bold text-fg">Log an activity</p>
+              <p className="text-[13px] text-fg-soft">Workout, run, walk or sport</p>
             </div>
           </button>
         </div>

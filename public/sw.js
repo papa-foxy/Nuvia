@@ -7,7 +7,7 @@
 //   on a slow connection (and when offline).
 // - API calls and other sites (Supabase, Gemini) are never cached here: the
 //   app keeps its own data cache, and responses can hold private data.
-const CACHE_NAME = 'nuvia-pwa-v11';
+const CACHE_NAME = 'nuvia-pwa-v12';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',
@@ -16,7 +16,6 @@ const ASSETS_TO_CACHE = [
   '/icon-192.png',
   '/icon-512.png',
   '/apple-touch-icon.png',
-  '/onboarding-bg.webp',
 ];
 const PAGE_TIMEOUT_MS = 3500;
 // In development the files under /_next/static change in place; never cache them there.

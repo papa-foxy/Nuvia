@@ -3,21 +3,15 @@
 import React, { useState, useMemo } from 'react';
 import {
   ChevronRight,
-  TrendingDown,
-  TrendingUp,
-  Minus,
   Info,
-  Sparkles,
   X,
   Check,
-  Flame,
-  Beef,
-  Wheat,
-  Droplets,
+  CheckCircle2,
   Activity,
   Target,
   ArrowRight,
-  Sliders,
+  Scale,
+  Gauge,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { DataService } from '@/lib/data-service';
@@ -38,6 +32,7 @@ import {
 import { ActivityLevel, UserGoal, Profile, Goal } from '@/types/database';
 import { TabType } from './Navigation';
 import { ScreenHeader } from './ScreenHeader';
+import { Card, Chip } from './ui';
 
 interface GoalsViewProps {
   onNavigateTab?: (tab: TabType) => void;
@@ -66,6 +61,115 @@ const GOAL_LABELS: Record<UserGoal, string> = {
   build_muscle: 'Build muscle',
   gain_weight: 'Gain weight',
 };
+
+const signedKcal = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString()} kcal`;
+
+/** Bottom sheet for the editors: same placement as the shared sheet, above the nav. */
+function GoalSheet({
+  title,
+  subtitle,
+  onClose,
+  footer,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  footer: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <div
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity animate-fadeIn"
+        style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="fixed md:absolute left-0 right-0 z-45 flex items-end justify-center p-0 pointer-events-none"
+        style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none shadow-2xl max-h-[var(--sheet-max-h)] flex flex-col animate-slideUp"
+        >
+          <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 shrink-0">
+            <div className="min-w-0">
+              <h3 className="text-lg font-bold text-fg tracking-tight leading-snug">{title}</h3>
+              {subtitle && <p className="text-xs text-muted mt-0.5">{subtitle}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg shrink-0 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-4 space-y-4">{children}</div>
+          <div className="px-5 pt-3 pb-5 border-t border-line/60 shrink-0 flex gap-2">{footer}</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** One selectable row in an editor sheet. */
+function OptionRow({
+  label,
+  desc,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  desc: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-pressed={selected}
+      className={`w-full px-4 py-3 rounded-2xl border text-left flex items-center gap-3 transition-colors cursor-pointer ${
+        selected ? 'bg-accent/15 border-accent' : 'bg-elevated border-transparent'
+      }`}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold text-fg">{label}</span>
+        <span className="block text-xs text-muted mt-0.5 leading-relaxed">{desc}</span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+          selected ? 'bg-accent text-on-accent' : 'border-2 border-elevated-2'
+        }`}
+      >
+        {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+      </span>
+    </button>
+  );
+}
+
+/** What the open editor would change the calorie target to. */
+function TargetPreview({ label, calories, note }: { label: string; calories: number; note: string }) {
+  return (
+    <div className="p-4 rounded-2xl bg-calories/20 flex items-center justify-between gap-3">
+      <div>
+        <p className="text-xs font-semibold text-muted">{label}</p>
+        <p className="mt-1 text-xl font-extrabold text-fg tabular-nums leading-none">
+          {calories.toLocaleString()} <span className="text-xs font-semibold text-muted">kcal a day</span>
+        </p>
+      </div>
+      <span className="text-xs font-semibold text-calories-ink tabular-nums text-right">{note}</span>
+    </div>
+  );
+}
 
 export function GoalsView({ onNavigateTab }: GoalsViewProps) {
   const { user, profile, goals, refreshProfileAndGoals } = useAuth();
@@ -239,6 +343,25 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
   // Goal name formatted
   const goalLabel = GOAL_LABELS[goalType] || 'Maintain weight';
 
+  const maintenance = currentCalc.tdee;
+  const barMax = Math.max(maintenance, calorieTarget, 1);
+  const macros = [
+    { label: 'Protein', grams: proteinTarget, pct: proteinPct, dot: 'bg-protein', tint: 'bg-protein/20' },
+    { label: 'Carbs', grams: carbTarget, pct: carbPct, dot: 'bg-carbs', tint: 'bg-carbs/20' },
+    { label: 'Fat', grams: fatTarget, pct: fatPct, dot: 'bg-fat', tint: 'bg-fat/25' },
+  ];
+
+  const editorFooter = (saveLabel: string, savingLabel: string, onSave: () => void) => (
+    <>
+      <button type="button" onClick={() => setActiveEditor(null)} className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition-colors cursor-pointer">
+        Cancel
+      </button>
+      <button type="button" onClick={onSave} disabled={saving} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+        {saving ? savingLabel : saveLabel}
+      </button>
+    </>
+  );
+
   return (
     <div className="flex-1 flex flex-col pb-28 px-5 pt-4 w-full max-w-md mx-auto space-y-5 animate-fadeIn">
       {/* ── TOP HEADER ─────────────────────────────────────────────────── */}
@@ -252,39 +375,32 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
 
       {/* ── RECALCULATION NOTIFICATION BANNER ───────────────────────────── */}
       {recalcNotice && (
-        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-accent/15 via-fg/[0.03] to-black border border-accent/30 flex items-start justify-between gap-3 animate-slideDown">
-          <div className="flex items-start gap-2.5">
-            <div className="w-6 h-6 rounded-full bg-accent text-on-accent flex items-center justify-center shrink-0 mt-0.5">
-              <Sparkles className="w-3.5 h-3.5 fill-black" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-fg flex items-center gap-1.5">
-                <span>Calorie target updated</span>
-                <span className="text-green-ink">
-                  {recalcNotice.prevCal.toLocaleString()} → {recalcNotice.newCal.toLocaleString()} kcal
-                </span>
-              </p>
-              <p className="text-[11px] text-muted mt-0.5">
-                Recalculated using your latest profile & activity settings. Synchronized across Today and AI Coach.
-              </p>
-            </div>
+        <div role="status" className="p-4 pr-2 rounded-2xl bg-success/25 flex items-start gap-3 animate-fadeIn">
+          <CheckCircle2 className="w-5 h-5 text-activity-ink shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-fg">Calorie target updated</p>
+            <p className="text-[13px] text-fg-soft mt-0.5 tabular-nums">
+              {recalcNotice.prevCal.toLocaleString()} → {recalcNotice.newCal.toLocaleString()} kcal, on every screen.
+            </p>
           </div>
           <button
+            type="button"
             onClick={() => setRecalcNotice(null)}
-            className="text-zinc-400 hover:text-fg p-1 cursor-pointer"
+            aria-label="Dismiss"
+            className="w-10 h-10 -mt-2 rounded-full flex items-center justify-center text-muted hover:text-fg shrink-0 cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {/* ── MISSING BODY DETAILS: numbers below are only an estimate ─────── */}
       {missingDetails && (
-        <div className="p-3.5 rounded-2xl bg-card border border-warn/40 flex items-start gap-2.5">
-          <Info className="w-4 h-4 text-warn shrink-0 mt-0.5" />
+        <div className="p-4 soft-card rounded-[var(--radius-card)] bg-warn-soft flex items-start gap-3">
+          <Info className="w-5 h-5 text-orange-ink shrink-0" />
           <div>
-            <p className="text-xs font-bold text-fg">These numbers are a rough estimate</p>
-            <p className="text-[11px] text-muted mt-0.5">
+            <p className="text-sm font-bold text-fg">These numbers are a rough estimate</p>
+            <p className="text-[13px] text-fg-soft mt-0.5 leading-relaxed">
               Add your {missingDetails} in Profile so Nuvia can work out your real targets.
             </p>
           </div>
@@ -293,235 +409,174 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
 
       {/* ── SAVED TARGET NO LONGER MATCHES CURRENT BODY DETAILS ──────────── */}
       {targetOutOfDate && !missingDetails && (
-        <div className="p-3.5 rounded-2xl bg-card border border-accent/30 space-y-2.5">
+        <Card className="p-4 space-y-3.5">
           <div>
-            <p className="text-xs font-bold text-fg">Your targets can be updated</p>
-            <p className="text-[11px] text-muted mt-0.5 leading-relaxed">
-              You are using {calorieTarget.toLocaleString()} kcal ({proteinTarget} g protein, {carbTarget} g carbs,{' '}
-              {fatTarget} g fat). With your current details Nuvia now suggests{' '}
-              <span className="text-fg font-semibold">
-                {currentCalc.calorie_target.toLocaleString()} kcal ({currentCalc.protein_target} g protein,{' '}
-                {currentCalc.carbohydrate_target} g carbs, {currentCalc.fat_target} g fat)
-              </span>
-              .
-            </p>
+            <h2 className="text-[15px] font-bold text-fg">Your targets can be updated</h2>
+            <p className="text-[13px] text-muted mt-0.5 leading-relaxed">With your current details, Nuvia suggests new numbers.</p>
           </div>
-          <button
-            onClick={() => handleSavePlan({})}
-            disabled={saving}
-            className="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs cursor-pointer"
-          >
-            {saving ? 'Updating...' : 'Use the new targets'}
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { label: 'Now', kcal: calorieTarget, p: proteinTarget, c: carbTarget, ft: fatTarget, tint: 'bg-elevated' },
+              {
+                label: 'Suggested',
+                kcal: currentCalc.calorie_target,
+                p: currentCalc.protein_target,
+                c: currentCalc.carbohydrate_target,
+                ft: currentCalc.fat_target,
+                tint: 'bg-calories/20',
+              },
+            ].map((t) => (
+              <div key={t.label} className={`p-3.5 rounded-2xl ${t.tint}`}>
+                <p className="text-xs font-semibold text-muted">{t.label}</p>
+                <p className="mt-1 text-lg font-extrabold text-fg tabular-nums leading-tight">
+                  {t.kcal.toLocaleString()} <span className="text-xs font-semibold text-muted">kcal</span>
+                </p>
+                <ul className="mt-2 space-y-0.5 text-xs text-fg-soft tabular-nums">
+                  <li>{t.p} g protein</li>
+                  <li>{t.c} g carbs</li>
+                  <li>{t.ft} g fat</li>
+                </ul>
+              </div>
+            ))}
+          </div>
+          <button type="button" onClick={() => handleSavePlan({})} disabled={saving} className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+            {saving ? 'Updating…' : 'Use the new targets'}
           </button>
-        </div>
+        </Card>
       )}
 
-      {/* ── 1. HERO SECTION: YOUR GOAL ─────────────────────────────────── */}
-      <div className="ios-card p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold tracking-wider text-muted uppercase">
-            Your Goal
-          </span>
-          <span className="text-[10px] font-semibold text-green-ink px-2.5 py-0.5 rounded-full bg-accent/10 border border-accent/20">
-            Active Plan
-          </span>
-        </div>
-
-        {/* Big Typography Goal Name */}
+      {/* ── 1. YOUR GOAL ───────────────────────────────────────────────── */}
+      <Card className="p-5 space-y-4">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-fg tracking-tight uppercase">
-            {goalLabel}
-          </h2>
-          <p className="text-xs text-muted mt-1">
+          <p className="text-xs font-semibold text-muted">Your goal</p>
+          <h2 className="mt-1 text-2xl font-extrabold text-fg tracking-tight leading-tight">{goalLabel}</h2>
+          <p className="text-[13px] text-muted mt-1.5 leading-relaxed">
             {goalType === 'recomposition' && 'A small calorie deficit with high protein, to lose fat while you train.'}
             {goalType === 'lose_weight' && 'A calorie target below your estimated maintenance to support weight loss.'}
             {goalType === 'maintain_weight' && 'A calorie target balanced with your estimated maintenance level.'}
-            {goalType === 'build_muscle' && 'A controlled surplus with optimized protein for muscle growth.'}
+            {goalType === 'build_muscle' && 'A small surplus with enough protein for muscle growth.'}
             {goalType === 'gain_weight' && 'A steady calorie surplus to build healthy body mass.'}
           </p>
         </div>
 
-        {/* Current -> Target Weight Hero Block */}
-        <div className="p-3.5 rounded-2xl bg-fg/[0.03] border border-fg/[0.06] flex items-center justify-between">
-          <div>
-            <span className="text-[10px] uppercase font-semibold text-muted block">
-              Current Weight
-            </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-2xl font-extrabold text-fg tracking-tight">
+        {/* Current -> target weight (lavender, the body weight colour) */}
+        <div className="p-4 rounded-2xl bg-info/20">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="block text-xs font-semibold text-muted">Now</span>
+              <span className="block mt-1 text-[28px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
                 {currentWeight}
+                <span className="ml-1 text-sm font-semibold text-muted tracking-normal">kg</span>
               </span>
-              <span className="text-xs font-semibold text-muted">kg</span>
             </div>
-          </div>
-
-          <div className="flex flex-col items-center px-2">
-            {isLosing ? (
-              <TrendingDown className="w-5 h-5 text-green-ink" />
-            ) : isGaining ? (
-              <TrendingUp className="w-5 h-5 text-blue-ink" />
-            ) : (
-              <Minus className="w-5 h-5 text-zinc-400" />
-            )}
-            <span className="text-[9px] font-bold uppercase tracking-wider text-muted mt-0.5">
-              {isAtGoal ? 'Maintaining' : `${weightDiff} kg ${isLosing ? 'to lose' : 'to gain'}`}
-            </span>
-          </div>
-
-          <div className="text-right">
-            <span className="text-[10px] uppercase font-semibold text-muted block">
-              Target Weight
-            </span>
-            <div className="flex items-baseline justify-end gap-1 mt-0.5">
-              <span className="text-2xl font-extrabold text-fg tracking-tight">
+            <ArrowRight className="w-5 h-5 text-blue-ink shrink-0" aria-hidden="true" />
+            <div className="text-right">
+              <span className="block text-xs font-semibold text-muted">Target</span>
+              <span className="block mt-1 text-[28px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
                 {targetWeight}
+                <span className="ml-1 text-sm font-semibold text-muted tracking-normal">kg</span>
               </span>
-              <span className="text-xs font-semibold text-muted">kg</span>
             </div>
           </div>
+          <p className="mt-3.5 pt-3 border-t border-info/40 text-[13px] font-semibold text-blue-ink tabular-nums">
+            {isAtGoal ? 'You are at your target weight' : `${weightDiff} kg to ${isLosing ? 'lose' : 'gain'}`}
+          </p>
         </div>
 
-        {/* ── GOAL TYPE SELECTOR PILLS ─────────────────────────────────── */}
-        <div className="pt-1">
-          <label className="text-[11px] font-semibold text-muted block mb-2">
-            Switch Objective
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {GOAL_OPTIONS.map((opt) => {
-              const isSelected = goalType === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  onClick={() => {
-                    if (opt.id !== goalType) {
-                      setDraftGoal(opt.id);
-                      setActiveEditor('goal');
-                    }
-                  }}
-                  className={`p-2.5 rounded-xl text-left border transition-all cursor-pointer ${
-                    isSelected
-                      ? 'bg-fg text-app font-bold border-fg shadow-md'
-                      : 'bg-fg/[0.03] text-zinc-300 hover:text-fg border-fg/[0.06] hover:bg-fg/[0.06]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold">{opt.label}</span>
-                    {isSelected && <Check className="w-3.5 h-3.5 text-black stroke-[3]" />}
-                  </div>
-                  <span
-                    className={`text-[10px] block mt-0.5 truncate ${
-                      isSelected ? 'text-zinc-700' : 'text-muted'
-                    }`}
-                  >
-                    {opt.desc}
-                  </span>
-                </button>
-              );
-            })}
+        <dl className="text-sm space-y-2.5">
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted">Expected pace</dt>
+            <dd className="font-semibold text-fg tabular-nums text-right">
+              {shownPace > 0
+                ? `about ${shownPace} kg a week ${shownAdjustment < 0 ? 'down' : 'up'}`
+                : 'Holding steady'}
+            </dd>
           </div>
-        </div>
-      </div>
-
-      {/* ── 2. CALORIE TARGET SECTION: MAINTENANCE VS GOAL TARGET ─────── */}
-      <div className="ios-card p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Flame className="w-4 h-4 text-orange-ink" />
-            <span className="text-[11px] font-bold tracking-wider text-fg uppercase">
-              Daily Calories
-            </span>
-          </div>
-          <button
-            onClick={() => setShowWhySheet(true)}
-            className="text-[11px] font-semibold text-green-ink hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <Info className="w-3 h-3" />
-            <span>Why this target?</span>
-          </button>
-        </div>
-
-        {/* Comparison Grid: Maintenance vs Goal Target */}
-        <div className="grid grid-cols-2 gap-3 pt-1">
-          {/* Estimated Maintenance */}
-          <div className="p-3.5 rounded-2xl bg-fg/[0.03] border border-fg/[0.05]">
-            <span className="text-[11px] font-medium text-muted block">
-              Estimated maintenance
-            </span>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-2xl font-bold tracking-tight text-fg">
-                {currentCalc.tdee.toLocaleString()}
-              </span>
-              <span className="text-xs text-muted">kcal</span>
+          {shownWeeks != null && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-muted">Time to {targetWeight} kg</dt>
+              <dd className="font-semibold text-fg tabular-nums text-right">about {shownWeeks} weeks</dd>
             </div>
-            <span className="text-[10px] text-muted block mt-1">
-              BMR ({currentCalc.bmr}) × activity
-            </span>
-          </div>
+          )}
+        </dl>
 
-          {/* Goal Target */}
-          <div className="p-3.5 rounded-2xl bg-gradient-to-b from-accent/10 to-transparent border border-accent/30 relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-fg block">
-                Daily goal target
-              </span>
-              <span
-                className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-md ${
-                  shownAdjustment < 0
-                    ? 'bg-emerald-500/20 text-green-ink'
-                    : shownAdjustment > 0
-                    ? 'bg-info/20 text-blue-ink'
-                    : 'bg-fg/10 text-zinc-300'
-                }`}
+        {usesPace && !targetOutOfDate && currentCalc.limited_by !== 'none' && (
+          <p className="p-3.5 rounded-2xl bg-warn/20 text-[13px] text-fg-soft leading-relaxed">
+            You chose {currentPace} kg / week, but that would need a bigger calorie{' '}
+            {goalType === 'lose_weight' ? 'cut' : 'increase'} than Nuvia will suggest
+            {currentCalc.limited_by === 'min_calories'
+              ? ` (it will not go below ${currentCalc.min_calories.toLocaleString()} kcal a day)`
+              : ' (no more than a quarter of your maintenance calories)'}
+            , so your pace will be slower.
+          </p>
+        )}
+        {goalConflictsWithTarget && (
+          <p className="p-3.5 rounded-2xl bg-warn/20 text-[13px] text-fg-soft leading-relaxed">
+            Your goal and your target weight point in different directions. Check your target weight or change your goal.
+          </p>
+        )}
+        <p className="text-xs text-subtle leading-relaxed">
+          Estimates only. Real weight change varies from week to week.
+        </p>
+
+        {/* ── GOAL TYPE CHIPS ──────────────────────────────────────────── */}
+        <div className="pt-4 border-t border-line/60">
+          <p className="text-[13px] font-semibold text-fg-soft">Change goal</p>
+          <div className="mt-2.5 flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 [scrollbar-width:none]">
+            {GOAL_OPTIONS.map((opt) => (
+              <Chip
+                key={opt.id}
+                selected={goalType === opt.id}
+                onClick={() => {
+                  if (opt.id !== goalType) {
+                    setDraftGoal(opt.id);
+                    setActiveEditor('goal');
+                  }
+                }}
               >
-                {shownAdjustment < 0
-                  ? `${shownAdjustment} kcal`
-                  : shownAdjustment > 0
-                  ? `+${shownAdjustment} kcal`
-                  : 'Balanced'}
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-2xl font-extrabold tracking-tight text-fg">
-                {calorieTarget.toLocaleString()}
-              </span>
-              <span className="text-xs text-muted">kcal</span>
-            </div>
-            <span className="text-[10px] text-muted block mt-1">
-              {shownAdjustment < 0
-                ? `${Math.abs(shownAdjustment)} kcal/day deficit`
-                : shownAdjustment > 0
-                ? `${shownAdjustment} kcal/day surplus`
-                : 'Equal to maintenance'}
-            </span>
+                {opt.label}
+              </Chip>
+            ))}
           </div>
         </div>
+      </Card>
 
-        {/* Visual Connector / Flow Path */}
-        <div className="p-3 rounded-xl bg-app/40 border border-fg/[0.04] flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-zinc-400 font-medium">Maintenance {currentCalc.tdee}</span>
-            <ArrowRight className="w-3.5 h-3.5 text-muted" />
-            <span className="font-bold text-fg">Target {calorieTarget} kcal</span>
+      {/* ── 2. DAILY CALORIES: TARGET VS MAINTENANCE ─────────────────────── */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className="w-2 h-2 rounded-full bg-calories" aria-hidden="true" />
+              Daily calories
+            </h2>
+            <p className="mt-2 text-[40px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
+              {calorieTarget.toLocaleString()}
+              <span className="ml-1.5 text-sm font-semibold text-muted tracking-normal">kcal</span>
+            </p>
           </div>
-          <span
-            className={`font-semibold text-xs ${
-              shownAdjustment < 0
-                ? 'text-green-ink'
-                : shownAdjustment > 0
-                ? 'text-blue-ink'
-                : 'text-zinc-400'
-            }`}
-          >
-            {shownAdjustment < 0
-              ? `${shownAdjustment} vs maintenance`
-              : shownAdjustment > 0
-              ? `+${shownAdjustment} vs maintenance`
-              : 'Matches maintenance'}
+          <span className="h-7 px-2.5 rounded-full bg-calories/25 text-calories-ink text-xs font-semibold tabular-nums inline-flex items-center shrink-0">
+            {shownAdjustment === 0 ? 'At maintenance' : signedKcal(shownAdjustment)}
           </span>
         </div>
 
-        {/* Concise Contextual Explanation */}
-        <p className="text-xs text-muted leading-relaxed">
+        <div className="space-y-3">
+          {[
+            { label: 'Your target', value: calorieTarget, fill: 'bg-calories' },
+            { label: 'Maintenance (estimated)', value: maintenance, fill: 'bg-elevated-2' },
+          ].map((row) => (
+            <div key={row.label}>
+              <div className="flex items-baseline justify-between gap-3 text-xs">
+                <span className="font-medium text-muted">{row.label}</span>
+                <span className="font-bold text-fg tabular-nums">{row.value.toLocaleString()} kcal</span>
+              </div>
+              <div className="mt-1.5 h-3 rounded-full bg-elevated overflow-hidden" aria-hidden="true">
+                <div className={`h-full rounded-full ${row.fill}`} style={{ width: `${(row.value / barMax) * 100}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-[13px] text-muted leading-relaxed">
           {goalType === 'lose_weight' && (
             <>
               Your target is <span className="text-fg font-medium">below estimated maintenance</span> to support steady, sustainable weight loss.
@@ -534,785 +589,383 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
           )}
           {goalType === 'maintain_weight' && (
             <>
-              Your target is <span className="text-fg font-medium">at your estimated maintenance level</span> to sustain your current weight, energy, and muscle mass.
+              Your target is <span className="text-fg font-medium">at your estimated maintenance level</span> to keep your weight, energy and muscle steady.
             </>
           )}
           {goalType === 'build_muscle' && (
             <>
-              Your target is <span className="text-fg font-medium">above estimated maintenance</span> to supply adequate energy for progressive muscle hypertrophy.
+              Your target is <span className="text-fg font-medium">above estimated maintenance</span> to give you enough energy to build muscle.
             </>
           )}
           {goalType === 'gain_weight' && (
             <>
-              Your target is <span className="text-fg font-medium">in a healthy surplus</span> to facilitate steady body weight gain.
+              Your target is <span className="text-fg font-medium">in a healthy surplus</span> to support steady weight gain.
             </>
           )}
         </p>
-      </div>
 
-      {/* ── 3. GOAL PROGRESS SECTION ───────────────────────────────────── */}
-      <div className="ios-card p-5 space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Target className="w-4 h-4 text-green-ink" />
-            <span className="text-[11px] font-bold tracking-wider text-fg uppercase">
-              Goal Progress
-            </span>
-          </div>
-          <span className="text-xs font-semibold text-fg">
-            {currentWeight} kg → {targetWeight} kg
-          </span>
-        </div>
+        <button
+          type="button"
+          onClick={() => setShowWhySheet(true)}
+          className="w-full h-11 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        >
+          <Info className="w-4 h-4 text-muted" />
+          <span>Why this target?</span>
+        </button>
+      </Card>
 
-        <div className="space-y-1.5 pt-1">
-          <div className="flex items-center justify-between text-[10px] text-muted px-0.5">
-            <span>Current: {currentWeight} kg</span>
-            <span className="font-semibold text-fg">
-              {isAtGoal ? 'Target Achieved' : `${weightDiff} kg to goal`}
-            </span>
-            <span>Target: {targetWeight} kg</span>
-          </div>
-        </div>
-
-        <div className="p-3 rounded-xl bg-fg/[0.02] border border-fg/[0.04] text-xs text-muted space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span>Expected pace at this target</span>
-            <span className="font-semibold text-fg">
-              {shownPace > 0
-                ? `about ${shownPace} kg / week ${shownAdjustment < 0 ? 'down' : 'up'}`
-                : 'Holding steady'}
-            </span>
-          </div>
-          {shownWeeks != null && (
-            <div className="flex items-center justify-between">
-              <span>Estimated time to {targetWeight} kg</span>
-              <span className="font-semibold text-fg">about {shownWeeks} weeks</span>
-            </div>
-          )}
-          {usesPace && !targetOutOfDate && currentCalc.limited_by !== 'none' && (
-            <p className="text-[11px] text-warn leading-relaxed">
-              You chose {currentPace} kg / week, but that would need a bigger calorie{' '}
-              {goalType === 'lose_weight' ? 'cut' : 'increase'} than Nuvia will suggest
-              {currentCalc.limited_by === 'min_calories'
-                ? ` (it will not go below ${currentCalc.min_calories.toLocaleString()} kcal a day)`
-                : ' (no more than a quarter of your maintenance calories)'}
-              , so your pace will be slower.
-            </p>
-          )}
-          {goalConflictsWithTarget && (
-            <p className="text-[11px] text-warn leading-relaxed">
-              Your goal and your target weight point in different directions. Check your target weight or change your goal.
-            </p>
-          )}
-          <p className="text-[10px] text-subtle leading-relaxed">
-            Estimates only. Real weight change varies from week to week.
-          </p>
-        </div>
-      </div>
-
-      {/* ── 4. DAILY MACROS SECTION ────────────────────────────────────── */}
-      <div className="ios-card p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold tracking-wider text-fg uppercase">
-            Daily Macros
-          </span>
-          <span className="text-[11px] text-muted">
-            {calorieTarget} kcal total
-          </span>
+      {/* ── 3. DAILY MACROS ────────────────────────────────────────────── */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-sm font-bold text-fg">Daily macros</h2>
+          <span className="text-xs text-muted">Share of calories</span>
         </div>
 
         {/* Macro Ratio Split Bar */}
-        <div className="h-2 w-full bg-fg/[0.06] rounded-full flex overflow-hidden">
-          <div
-            className="bg-accent h-full"
-            style={{ width: `${proteinPct}%` }}
-            title={`Protein ${proteinPct}%`}
-          />
-          <div
-            className="bg-amber-400 h-full"
-            style={{ width: `${carbPct}%` }}
-            title={`Carbs ${carbPct}%`}
-          />
-          <div
-            className="bg-info h-full"
-            style={{ width: `${fatPct}%` }}
-            title={`Fats ${fatPct}%`}
-          />
+        <div className="h-3 w-full flex gap-0.5 rounded-full overflow-hidden">
+          {macros.map((m) => (
+            <div key={m.label} className={`${m.dot} h-full`} style={{ width: `${m.pct}%` }} title={`${m.label} ${m.pct}%`} />
+          ))}
         </div>
 
-        {/* Apple-style Grouped Macro Rows */}
-        <div className="divide-y divide-fg/[0.06] text-xs">
-          {/* Protein Row */}
-          <div className="py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-lg bg-accent/15 text-green-ink flex items-center justify-center shrink-0">
-                <Beef className="w-3.5 h-3.5" />
-              </div>
-              <div>
-                <span className="font-semibold text-fg block">Protein</span>
-                <span className="text-[10px] text-muted">
-                  {goalType === 'build_muscle' || goalType === 'lose_weight'
-                    ? 'Primary muscle retention target'
-                    : 'Essential daily intake'}
-                </span>
-              </div>
+        <div className="grid grid-cols-3 gap-2">
+          {macros.map((m) => (
+            <div key={m.label} className={`rounded-2xl p-3 ${m.tint}`}>
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
+                {m.label}
+              </span>
+              <span className="block mt-2 text-xl leading-none font-extrabold text-fg tabular-nums">
+                {m.grams}
+                <span className="ml-0.5 text-xs font-semibold text-muted">g</span>
+              </span>
+              <span className="block mt-1.5 text-xs text-muted tabular-nums">{m.pct}%</span>
             </div>
-            <div className="text-right">
-              <span className="font-bold text-fg text-sm">{proteinTarget} g</span>
-              <span className="text-[10px] text-muted block">{proteinPct}% of cals</span>
-            </div>
-          </div>
-
-          {/* Carbs Row */}
-          <div className="py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-lg bg-amber-400/15 text-amber-400 flex items-center justify-center shrink-0">
-                <Wheat className="w-3.5 h-3.5" />
-              </div>
-              <div>
-                <span className="font-semibold text-fg block">Carbohydrates</span>
-                <span className="text-[10px] text-muted">Energy & workout fuel</span>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="font-bold text-fg text-sm">{carbTarget} g</span>
-              <span className="text-[10px] text-muted block">{carbPct}% of cals</span>
-            </div>
-          </div>
-
-          {/* Fat Row */}
-          <div className="py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-6 h-6 rounded-lg bg-info/15 text-blue-ink flex items-center justify-center shrink-0">
-                <Droplets className="w-3.5 h-3.5" />
-              </div>
-              <div>
-                <span className="font-semibold text-fg block">Healthy Fats</span>
-                <span className="text-[10px] text-muted">Hormones & cellular health</span>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="font-bold text-fg text-sm">{fatTarget} g</span>
-              <span className="text-[10px] text-muted block">{fatPct}% of cals</span>
-            </div>
-          </div>
+          ))}
         </div>
+      </Card>
+
+      {/* ── 4. YOUR PLAN / GOAL INPUTS (FOCUSED EDITORS) ─────────────────── */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-bold text-fg">Your plan</h2>
+
+        <Card className="divide-y divide-line/60 overflow-hidden">
+          {[
+            {
+              key: 'goal',
+              label: 'Goal',
+              value: goalLabel,
+              icon: Target,
+              tone: 'bg-calories/25 text-calories-ink',
+              onOpen: () => {
+                setDraftGoal(goalType);
+                setActiveEditor('goal');
+              },
+            },
+            {
+              key: 'target_weight',
+              label: 'Target weight',
+              value: `${targetWeight} kg`,
+              icon: Scale,
+              tone: 'bg-info/20 text-blue-ink',
+              onOpen: () => {
+                setDraftWeight(targetWeight);
+                setActiveEditor('target_weight');
+              },
+            },
+            {
+              key: 'activity',
+              label: 'Activity level',
+              value: ACTIVITY_LABELS[currentActivity]?.label || 'Not set',
+              icon: Activity,
+              tone: 'bg-activity/25 text-activity-ink',
+              onOpen: () => {
+                setDraftActivity(currentActivity);
+                setActiveEditor('activity');
+              },
+            },
+            {
+              key: 'pace',
+              label: 'Weekly pace',
+              value: usesPace ? `${currentPace} kg a week` : 'Not used for this goal',
+              icon: Gauge,
+              tone: 'bg-accent/20 text-green-ink',
+              onOpen: () => {
+                setDraftPace(currentPace);
+                setActiveEditor('pace');
+              },
+            },
+          ].map((row) => (
+            <button
+              key={row.key}
+              type="button"
+              onClick={row.onOpen}
+              className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
+            >
+              <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${row.tone}`} aria-hidden="true">
+                <row.icon className="w-5 h-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs text-muted">{row.label}</span>
+                <span className="block text-[15px] font-semibold text-fg truncate">{row.value}</span>
+              </span>
+              <ChevronRight className="w-4 h-4 text-subtle shrink-0" />
+            </button>
+          ))}
+        </Card>
       </div>
 
-      {/* ── 5. YOUR PLAN / GOAL INPUTS (FOCUSED EDITORS) ─────────────────── */}
-      <div className="space-y-2">
-        <span className="text-[11px] font-bold tracking-wider text-muted uppercase px-1">
-          Your Plan
-        </span>
-
-        <div className="ios-card divide-y divide-fg/[0.06] overflow-hidden text-xs">
-          {/* Row 1: Goal Objective */}
-          <button
-            onClick={() => {
-              setDraftGoal(goalType);
-              setActiveEditor('goal');
-            }}
-            className="w-full p-3.5 flex items-center justify-between hover:bg-fg/[0.02] transition-colors text-left cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <Target className="w-4 h-4 text-green-ink" />
-              <span className="font-medium text-muted">Goal</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-fg">{goalLabel}</span>
-              <ChevronRight className="w-4 h-4 text-muted" />
-            </div>
-          </button>
-
-          {/* Row 2: Target Weight */}
-          <button
-            onClick={() => {
-              setDraftWeight(targetWeight);
-              setActiveEditor('target_weight');
-            }}
-            className="w-full p-3.5 flex items-center justify-between hover:bg-fg/[0.02] transition-colors text-left cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <Activity className="w-4 h-4 text-orange-ink" />
-              <span className="font-medium text-muted">Target Weight</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-fg">{targetWeight} kg</span>
-              <ChevronRight className="w-4 h-4 text-muted" />
-            </div>
-          </button>
-
-          {/* Row 3: Activity Level */}
-          <button
-            onClick={() => {
-              setDraftActivity(currentActivity);
-              setActiveEditor('activity');
-            }}
-            className="w-full p-3.5 flex items-center justify-between hover:bg-fg/[0.02] transition-colors text-left cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <Sliders className="w-4 h-4 text-blue-ink" />
-              <span className="font-medium text-muted">Activity Level</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-fg">
-                {ACTIVITY_LABELS[currentActivity]?.label || 'Not set'}
-              </span>
-              <ChevronRight className="w-4 h-4 text-muted" />
-            </div>
-          </button>
-
-          {/* Row 4: Goal Pace */}
-          <button
-            onClick={() => {
-              setDraftPace(currentPace);
-              setActiveEditor('pace');
-            }}
-            className="w-full p-3.5 flex items-center justify-between hover:bg-fg/[0.02] transition-colors text-left cursor-pointer"
-          >
-            <div className="flex items-center gap-2.5">
-              <Flame className="w-4 h-4 text-emerald-400" />
-              <span className="font-medium text-muted">Weekly Pace</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-fg">
-                {usesPace ? `${currentPace} kg / week` : 'Not used for this goal'}
-              </span>
-              <ChevronRight className="w-4 h-4 text-muted" />
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* ── 6. HOW NUVIA CALCULATES YOUR TARGET ─────────────────────────── */}
-      <div className="ios-card p-5 space-y-3">
-        <span className="text-[11px] font-bold tracking-wider text-muted uppercase block">
-          How Nuvia Calculates Your Target
-        </span>
-        <p className="text-xs text-muted leading-relaxed">
-          Your calorie target is estimated from your age, sex, height and weight using the{' '}
-          <strong className="text-fg">Mifflin-St Jeor formula</strong>, multiplied by your activity level:
+      {/* ── 5. HOW NUVIA CALCULATES YOUR TARGET ─────────────────────────── */}
+      <Card className="p-5 space-y-3.5">
+        <h2 className="text-sm font-bold text-fg">How your target is worked out</h2>
+        <p className="text-[13px] text-muted leading-relaxed">
+          Nuvia estimates it from your age, sex, height and weight with the{' '}
+          <strong className="font-semibold text-fg">Mifflin-St Jeor formula</strong>, multiplied by your activity level.
         </p>
 
-        <div className="p-3.5 rounded-2xl bg-app/40 border border-fg/[0.04] space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-muted">Estimated maintenance (TDEE)</span>
-            <span className="font-bold text-fg">{currentCalc.tdee.toLocaleString()} kcal</span>
+        <dl className="text-sm space-y-2.5">
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted">Estimated maintenance</dt>
+            <dd className="font-semibold text-fg tabular-nums whitespace-nowrap">{maintenance.toLocaleString()} kcal</dd>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted">Goal adjustment ({goalLabel})</span>
-            <span
-              className={`font-bold ${
-                shownAdjustment < 0
-                  ? 'text-green-ink'
-                  : shownAdjustment > 0
-                  ? 'text-blue-ink'
-                  : 'text-fg'
-              }`}
-            >
-              {shownAdjustment < 0
-                ? `${shownAdjustment} kcal`
-                : shownAdjustment > 0
-                ? `+${shownAdjustment} kcal`
-                : '0 kcal'}
-            </span>
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted">Goal adjustment</dt>
+            <dd className="font-semibold text-fg tabular-nums whitespace-nowrap">{signedKcal(shownAdjustment)}</dd>
           </div>
-          <div className="pt-2 border-t border-fg/10 flex items-center justify-between">
-            <span className="font-bold text-fg">Daily Recommended Target</span>
-            <span className="text-sm font-extrabold text-green-ink">
+          <div className="pt-3 border-t border-line/60 flex items-baseline justify-between gap-4">
+            <dt className="font-bold text-fg">Daily target</dt>
+            <dd className="text-base font-extrabold text-fg tabular-nums whitespace-nowrap">
               {calorieTarget.toLocaleString()} kcal
-            </span>
+            </dd>
           </div>
-        </div>
-      </div>
+        </dl>
+      </Card>
 
-      {/* ══════════════════════════════════════════════════════════════════ */}
       {/* ── BOTTOM SHEET: "WHY THIS TARGET?" ────────────────────────────── */}
-      {/* ══════════════════════════════════════════════════════════════════ */}
       {showWhySheet && (
-        <>
-          <div
-            className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity animate-fadeIn"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-            onClick={() => setShowWhySheet(false)}
-            aria-hidden="true"
-          />
-          <div
-            className="fixed md:absolute left-0 right-0 z-45 flex items-end justify-center p-0 pointer-events-none"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/10 rounded-t-[28px] rounded-b-none p-5 space-y-4 max-h-[var(--sheet-max-h)] overflow-y-auto animate-slideUp"
-            >
-            <div className="flex items-center justify-between pb-2 border-b border-fg/10">
-              <div>
-                <h3 className="text-base font-bold text-fg">
-                  Why is my target {calorieTarget.toLocaleString()} kcal?
-                </h3>
-                <p className="text-[11px] text-muted">Transparent calculation breakdown</p>
+        <GoalSheet
+          title={`Why is my target ${calorieTarget.toLocaleString()} kcal?`}
+          subtitle="Step by step, from your profile"
+          onClose={() => setShowWhySheet(false)}
+          footer={
+            <button type="button" onClick={() => setShowWhySheet(false)} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+              Got it
+            </button>
+          }
+        >
+          {/* Profile inputs used */}
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              {
+                label: 'Sex and age',
+                value: `${profile?.sex || 'Sex not set'}, ${
+                  calcContext.missing_fields.includes('date_of_birth') ? 'age not set' : `${calcContext.age} yrs`
+                }`,
+              },
+              { label: 'Height and weight', value: `${calcContext.height_cm} cm, ${currentWeight} kg` },
+              { label: 'Activity level', value: ACTIVITY_LABELS[currentActivity]?.label || 'Not set' },
+              { label: 'Goal and pace', value: `${goalLabel}${usesPace ? ` (${currentPace} kg/wk)` : ''}` },
+            ].map((d) => (
+              <div key={d.label} className="p-3 rounded-2xl bg-elevated">
+                <span className="block text-[11px] font-semibold text-muted">{d.label}</span>
+                <span className="block mt-0.5 text-[13px] font-semibold text-fg leading-snug first-letter:uppercase">{d.value}</span>
               </div>
-              <button
-                onClick={() => setShowWhySheet(false)}
-                className="w-8 h-8 rounded-full bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            ))}
+          </div>
 
-            {/* Profile inputs used */}
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold text-muted uppercase">
-                Factors From Your Profile
-              </span>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-fg/[0.03] border border-fg/[0.04]">
-                  <span className="text-[10px] text-muted block">Sex & Age</span>
-                  <span className="font-semibold text-fg">
-                    {profile?.sex ? <span className="capitalize">{profile.sex}</span> : 'Sex not set'},{' '}
-                    {calcContext.missing_fields.includes('date_of_birth') ? 'age not set' : `${calcContext.age} yrs`}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-fg/[0.03] border border-fg/[0.04]">
-                  <span className="text-[10px] text-muted block">Height & Weight</span>
-                  <span className="font-semibold text-fg">
-                    {calcContext.height_cm} cm, {currentWeight} kg
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-fg/[0.03] border border-fg/[0.04]">
-                  <span className="text-[10px] text-muted block">Activity Level</span>
-                  <span className="font-semibold text-fg">
-                    {ACTIVITY_LABELS[currentActivity]?.label || 'Not set'}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-fg/[0.03] border border-fg/[0.04]">
-                  <span className="text-[10px] text-muted block">Goal & Pace</span>
-                  <span className="font-semibold text-fg">
-                    {goalLabel}{usesPace ? ` (${currentPace} kg/wk)` : ''}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Step-by-step Math */}
-            <div className="space-y-2.5 pt-1">
-              <span className="text-[11px] font-bold text-muted uppercase">
-                Calculation Steps
-              </span>
-
-              <div className="p-3 rounded-xl bg-fg/[0.02] border border-fg/[0.05] space-y-1 text-xs">
-                <div className="flex items-center justify-between font-semibold text-fg">
-                  <span>1. Basal Metabolic Rate (BMR)</span>
-                  <span>{currentCalc.bmr} kcal</span>
-                </div>
-                <p className="text-[11px] text-muted">
-                  Energy burned at complete rest to keep organs functioning.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-fg/[0.02] border border-fg/[0.05] space-y-1 text-xs">
-                <div className="flex items-center justify-between font-semibold text-fg">
-                  <span>2. Maintenance Calories (TDEE)</span>
-                  <span>{currentCalc.tdee} kcal</span>
-                </div>
-                <p className="text-[11px] text-muted">
-                  BMR × Activity factor. Eating this amount maintains your current {currentWeight} kg.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-fg/[0.02] border border-fg/[0.05] space-y-1 text-xs">
-                <div className="flex items-center justify-between font-semibold text-fg">
-                  <span>3. Goal Adjustment</span>
-                  <span className="text-green-ink">
-                    {shownAdjustment < 0
-                      ? `${shownAdjustment} kcal`
-                      : shownAdjustment > 0
-                      ? `+${shownAdjustment} kcal`
-                      : '0 kcal'}
-                  </span>
-                </div>
-                <p className="text-[11px] text-muted">
-                  {shownAdjustment < 0
+          {/* Step-by-step Math */}
+          <ol className="space-y-4">
+            {[
+              {
+                title: 'Energy at rest (BMR)',
+                value: `${currentCalc.bmr.toLocaleString()} kcal`,
+                body: 'What your body uses at complete rest.',
+              },
+              {
+                title: 'Maintenance (TDEE)',
+                value: `${currentCalc.tdee.toLocaleString()} kcal`,
+                body: `BMR × activity. Eating this much keeps you at ${currentWeight} kg.`,
+              },
+              {
+                title: 'Goal adjustment',
+                value: signedKcal(shownAdjustment),
+                body:
+                  shownAdjustment < 0
                     ? `Eating ${Math.abs(shownAdjustment)} kcal below maintenance each day works out to about ${shownPace} kg lost per week (1 kg of body weight is roughly 7,700 kcal).`
                     : shownAdjustment > 0
                     ? `Eating ${shownAdjustment} kcal above maintenance each day works out to about ${shownPace} kg gained per week (1 kg of body weight is roughly 7,700 kcal).`
-                    : 'Your target matches your maintenance calories.'}
-                </p>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-gradient-to-r from-accent/20 to-card border border-accent/40 flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-bold text-fg block">Recommended Daily Target</span>
-                  <span className="text-[10px] text-muted">Synchronized across Nuvia</span>
-                </div>
-                <span className="text-base font-extrabold text-green-ink">
-                  {calorieTarget.toLocaleString()} kcal/day
+                    : 'Your target matches your maintenance calories.',
+              },
+            ].map((step, idx) => (
+              <li key={step.title} className="flex gap-3">
+                <span className="w-7 h-7 rounded-full bg-calories/25 text-calories-ink text-xs font-bold flex items-center justify-center shrink-0" aria-hidden="true">
+                  {idx + 1}
                 </span>
-              </div>
-            </div>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="flex items-baseline justify-between gap-3 text-sm font-semibold text-fg">
+                    <span>{step.title}</span>
+                    <span className="tabular-nums whitespace-nowrap">{step.value}</span>
+                  </div>
+                  <p className="text-[13px] text-muted mt-0.5 leading-relaxed">{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
 
-            <p className="text-[11px] text-muted pt-1 leading-relaxed">
-              Your targets update when you change your goal, pace or activity level here, or save new body details in Profile. Calories burned in workouts are not added back, because your activity level already covers them.
-            </p>
-
-            <button
-              onClick={() => setShowWhySheet(false)}
-              className="w-full py-3 rounded-xl bg-fg text-app font-bold text-xs hover:bg-fg/85 transition-colors cursor-pointer"
-            >
-              Got it
-            </button>
+          <div className="p-4 rounded-2xl bg-calories/20 flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-fg">Your daily target</span>
+            <span className="text-lg font-extrabold text-fg tabular-nums whitespace-nowrap">
+              {calorieTarget.toLocaleString()} <span className="text-xs font-semibold text-muted">kcal</span>
+            </span>
           </div>
-        </div>
-        </>
+
+          <p className="text-xs text-muted leading-relaxed">
+            Your targets update when you change your goal, pace or activity level here, or save new body details in Profile. Calories burned in workouts are not added back, because your activity level already covers them.
+          </p>
+        </GoalSheet>
       )}
 
-      {/* ══════════════════════════════════════════════════════════════════ */}
       {/* ── FOCUSED PLAN ROW EDITORS ────────────────────────────────────── */}
-      {/* ══════════════════════════════════════════════════════════════════ */}
 
       {/* 1. Goal Editor */}
       {activeEditor === 'goal' && (
-        <>
-          <div
-            className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity animate-fadeIn"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-            onClick={() => setActiveEditor(null)}
-            aria-hidden="true"
-          />
-          <div
-            className="fixed md:absolute left-0 right-0 z-45 flex items-end justify-center p-0 pointer-events-none"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/10 rounded-t-[28px] rounded-b-none p-5 space-y-4 max-h-[var(--sheet-max-h)] animate-slideUp"
-            >
-            <div className="flex items-center justify-between pb-2 border-b border-fg/10">
-              <h3 className="text-base font-bold text-fg">Select Your Goal</h3>
-              <button
-                onClick={() => setActiveEditor(null)}
-                className="w-8 h-8 rounded-full bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {GOAL_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  onClick={() => setDraftGoal(opt.id)}
-                  className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                    draftGoal === opt.id
-                      ? 'bg-fg/[0.08] border-accent text-fg'
-                      : 'bg-fg/[0.02] border-fg/[0.06] text-muted hover:text-fg'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-fg">{opt.label}</span>
-                    {draftGoal === opt.id && <Check className="w-4 h-4 text-green-ink" />}
-                  </div>
-                  <p className="text-xs text-muted mt-0.5">{opt.desc}</p>
-                </button>
-              ))}
-            </div>
-
-            {/* Live Recalculation Preview */}
-            <div className="p-3.5 rounded-2xl bg-app/40 border border-fg/[0.06] flex items-center justify-between text-xs">
-              <div>
-                <span className="text-muted block">Preview target</span>
-                <span className="text-sm font-bold text-fg">
-                  {previewCalc.calorie_target.toLocaleString()} kcal/day
-                </span>
-              </div>
-              <span
-                className={`font-semibold ${
-                  previewCalc.adjustment < 0
-                    ? 'text-green-ink'
-                    : previewCalc.adjustment > 0
-                    ? 'text-blue-ink'
-                    : 'text-zinc-400'
-                }`}
-              >
-                {previewCalc.adjustment < 0
-                  ? `${previewCalc.adjustment} kcal deficit`
-                  : previewCalc.adjustment > 0
-                  ? `+${previewCalc.adjustment} kcal surplus`
-                  : 'Maintenance'}
-              </span>
-            </div>
-
-            <div className="pt-2 flex gap-2">
-              <button
-                onClick={() => setActiveEditor(null)}
-                className="flex-1 py-3 rounded-xl bg-fg/10 text-fg font-semibold text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleSavePlan({ goal: draftGoal })}
-                disabled={saving}
-                className="flex-1 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {saving ? 'Updating...' : 'Update Goal'}
-              </button>
-            </div>
+        <GoalSheet
+          title="Choose your goal"
+          onClose={() => setActiveEditor(null)}
+          footer={editorFooter('Save goal', 'Updating…', () => handleSavePlan({ goal: draftGoal }))}
+        >
+          <div className="space-y-2">
+            {GOAL_OPTIONS.map((opt) => (
+              <OptionRow
+                key={opt.id}
+                label={opt.label}
+                desc={opt.desc}
+                selected={draftGoal === opt.id}
+                onSelect={() => setDraftGoal(opt.id)}
+              />
+            ))}
           </div>
-        </div>
-        </>
+
+          <TargetPreview
+            label="New target"
+            calories={previewCalc.calorie_target}
+            note={
+              previewCalc.adjustment < 0
+                ? `${signedKcal(previewCalc.adjustment)} deficit`
+                : previewCalc.adjustment > 0
+                ? `${signedKcal(previewCalc.adjustment)} surplus`
+                : 'Maintenance'
+            }
+          />
+        </GoalSheet>
       )}
 
       {/* 2. Target Weight Editor */}
       {activeEditor === 'target_weight' && (
-        <>
-          <div
-            className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity animate-fadeIn"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-            onClick={() => setActiveEditor(null)}
-            aria-hidden="true"
-          />
-          <div
-            className="fixed md:absolute left-0 right-0 z-45 flex items-end justify-center p-0 pointer-events-none"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/10 rounded-t-[28px] rounded-b-none p-5 space-y-4 max-h-[var(--sheet-max-h)] animate-slideUp"
-            >
-            <div className="flex items-center justify-between pb-2 border-b border-fg/10">
-              <h3 className="text-base font-bold text-fg">Target Weight</h3>
+        <GoalSheet
+          title="Target weight"
+          subtitle={`You weigh ${currentWeight} kg now`}
+          onClose={() => setActiveEditor(null)}
+          footer={editorFooter('Save target', 'Saving…', () => handleSavePlan({ target_weight_kg: draftWeight }))}
+        >
+          <div className="rounded-2xl bg-info/20 px-4 py-6 text-center">
+            <div className="flex items-center justify-between gap-3">
               <button
-                onClick={() => setActiveEditor(null)}
-                className="w-8 h-8 rounded-full bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-400 cursor-pointer"
+                type="button"
+                onClick={() => setDraftWeight((prev) => Math.max(30, Math.round((prev - 0.5) * 10) / 10))}
+                aria-label="Half a kilogram less"
+                className="w-14 h-14 rounded-full bg-card text-fg font-semibold text-2xl flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
               >
-                <X className="w-4 h-4" />
+                −
+              </button>
+              <p className="text-[44px] leading-none font-extrabold text-fg tracking-tight tabular-nums whitespace-nowrap" aria-live="polite">
+                {draftWeight}
+                <span className="ml-1 text-base font-semibold text-muted tracking-normal">kg</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setDraftWeight((prev) => Math.min(250, Math.round((prev + 0.5) * 10) / 10))}
+                aria-label="Half a kilogram more"
+                className="w-14 h-14 rounded-full bg-card text-fg font-semibold text-2xl flex items-center justify-center active:scale-95 transition-transform cursor-pointer shrink-0"
+              >
+                +
               </button>
             </div>
-
-            <div className="text-center py-3">
-              <span className="text-[11px] text-muted block">Set your desired goal weight</span>
-              <div className="flex items-center justify-center gap-4 mt-3">
-                <button
-                  type="button"
-                  onClick={() => setDraftWeight((prev) => Math.max(30, Math.round((prev - 0.5) * 10) / 10))}
-                  className="w-12 h-12 rounded-2xl bg-fg/10 hover:bg-fg/15 text-fg font-bold text-xl flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-                >
-                  −
-                </button>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-fg tracking-tight">
-                    {draftWeight}
-                  </span>
-                  <span className="text-base font-semibold text-muted">kg</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDraftWeight((prev) => Math.min(250, Math.round((prev + 0.5) * 10) / 10))}
-                  className="w-12 h-12 rounded-2xl bg-fg/10 hover:bg-fg/15 text-fg font-bold text-xl flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
-                >
-                  +
-                </button>
-              </div>
-              <span className="text-xs text-muted block mt-2">
-                Current weight: {currentWeight} kg ({Math.round(Math.abs(currentWeight - draftWeight) * 10) / 10} kg difference)
-              </span>
-            </div>
-
-            <div className="pt-2 flex gap-2">
-              <button
-                onClick={() => setActiveEditor(null)}
-                className="flex-1 py-3 rounded-xl bg-fg/10 text-fg font-semibold text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleSavePlan({ target_weight_kg: draftWeight })}
-                disabled={saving}
-                className="flex-1 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {saving ? 'Saving...' : 'Save Target'}
-              </button>
-            </div>
+            <p className="mt-4 text-[13px] font-medium text-blue-ink tabular-nums">
+              {Math.round(Math.abs(currentWeight - draftWeight) * 10) / 10} kg from your current weight
+            </p>
           </div>
-        </div>
-        </>
+        </GoalSheet>
       )}
 
       {/* 3. Activity Level Editor */}
       {activeEditor === 'activity' && (
-        <>
-          <div
-            className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity animate-fadeIn"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-            onClick={() => setActiveEditor(null)}
-            aria-hidden="true"
-          />
-          <div
-            className="fixed md:absolute left-0 right-0 z-45 flex items-end justify-center p-0 pointer-events-none"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/10 rounded-t-[28px] rounded-b-none p-5 space-y-4 max-h-[var(--sheet-max-h)] overflow-y-auto animate-slideUp"
-            >
-            <div className="flex items-center justify-between pb-2 border-b border-fg/10">
-              <h3 className="text-base font-bold text-fg">Daily Activity Level</h3>
-              <button
-                onClick={() => setActiveEditor(null)}
-                className="w-8 h-8 rounded-full bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {(Object.keys(ACTIVITY_LABELS) as ActivityLevel[]).map((level) => {
-                const item = ACTIVITY_LABELS[level];
-                const isSelected = draftActivity === level;
-                return (
-                  <button
-                    key={level}
-                    onClick={() => setDraftActivity(level)}
-                    className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-fg/[0.08] border-accent text-fg'
-                        : 'bg-fg/[0.02] border-fg/[0.06] text-muted hover:text-fg'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-fg">{item.label}</span>
-                      {isSelected && <Check className="w-4 h-4 text-green-ink" />}
-                    </div>
-                    <p className="text-[11px] text-muted mt-0.5">{item.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            <p className="text-[11px] text-muted leading-relaxed">
-              Not sure? Pick the lower option. Choosing a level that is too high makes your calorie target too high.
-            </p>
-
-            <div className="pt-2 flex gap-2">
-              <button
-                onClick={() => setActiveEditor(null)}
-                className="flex-1 py-3 rounded-xl bg-fg/10 text-fg font-semibold text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleSavePlan({ activity_level: draftActivity })}
-                disabled={saving}
-                className="flex-1 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {saving ? 'Updating...' : 'Update Activity'}
-              </button>
-            </div>
+        <GoalSheet
+          title="Activity level"
+          subtitle="Not sure? Pick the lower option"
+          onClose={() => setActiveEditor(null)}
+          footer={editorFooter('Save activity', 'Updating…', () => handleSavePlan({ activity_level: draftActivity }))}
+        >
+          <div className="space-y-2">
+            {(Object.keys(ACTIVITY_LABELS) as ActivityLevel[]).map((level) => (
+              <OptionRow
+                key={level}
+                label={ACTIVITY_LABELS[level].label}
+                desc={ACTIVITY_LABELS[level].desc}
+                selected={draftActivity === level}
+                onSelect={() => setDraftActivity(level)}
+              />
+            ))}
           </div>
-        </div>
-        </>
+
+          <p className="text-xs text-muted leading-relaxed">
+            Choosing a level that is too high makes your calorie target too high.
+          </p>
+        </GoalSheet>
       )}
 
       {/* 4. Goal Pace Editor */}
       {activeEditor === 'pace' && (
-        <>
-          <div
-            className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity animate-fadeIn"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-            onClick={() => setActiveEditor(null)}
-            aria-hidden="true"
-          />
-          <div
-            className="fixed md:absolute left-0 right-0 z-45 flex items-end justify-center p-0 pointer-events-none"
-            style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/10 rounded-t-[28px] rounded-b-none p-5 space-y-4 max-h-[var(--sheet-max-h)] animate-slideUp"
-            >
-            <div className="flex items-center justify-between pb-2 border-b border-fg/10">
-              <div>
-                <h3 className="text-base font-bold text-fg">Target Pace</h3>
-                <p className="text-[11px] text-muted">Rate of weekly weight change</p>
-              </div>
-              <button
-                onClick={() => setActiveEditor(null)}
-                className="w-8 h-8 rounded-full bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-400 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {PACE_OPTIONS.map((opt) => {
-                const isSelected = draftPace === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    onClick={() => setDraftPace(opt.value)}
-                    className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-fg/[0.08] border-accent text-fg'
-                        : 'bg-fg/[0.02] border-fg/[0.06] text-muted hover:text-fg'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-fg">{opt.label}</span>
-                      {isSelected && <Check className="w-4 h-4 text-green-ink" />}
-                    </div>
-                    <p className="text-[11px] text-muted mt-0.5">{opt.desc}</p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Recalculation Impact */}
-            <div className="p-3.5 rounded-2xl bg-app/40 border border-fg/[0.06] flex items-center justify-between text-xs">
-              <div>
-                <span className="text-muted block">Target with {draftPace} kg/wk</span>
-                <span className="text-sm font-bold text-fg">
-                  {previewCalc.calorie_target.toLocaleString()} kcal/day
-                </span>
-              </div>
-              <span className="text-green-ink font-semibold">
-                {previewCalc.adjustment > 0 ? `+${previewCalc.adjustment}` : previewCalc.adjustment} kcal/day
-              </span>
-            </div>
-
-            {!usesPace && (
-              <p className="text-[11px] text-muted leading-relaxed">
-                Weekly pace only changes your calories when your goal is Lose weight or Gain weight.
-              </p>
-            )}
-            {usesPace && previewCalc.limited_by !== 'none' && (
-              <p className="text-[11px] text-warn leading-relaxed">
-                {draftPace} kg / week would need a bigger calorie {goalType === 'lose_weight' ? 'cut' : 'increase'} than
-                Nuvia will suggest
-                {previewCalc.limited_by === 'min_calories'
-                  ? ` (it will not go below ${previewCalc.min_calories.toLocaleString()} kcal a day)`
-                  : ' (no more than a quarter of your maintenance calories)'}
-                . At this target, expect about {previewCalc.expected_pace_kg} kg / week.
-              </p>
-            )}
-
-            <div className="pt-2 flex gap-2">
-              <button
-                onClick={() => setActiveEditor(null)}
-                className="flex-1 py-3 rounded-xl bg-fg/10 text-fg font-semibold text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => handleSavePlan({ weekly_pace_kg: draftPace })}
-                disabled={saving}
-                className="flex-1 py-3 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {saving ? 'Updating...' : 'Set Pace'}
-              </button>
-            </div>
+        <GoalSheet
+          title="Weekly pace"
+          subtitle="How fast your weight should change"
+          onClose={() => setActiveEditor(null)}
+          footer={editorFooter('Save pace', 'Updating…', () => handleSavePlan({ weekly_pace_kg: draftPace }))}
+        >
+          <div className="space-y-2">
+            {PACE_OPTIONS.map((opt) => (
+              <OptionRow
+                key={opt.value}
+                label={opt.label}
+                desc={opt.desc}
+                selected={draftPace === opt.value}
+                onSelect={() => setDraftPace(opt.value)}
+              />
+            ))}
           </div>
-        </div>
-        </>
+
+          <TargetPreview
+            label={`Target at ${draftPace} kg a week`}
+            calories={previewCalc.calorie_target}
+            note={`${signedKcal(previewCalc.adjustment)} a day`}
+          />
+
+          {!usesPace && (
+            <p className="text-[13px] text-muted leading-relaxed">
+              Weekly pace only changes your calories when your goal is Lose weight or Gain weight.
+            </p>
+          )}
+          {usesPace && previewCalc.limited_by !== 'none' && (
+            <p className="p-3.5 rounded-2xl bg-warn/20 text-[13px] text-fg-soft leading-relaxed">
+              {draftPace} kg / week would need a bigger calorie {goalType === 'lose_weight' ? 'cut' : 'increase'} than
+              Nuvia will suggest
+              {previewCalc.limited_by === 'min_calories'
+                ? ` (it will not go below ${previewCalc.min_calories.toLocaleString()} kcal a day)`
+                : ' (no more than a quarter of your maintenance calories)'}
+              . At this target, expect about {previewCalc.expected_pace_kg} kg / week.
+            </p>
+          )}
+        </GoalSheet>
       )}
     </div>
   );

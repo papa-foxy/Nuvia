@@ -71,16 +71,16 @@ export function DayMuscleMap({ exercises, routine }: DayMuscleMapProps) {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-bold text-fg">{title}</h3>
-          <p className="text-[11px] text-subtle truncate">{subtitle}</p>
+          <p className="text-xs text-muted truncate">{subtitle}</p>
         </div>
-        <div className="flex bg-elevated p-0.5 rounded-lg shrink-0" role="group" aria-label="Body view">
+        <div className="flex bg-elevated p-1 rounded-[var(--radius-control)] shrink-0" role="group" aria-label="Body view">
           {(['front', 'back'] as AnatomyView[]).map((v) => (
             <button
               key={v}
               type="button"
               onClick={() => setView(v)}
               aria-pressed={view === v}
-              className={`px-3 py-1.5 rounded-md text-[11px] font-semibold capitalize transition-colors ${
+              className={`h-9 px-3.5 rounded-[10px] text-xs font-semibold capitalize transition-colors cursor-pointer ${
                 view === v ? 'bg-card text-fg shadow-sm' : 'text-muted'
               }`}
             >
@@ -109,14 +109,14 @@ export function DayMuscleMap({ exercises, routine }: DayMuscleMapProps) {
           type="button"
           onClick={() => setView(view === 'front' ? 'back' : 'front')}
           aria-label={`Turn to ${view === 'front' ? 'back' : 'front'} view`}
-          className="absolute bottom-0 right-1/2 translate-x-[5.5rem] w-8 h-8 rounded-full bg-elevated text-muted hover:text-fg flex items-center justify-center border border-line/60"
+          className="absolute bottom-0 right-1/2 translate-x-[6.5rem] w-10 h-10 rounded-full bg-elevated text-muted hover:text-fg flex items-center justify-center cursor-pointer"
         >
           <RotateCw className="w-4 h-4" />
         </button>
       </div>
 
       {selected && (
-        <p className="text-xs text-muted bg-surface border border-line/60 rounded-xl px-3 py-2" role="status">
+        <p className="text-[13px] text-muted bg-elevated rounded-xl px-3.5 py-2.5" role="status">
           <strong className="text-fg">{MUSCLE_INFO[selected].label}</strong>
           {detail
             ? ` · ${mode === 'planned' ? 'planned ' : ''}${setsLabel(detail.sets)} · ${detail.exercises.slice(0, 3).join(', ')}`
@@ -139,8 +139,8 @@ export function DayMuscleMap({ exercises, routine }: DayMuscleMapProps) {
                   setSelected(isSelected ? null : w.id);
                 }}
                 aria-pressed={isSelected}
-                className={`flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
-                  isSelected ? 'border-fg/40 bg-elevated text-fg' : 'border-line/60 bg-surface text-fg'
+                className={`flex items-center gap-1.5 h-9 pl-2.5 pr-3 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                  isSelected ? 'border-accent bg-accent/20 text-fg' : 'border-transparent bg-elevated text-fg'
                 }`}
               >
                 <span
@@ -159,7 +159,7 @@ export function DayMuscleMap({ exercises, routine }: DayMuscleMapProps) {
       )}
 
       {mode === 'worked' && (
-        <p className="text-[10px] text-subtle text-center">Stronger colour = more sets. Tap a muscle for details.</p>
+        <p className="text-[11px] text-subtle text-center">Stronger colour = more sets. Tap a muscle for details.</p>
       )}
     </Card>
   );

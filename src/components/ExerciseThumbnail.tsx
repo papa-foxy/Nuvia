@@ -17,7 +17,7 @@ function AnatomyThumbnail({ exercise }: { exercise: ExerciseMediaInput | null | 
   const frontWeight = entries.filter(([id]) => MUSCLE_INFO[id].view === 'front').reduce((a, [, w]) => a + w, 0);
   const view = backWeight > frontWeight ? 'back' : 'front';
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-card">
+    <div className="absolute inset-0 flex items-center justify-center bg-elevated">
       <AnatomyFigure
         view={view}
         className="h-[88%] w-auto"
@@ -91,13 +91,13 @@ export function ExerciseThumbnail({
 
   return (
     <div
-      className={`relative overflow-hidden bg-card shrink-0 select-none ${rounded} ${aspectClass} ${className}`}
+      className={`relative overflow-hidden bg-elevated shrink-0 select-none ${rounded} ${aspectClass} ${className}`}
     >
       {showAnatomy && <AnatomyThumbnail exercise={exercise} />}
       {/* Subtle Skeleton Loader while image is buffering */}
       {!isLoaded && !showAnatomy && (
-        <div className="absolute inset-0 bg-elevated animate-pulse flex items-center justify-center">
-          <Dumbbell className="w-4 h-4 text-fg/10" />
+        <div className="absolute inset-0 bg-elevated-2/60 animate-pulse flex items-center justify-center">
+          <Dumbbell className="w-4 h-4 text-subtle" />
         </div>
       )}
 
@@ -118,15 +118,15 @@ export function ExerciseThumbnail({
       />
       )}
 
-      {/* Subtle inner border to fit Apple-inspired dark aesthetic */}
-      <div className={`absolute inset-0 border border-fg/[0.06] pointer-events-none ${rounded}`} />
+      {/* Hairline so photos hold their edge on a white card */}
+      <div className={`absolute inset-0 border border-line/60 pointer-events-none ${rounded}`} />
 
       {/* Optional Play indicator overlay (e.g. for video tutorials) */}
       {showPlayOverlay && (
         <div className="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none">
-          <div className="w-8 h-8 rounded-full bg-black/60 backdrop-blur-sm border border-fg/20 flex items-center justify-center text-white shadow-lg">
+          <div className="w-12 h-12 rounded-full bg-black/60 flex items-center justify-center text-white">
             <svg
-              className="w-3.5 h-3.5 fill-white ml-0.5"
+              className="w-5 h-5 fill-white ml-0.5"
               viewBox="0 0 24 24"
             >
               <path d="M8 5v14l11-7z" />

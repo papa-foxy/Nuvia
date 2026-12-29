@@ -12,14 +12,12 @@ import type { TabType } from '@/components/Navigation';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { BodyProgressSection } from '@/components/progress/BodyProgressSection';
 import {
-  BarChart,
   Card,
   EmptyState,
   ProgressBar,
   SectionHeader,
   SegmentedControl,
   Skeleton,
-  StatTile,
 } from '@/components/ui';
 import {
   formatMinutes,
@@ -44,6 +42,132 @@ const METRICS: { value: Metric; label: string }[] = [
   { value: 'minutes', label: 'Time' },
   { value: 'volume', label: 'Volume' },
 ];
+
+/** Top of the value axis: a round number at or above the highest bar. */
+function axisTop(metric: Metric, max: number): number {
+  if (metric === 'workouts') return Math.max(2, Math.ceil(max / 2) * 2);
+  if (metric === 'minutes') return max <= 60 ? 60 : Math.ceil(max / 120) * 120;
+  const pow = 10 ** Math.floor(Math.log10(Math.max(max, 1)));
+  return ([1, 2, 4, 6, 8, 10].find((n) => n * pow >= max) ?? 10) * pow;
+}
+
+interface WeekBar {
+  label: string;
+  value: number;
+  highlight: boolean;
+  title: string;
+}
+
+/** Weekly bars in the activity colour, with a value axis on the right. Empty weeks stay empty. */
+function WeeklyBars({
+  data,
+  metric,
+  goal,
+  formatValue,
+  ariaLabel,
+}: {
+  data: WeekBar[];
+  metric: Metric;
+  goal?: number;
+  formatValue: (v: number) => string;
+  ariaLabel: string;
+}) {
+  const top = axisTop(metric, Math.max(goal ?? 0, ...data.map((d) => d.value)));
+  return (
+    <figure aria-label={ariaLabel}>
+      <div className="flex gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="relative h-40">
+            {[0, 50, 100].map((p) => (
+              <div key={p} className="absolute inset-x-0 border-t border-line/60" style={{ bottom: `${p}%` }} aria-hidden="true" />
+            ))}
+            <div className="absolute inset-0 flex items-end gap-1">
+              {data.map((d) => (
+                <div
+                  key={d.title}
+                  className="flex-1 min-w-0 h-full flex items-end justify-center"
+                  title={`${d.title}: ${formatValue(d.value)}`}
+                >
+                  {d.value > 0 && (
+                    <div
+                      className={`w-full max-w-[26px] rounded-t-[6px] rounded-b-[2px] ${d.highlight ? 'bg-activity' : 'bg-activity/50'}`}
+                      style={{ height: `${Math.max(3, (d.value / top) * 100)}%` }}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+            {goal ? (
+              <div
+                className="absolute inset-x-0 border-t-2 border-dashed border-activity-ink/60 pointer-events-none"
+                style={{ bottom: `${(goal / top) * 100}%` }}
+                aria-hidden="true"
+              >
+                <span className="absolute left-0 -top-6 px-1.5 rounded-md bg-card text-[11px] font-semibold text-activity-ink">
+                  Goal {formatValue(goal)}
+                </span>
+              </div>
+            ) : null}
+          </div>
+          <div className="relative h-4 mt-2" aria-hidden="true">
+            {data.map((d, i) =>
+              d.label ? (
+                <span
+                  key={d.title}
+                  className={`absolute -translate-x-1/2 whitespace-nowrap text-[11px] leading-4 tabular-nums ${
+                    d.highlight ? 'font-bold text-fg' : 'font-medium text-muted'
+                  }`}
+                  style={{ left: `${((i + 0.5) / data.length) * 100}%` }}
+                >
+                  {d.label}
+                </span>
+              ) : null,
+            )}
+          </div>
+        </div>
+        <div className="relative h-40 w-10 shrink-0 text-[11px] font-medium text-muted tabular-nums" aria-hidden="true">
+          {[0, 50, 100].map((p) => (
+            <span key={p} className="absolute left-0 translate-y-1/2 leading-none whitespace-nowrap" style={{ bottom: `${p}%` }}>
+              {p === 0 ? '0' : formatValue((top * p) / 100)}
+            </span>
+          ))}
+        </div>
+      </div>
+      <figcaption className="sr-only">{data.map((d) => `${d.title} ${formatValue(d.value)}`).join(', ')}</figcaption>
+    </figure>
+  );
+}
+
+/** Summary tile tinted in its metric's colour. */
+function SummaryTile({
+  label,
+  value,
+  unit,
+  hint,
+  tint,
+  dot,
+}: {
+  label: string;
+  value: React.ReactNode;
+  unit?: string;
+  hint?: string;
+  tint: string;
+  dot: string;
+}) {
+  return (
+    <div className={`soft-card rounded-[var(--radius-card)] p-4 min-h-[108px] flex flex-col ${tint}`}>
+      <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+        <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} aria-hidden="true" />
+        {label}
+      </span>
+      <span className="mt-2.5 text-[26px] leading-none font-extrabold tabular-nums tracking-tight text-fg whitespace-nowrap">
+        {value}
+        {unit && <span className="ml-1 text-xs font-semibold text-muted tracking-normal">{unit}</span>}
+      </span>
+      {hint && <span className="mt-auto pt-2 text-xs text-muted leading-snug">{hint}</span>}
+    </div>
+  );
+}
 
 export function ProgressView({
   onNavigateTab,
@@ -132,7 +256,7 @@ export function ProgressView({
 
 
   return (
-    <div className="flex-1 flex flex-col gap-6 pb-6 pt-4 w-full max-w-md mx-auto">
+    <div className="flex-1 flex flex-col gap-5 pb-6 pt-4 w-full max-w-md mx-auto">
       <ScreenHeader
         eyebrow="Your training over time"
         title="Progress"
@@ -144,9 +268,9 @@ export function ProgressView({
       </div>
 
       {error && (
-        <div className="mx-5 rounded-[var(--radius-control)] border border-danger/40 bg-danger/10 px-4 py-3 text-xs font-semibold text-red-ink flex items-center justify-between gap-3">
+        <div className="mx-5 rounded-2xl bg-danger/20 pl-4 pr-2 py-1.5 text-[13px] font-semibold text-red-ink flex items-center justify-between gap-3">
           <span>{error}</span>
-          <button type="button" onClick={retry} className="underline cursor-pointer">
+          <button type="button" onClick={retry} className="h-10 px-3 font-bold cursor-pointer">
             Retry
           </button>
         </div>
@@ -155,26 +279,37 @@ export function ProgressView({
       {/* Summary tiles */}
       <section className="px-5 grid grid-cols-2 gap-3" aria-label="Summary">
         {loading ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[104px] !rounded-[var(--radius-card)]" />)
+          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[108px] !rounded-[var(--radius-card)]" />)
         ) : (
           <>
-            <StatTile
+            <SummaryTile
               label="Workouts"
               value={totals.workouts}
               hint={`${totals.perWeek.toFixed(1)} per week`}
-              emphasis
+              tint="bg-activity-soft"
+              dot="bg-activity"
             />
-            <StatTile label="Training time" value={formatMinutes(totals.minutes)} hint={`Last ${RANGES.find((r) => r.value === range)!.label}`} />
-            <StatTile
+            <SummaryTile
+              label="Training time"
+              value={formatMinutes(totals.minutes)}
+              hint={`Last ${RANGES.find((r) => r.value === range)!.label}`}
+              tint="bg-activity-soft"
+              dot="bg-activity"
+            />
+            <SummaryTile
               label="Volume lifted"
-              value={totals.volume > 0 ? formatVolume(totals.volume) : '—'}
-              hint={totals.volume > 0 ? 'Weight × reps, completed sets' : 'Log weights in a routine'}
+              value={totals.volume > 0 ? formatVolume(totals.volume) : '–'}
+              hint={totals.volume > 0 ? 'Weight × reps, done sets' : 'Log weights in a routine'}
+              tint="bg-accent-soft"
+              dot="bg-accent"
             />
-            <StatTile
+            <SummaryTile
               label="Streak"
               value={streak?.currentStreak ?? 0}
               unit="days"
               hint={streak ? `Best ${streak.longestStreak} days` : undefined}
+              tint="bg-warn-soft"
+              dot="bg-warn"
             />
           </>
         )}
@@ -183,23 +318,22 @@ export function ProgressView({
       {/* Trend chart */}
       <Card className="mx-5 p-5">
         <SegmentedControl ariaLabel="Chart metric" options={METRICS} value={metric} onChange={setMetric} />
-        <div className="mt-5">
+        <div className="mt-5 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold text-muted">This week</p>
+            <h2 className="text-xs font-semibold text-muted">This week</h2>
             <p className="mt-1 text-[32px] leading-none font-extrabold tabular-nums tracking-tight text-fg">{fmt(latest)}</p>
-            <p className="mt-1.5 text-[11px] font-medium text-subtle">
-              Avg {fmt(avg)} / week
-              {metric === 'workouts' && goal ? ` · goal ${goal}` : ''}
-            </p>
           </div>
+          <p className="text-xs text-muted tabular-nums text-right">
+            Average <span className="font-bold text-fg">{metric === 'workouts' ? Number(avg.toFixed(1)) : fmt(avg)}</span> a week
+          </p>
         </div>
-        <div className="mt-6">
+        <div className="mt-8">
           {loading ? (
-            <Skeleton className="h-[140px]" />
+            <Skeleton className="h-[184px]" />
           ) : hasAny ? (
-            <BarChart
+            <WeeklyBars
               data={chartData}
-              height={140}
+              metric={metric}
               goal={metric === 'workouts' ? goal ?? undefined : undefined}
               formatValue={fmt}
               ariaLabel={`${METRICS.find((m) => m.value === metric)!.label} per week`}
@@ -216,7 +350,7 @@ export function ProgressView({
           )}
         </div>
         {metric === 'workouts' && goal && hasAny && (
-          <p className="mt-4 pt-4 border-t border-line text-xs text-muted">
+          <p className="mt-4 pt-4 border-t border-line/60 text-[13px] leading-relaxed text-muted">
             Goal hit in <span className="font-bold text-fg">{totals.goalWeeks}</span> of the last{' '}
             {weeks - 1} completed weeks. Your goal is the number of days your routines are scheduled.
           </p>
@@ -240,15 +374,15 @@ export function ProgressView({
               body="Enter weight and reps for your sets during a routine workout to start tracking your best lifts."
             />
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-line/60">
               {prs.map((pr) => (
-                <li key={pr.exercise} className="flex items-center gap-3 px-4 py-3.5">
-                  <div className="w-9 h-9 rounded-full bg-tint-green flex items-center justify-center text-green-ink shrink-0">
-                    <Trophy className="w-4 h-4" />
+                <li key={pr.exercise} className="flex items-center gap-3 px-4 py-3">
+                  <div className="w-10 h-10 rounded-xl bg-warn/25 flex items-center justify-center text-orange-ink shrink-0">
+                    <Trophy className="w-5 h-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-fg truncate">{pr.exercise}</p>
-                    <p className="text-[11px] font-medium text-muted">
+                    <p className="text-sm font-semibold text-fg truncate">{pr.exercise}</p>
+                    <p className="text-xs text-muted">
                       {pr.muscle}
                       {pr.date ? ` · ${new Date(pr.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}
                     </p>
@@ -280,8 +414,8 @@ export function ProgressView({
             <ul className="space-y-3">
               {muscles.map((m) => (
                 <li key={m.muscle} className="grid grid-cols-[88px_1fr_32px] items-center gap-3">
-                  <span className="text-xs font-semibold text-fg-soft truncate">{m.muscle}</span>
-                  <ProgressBar value={m.sets} max={maxMuscle} label={`${m.muscle} sets`} />
+                  <span className="text-[13px] font-medium text-fg-soft truncate">{m.muscle}</span>
+                  <ProgressBar value={m.sets} max={maxMuscle} tone="activity" label={`${m.muscle} sets`} className="!h-2" />
                   <span className="text-xs font-bold tabular-nums text-fg text-right">{m.sets}</span>
                 </li>
               ))}

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Send, Utensils, Flame, Activity, ChevronRight } from 'lucide-react';
+import { Beef, Dumbbell, Send, Sparkles, Utensils } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { DataService, getLocalDateString } from '@/lib/data-service';
 import { AiService, CoachAdviceResult } from '@/lib/ai-service';
@@ -9,6 +9,14 @@ import { FitnessContextService } from '@/lib/fitness-context-service';
 import { IntentProposalCard } from '@/components/adaptive/IntentProposalCard';
 import { RescheduleProposal, AdaptiveScheduleChange } from '@/types/adaptive-training';
 import { ScreenHeader } from './ScreenHeader';
+import { Card, EmptyState, Skeleton } from '@/components/ui';
+
+const CATEGORY_STYLE = {
+  Nutrition: { icon: Utensils, tone: 'bg-calories/20 text-calories-ink' },
+  Protein: { icon: Beef, tone: 'bg-protein/20 text-protein-ink' },
+  Exercise: { icon: Dumbbell, tone: 'bg-activity/20 text-activity-ink' },
+};
+const OTHER_CATEGORY = { icon: Sparkles, tone: 'bg-info/20 text-blue-ink' };
 
 export function AiCoachView() {
   const { user, profile, goals } = useAuth();
@@ -164,66 +172,86 @@ export function AiCoachView() {
         <ScreenHeader eyebrow="Your AI coach" title="Coach" />
       </div>
 
-      {/* Primary Insights List (Apple Health Inset Grouped Rows) */}
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted uppercase tracking-wider">
-          Daily Analysis
-        </p>
+      {/* Today's insights */}
+      <section className="space-y-2.5" aria-labelledby="coach-today">
+        <h2 id="coach-today" className="px-1 text-sm font-bold text-fg">
+          Today&apos;s analysis
+        </h2>
 
         {loadingAdvice ? (
-          <div className="space-y-2">
+          <Card as="div" className="p-4 space-y-5" aria-busy="true">
             {[1, 2, 3].map((n) => (
-              <div key={n} className="h-16 rounded-2xl bg-card animate-pulse" />
-            ))}
-          </div>
-        ) : (
-          <div className="ios-card divide-y divide-fg/[0.06] overflow-hidden">
-            {advice?.priorities?.map((item, idx) => (
-              <div key={idx} className="p-4 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-fg">
-                    {item.category}
-                  </span>
-                  <span className="text-[10px] text-muted font-medium">
-                    Priority {item.priority}
-                  </span>
+              <div key={n} className="flex gap-3">
+                <Skeleton className="w-10 h-10 shrink-0" />
+                <div className="flex-1 space-y-2 py-0.5">
+                  <Skeleton className="h-3.5 w-24" />
+                  <Skeleton className="h-3 w-full" />
                 </div>
-                <p className="text-xs text-fg-soft leading-relaxed">
-                  {item.message}
-                </p>
               </div>
             ))}
-          </div>
+          </Card>
+        ) : advice?.priorities?.length ? (
+          <Card as="div" className="divide-y divide-line/60 overflow-hidden">
+            {advice.priorities.map((item, idx) => {
+              const { icon: Icon, tone } = CATEGORY_STYLE[item.category] ?? OTHER_CATEGORY;
+              return (
+                <div key={idx} className="p-4 flex items-start gap-3">
+                  <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${tone}`} aria-hidden="true">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="text-sm font-bold text-fg">{item.category}</h3>
+                      <span className="shrink-0 text-[11px] font-medium text-subtle">Priority {item.priority}</span>
+                    </div>
+                    <p className="mt-1 text-[13px] text-fg-soft leading-relaxed break-words">{item.message}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </Card>
+        ) : (
+          <Card as="div">
+            <EmptyState
+              compact
+              icon={Sparkles}
+              title="No analysis yet"
+              body="Log a meal or a workout, or ask Nuvia a question below."
+            />
+          </Card>
         )}
-      </div>
+      </section>
 
-      <div className="ios-divider" />
-
-      {/* Ask Nuvia Section (Clean Query & Answer Box) */}
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-muted uppercase tracking-wider">
+      {/* Ask Nuvia */}
+      <section className="space-y-3" aria-labelledby="coach-ask">
+        <h2 id="coach-ask" className="px-1 text-sm font-bold text-fg">
           Ask Nuvia
-        </p>
+        </h2>
 
-        <form onSubmit={(e) => handleAsk(e)} className="flex items-center gap-2">
+        <form
+          onSubmit={(e) => handleAsk(e)}
+          className="flex items-center gap-2 p-1.5 pl-4 rounded-full bg-card border border-line soft-card focus-within:border-accent transition-colors"
+        >
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ask about your calories, dinner ideas..."
-            className="flex-1 bg-card border border-fg/[0.08] text-xs text-fg placeholder-muted px-3.5 py-3 rounded-2xl focus:border-accent focus:outline-none"
+            placeholder="Calories, dinner ideas, training…"
+            aria-label="Ask Nuvia a question"
+            className="flex-1 min-w-0 h-11 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
           />
           <button
             type="submit"
             disabled={!query.trim() || answering}
-            className="p-3 rounded-2xl bg-accent hover:bg-accent-hover disabled:opacity-30 text-on-accent font-bold transition-all"
+            aria-label="Send"
+            className="w-11 h-11 shrink-0 rounded-full bg-accent hover:bg-accent-hover disabled:bg-elevated disabled:text-subtle text-on-accent flex items-center justify-center transition active:scale-[0.98] cursor-pointer disabled:cursor-default"
           >
             <Send className="w-4 h-4" />
           </button>
         </form>
 
         {/* Quick Suggestion Pills */}
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <div className="-mx-5 px-5 flex gap-2 overflow-x-auto no-scrollbar">
           {[
             'I want to run today',
             'What workout should I do today?',
@@ -238,7 +266,7 @@ export function AiCoachView() {
                 setQuery(prompt);
                 handleAsk(undefined, prompt);
               }}
-              className="text-[11px] whitespace-nowrap px-3 py-1.5 rounded-full bg-card hover:bg-elevated text-muted hover:text-fg border border-fg/[0.06] transition-colors"
+              className="shrink-0 h-10 px-4 whitespace-nowrap rounded-full bg-info/15 hover:bg-info/25 text-xs font-semibold text-blue-ink transition-colors cursor-pointer"
             >
               {prompt}
             </button>
@@ -247,20 +275,26 @@ export function AiCoachView() {
 
         {/* Nuvia Response */}
         {answering && (
-          <div className="p-4 rounded-2xl bg-card text-xs text-muted animate-pulse">
-            Analyzing your training plan & recovery...
-          </div>
+          <Card as="div" role="status" className="p-4 flex items-center gap-3 text-[13px] text-muted">
+            <Sparkles className="w-5 h-5 shrink-0 text-blue-ink animate-pulse" aria-hidden="true" />
+            Looking at your training plan and recovery…
+          </Card>
         )}
 
         {answer && !answering && (
-          <div className="p-4 rounded-2xl bg-card border border-fg/[0.08] text-xs text-fg leading-relaxed space-y-3">
-            <div className="space-y-1">
-              <p className="font-semibold text-green-ink">Nuvia</p>
-              <p className="text-fg-soft">{answer}</p>
+          <Card as="div" className="p-4 space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="w-10 h-10 shrink-0 rounded-full bg-info/20 text-blue-ink flex items-center justify-center" aria-hidden="true">
+                <Sparkles className="w-5 h-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-fg">Nuvia</p>
+                <p className="mt-1 text-sm text-fg-soft leading-relaxed break-words">{answer}</p>
+              </div>
             </div>
 
             {activeProposal && (
-              <div className="pt-2 border-t border-fg/[0.06]">
+              <div className="pt-4 border-t border-line/60">
                 <IntentProposalCard
                   proposal={activeProposal}
                   onAccept={handleAcceptProposal}
@@ -270,19 +304,21 @@ export function AiCoachView() {
             )}
 
             {lastAdaptedChange && !activeProposal && (
-              <div className="pt-2 border-t border-fg/[0.06] flex items-center justify-between text-xs text-muted">
-                <span>Plan adjusted ({lastAdaptedChange.routine_title || 'Workout'} {lastAdaptedChange.action}).</span>
+              <div className="pt-2 border-t border-line/60 flex items-center justify-between gap-3 text-xs text-muted">
+                <span className="min-w-0">
+                  Plan adjusted ({lastAdaptedChange.routine_title || 'Workout'} {lastAdaptedChange.action}).
+                </span>
                 <button
                   onClick={handleUndo}
-                  className="text-xs font-semibold text-amber-400 hover:text-amber-300 underline"
+                  className="shrink-0 h-10 px-3 -mr-3 text-xs font-bold text-green-ink cursor-pointer"
                 >
                   Undo
                 </button>
               </div>
             )}
-          </div>
+          </Card>
         )}
-      </div>
+      </section>
     </div>
   );
 }

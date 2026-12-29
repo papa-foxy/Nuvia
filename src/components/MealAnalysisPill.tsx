@@ -28,10 +28,10 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
   if (hidden || analysis.status === 'idle') return null;
 
   const thumb = analysis.image ? (
-    <img src={analysis.image} alt="" className="w-9 h-9 rounded-xl object-cover shrink-0" />
+    <img src={analysis.image} alt="" className="w-11 h-11 rounded-2xl object-cover shrink-0" />
   ) : (
-    <div className="w-9 h-9 rounded-xl bg-accent/15 text-green-ink flex items-center justify-center shrink-0">
-      <Sparkles className="w-4 h-4" />
+    <div className="w-11 h-11 rounded-2xl bg-info/25 text-blue-ink flex items-center justify-center shrink-0">
+      <Sparkles className="w-5 h-5" />
     </div>
   );
 
@@ -43,7 +43,7 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-auto w-full max-w-sm flex items-center gap-3 p-2 pr-2.5 rounded-2xl bg-card border border-fg/[0.08] shadow-xl shadow-black/20 animate-slideUp"
+        className="glass pointer-events-auto w-full max-w-sm flex items-center gap-3 p-2 rounded-[var(--radius-card)] animate-slideUp"
       >
         {thumb}
         {analysis.status === 'analyzing' && (
@@ -58,7 +58,7 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
                     : 'Sending your photo…'}
               </p>
             </div>
-            <RefreshCw className="w-4 h-4 text-green-ink animate-spin shrink-0" aria-hidden="true" />
+            <RefreshCw className="w-5 h-5 mr-2 text-blue-ink animate-spin shrink-0" aria-hidden="true" />
           </>
         )}
         {analysis.status === 'done' && analysis.result && (
@@ -72,7 +72,7 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
             <button
               type="button"
               onClick={onReview}
-              className="h-8 pl-3 pr-2 rounded-full bg-accent text-on-accent text-xs font-bold flex items-center gap-0.5 shrink-0"
+              className="h-10 pl-4 pr-3 rounded-full bg-accent hover:bg-accent-hover text-on-accent text-xs font-bold flex items-center gap-0.5 shrink-0 transition-transform active:scale-[0.98] cursor-pointer"
             >
               Review
               <ChevronRight className="w-3.5 h-3.5" />
@@ -91,7 +91,7 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
             <button
               type="button"
               onClick={() => MealAnalysisRunner.retry()}
-              className="h-8 px-3 rounded-full bg-elevated text-fg text-xs font-semibold shrink-0"
+              className="h-10 px-3.5 rounded-full bg-elevated text-fg text-xs font-semibold shrink-0 cursor-pointer"
             >
               Try again
             </button>
@@ -102,7 +102,7 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
             type="button"
             onClick={() => MealAnalysisRunner.clear()}
             aria-label="Dismiss"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-muted hover:text-fg shrink-0"
+            className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-muted hover:text-fg shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

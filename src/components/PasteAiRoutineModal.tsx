@@ -231,23 +231,22 @@ export function PasteAiRoutineModal({
       onClose={onClose}
       triggerRef={triggerRef}
       variant="full"
+      ariaLabel="Import routine from AI"
       title={
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-accent to-info flex items-center justify-center text-on-accent">
-            <Sparkles className="w-3.5 h-3.5" />
-          </div>
-          <span className="text-base font-bold text-fg">Import Routine from AI</span>
-        </div>
+        <h3 className="text-lg font-bold text-fg tracking-tight flex items-center gap-2">
+          <Sparkles className="w-5 h-5 text-blue-ink" aria-hidden="true" />
+          Import from AI
+        </h3>
       }
       subtitle={
         parsedPreview
-          ? 'Review and customize your split before saving'
-          : 'Paste text from ChatGPT, Claude, or coach'
+          ? 'Check everything before you save'
+          : 'Paste a routine from ChatGPT, Claude or your coach'
       }
     >
       <div className="space-y-4">
         {errorMsg && (
-          <div className="p-3 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs flex items-center gap-2">
+          <div className="p-3.5 rounded-2xl bg-danger/20 text-red-ink text-[13px] font-medium flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -256,65 +255,73 @@ export function PasteAiRoutineModal({
         {!parsedPreview ? (
           /* STEP 1: Paste Raw AI Text */
           <>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-muted">
-                  Workout Routine Text:
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="ai-routine-text" className="text-[13px] font-semibold text-fg-soft">
+                  Routine text
                 </label>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-4">
                   {text.trim().length > 0 && (
                     <button
                       type="button"
                       onClick={handleClear}
-                      className="text-xs text-zinc-400 hover:text-red-400 flex items-center gap-1 font-medium transition-colors cursor-pointer"
+                      className="h-10 text-[13px] text-muted hover:text-red-ink flex items-center gap-1 font-semibold transition-colors cursor-pointer"
                       title="Clear textarea"
                     >
-                      <RotateCcw className="w-3 h-3" />
+                      <RotateCcw className="w-3.5 h-3.5" />
                       <span>Clear</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={handlePasteSample}
-                    className="text-xs text-green-ink hover:underline flex items-center gap-1 font-medium cursor-pointer"
+                    className="h-10 text-[13px] text-blue-ink flex items-center gap-1 font-semibold cursor-pointer"
                   >
-                    <Wand2 className="w-3 h-3" />
+                    <Wand2 className="w-3.5 h-3.5" />
                     <span>Use example</span>
                   </button>
                 </div>
               </div>
 
               <textarea
-                rows={8}
+                id="ai-routine-text"
+                rows={9}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Paste your workout split here...&#10;&#10;Tap 'Use example' above to see the recommended format."
-                className="w-full p-3.5 text-xs font-mono rounded-2xl bg-surface border border-fg/[0.08] text-fg focus:outline-none focus:border-accent leading-relaxed resize-none"
+                className="mt-1 w-full p-4 text-base rounded-2xl bg-elevated border border-transparent text-fg placeholder:text-subtle focus:outline-none focus:border-accent leading-relaxed resize-none"
               />
             </div>
 
-            <div className="p-3 rounded-2xl bg-surface border border-fg/[0.06] text-[11px] text-muted space-y-1">
-              <p className="font-semibold text-fg">✨ What Nuvia AI will do:</p>
-              <p>• Extract each routine split, target days, and exercise movements</p>
-              <p>• Automatically bind verified exercise library thumbnails & videos</p>
-              <p>• Let you review and customize all sets, reps, and days before saving</p>
+            <div className="p-4 rounded-2xl bg-info/15 space-y-2.5 text-[13px] text-fg-soft leading-snug">
+              <p className="text-sm font-bold text-fg">What Nuvia does with it</p>
+              {[
+                'Finds each routine, its days and its exercises',
+                'Matches exercises to the library, with photos and videos',
+                'Lets you change sets, reps and days before saving',
+              ].map((line) => (
+                <p key={line} className="flex items-start gap-2">
+                  <Check className="w-4 h-4 text-blue-ink shrink-0 mt-px" />
+                  {line}
+                </p>
+              ))}
             </div>
 
             <button
               type="button"
               disabled={loading || !text.trim()}
               onClick={handleParse}
-              className="w-full py-3.5 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-semibold text-sm transition-colors flex items-center justify-center gap-2 shadow-lg shadow-accent/20 cursor-pointer"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
             >
               {loading ? (
                 <>
-                  <div className="w-4 h-4 border-2 border-app border-t-transparent rounded-full animate-spin" />
-                  <span>Analyzing & Building Routine...</span>
+                  <div className="w-4 h-4 border-2 border-on-accent border-t-transparent rounded-full animate-spin" />
+                  <span>Building your routine…</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Analyze & Review Routine</span>
+                  <span>Read my routine</span>
                 </>
               )}
             </button>
@@ -323,9 +330,11 @@ export function PasteAiRoutineModal({
           /* STEP 2: Interactive Review & Verification Screen */
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-green-ink uppercase tracking-wider flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>{parsedPreview.length} Routine Split(s) Detected</span>
+              <span className="text-sm font-bold text-fg flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-activity-ink" />
+                <span>
+                  {parsedPreview.length} {parsedPreview.length === 1 ? 'routine' : 'routines'} found
+                </span>
               </span>
               <button
                 type="button"
@@ -333,17 +342,20 @@ export function PasteAiRoutineModal({
                   setParsedPreview(null);
                   setUnmatchedExercises([]);
                 }}
-                className="text-xs text-muted hover:text-fg cursor-pointer"
+                className="h-10 text-[13px] font-semibold text-green-ink cursor-pointer"
               >
-                Edit Input Text
+                Edit text
               </button>
             </div>
 
             {unmatchedExercises.length > 0 && (
-              <div className="p-3 rounded-xl bg-warn/10 border border-warn/20 text-orange-ink text-xs space-y-1">
-                <p className="font-semibold">⚠ {unmatchedExercises.length} uncertain exercise match(es):</p>
-                <p className="text-[11px] opacity-80">
-                  Use the Edit button on any movement below to select the exact catalog match.
+              <div className="p-3.5 rounded-2xl bg-warn/20 text-[13px] text-fg-soft flex items-start gap-2.5 leading-relaxed">
+                <AlertCircle className="w-4 h-4 text-orange-ink shrink-0 mt-0.5" />
+                <p>
+                  <strong className="font-semibold text-fg">
+                    {unmatchedExercises.length} {unmatchedExercises.length === 1 ? 'exercise needs' : 'exercises need'} a check.
+                  </strong>{' '}
+                  Tap the pencil to pick the exact match from the library.
                 </p>
               </div>
             )}
@@ -356,26 +368,24 @@ export function PasteAiRoutineModal({
                 return (
                   <div
                     key={routine.id || rIdx}
-                    className="p-3.5 rounded-2xl bg-surface border border-fg/[0.08] space-y-3"
+                    className="p-4 rounded-[var(--radius-card)] bg-card border border-line/60 space-y-4"
                   >
                     {/* Title & Focus */}
                     <div>
-                      <h4 className="text-sm font-bold text-fg leading-tight">{routine.title}</h4>
-                      <span className="text-[10px] text-green-ink font-semibold">{routine.focus}</span>
+                      <h4 className="text-base font-bold text-fg leading-snug">{routine.title}</h4>
+                      <span className="text-xs text-muted font-medium">{routine.focus}</span>
                     </div>
 
                     {/* Training Day Toggle Pills */}
-                    <div className="space-y-1 pt-1 border-t border-fg/[0.04]">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold text-muted uppercase tracking-wider">
-                          Assigned Days:
-                        </label>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[13px] font-semibold text-fg-soft">Training days</span>
                         {!hasDays && (
-                          <span className="text-[10px] text-orange-ink font-semibold">Select at least 1 day</span>
+                          <span className="text-xs text-orange-ink font-semibold">Pick at least 1</span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap gap-1">
+                      <div className="grid grid-cols-7 gap-1">
                         {DAYS_OF_WEEK.map((day) => {
                           const isSelected = routine.days.includes(day);
                           return (
@@ -383,10 +393,9 @@ export function PasteAiRoutineModal({
                               key={day}
                               type="button"
                               onClick={() => handleToggleDay(rIdx, day)}
-                              className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-accent text-on-accent font-bold shadow'
-                                  : 'bg-fg/5 text-muted hover:text-fg border border-fg/5'
+                              aria-pressed={isSelected}
+                              className={`h-10 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer ${
+                                isSelected ? 'bg-accent text-on-accent' : 'bg-elevated text-fg-soft hover:text-fg'
                               }`}
                             >
                               {day.slice(0, 3)}
@@ -397,69 +406,67 @@ export function PasteAiRoutineModal({
                     </div>
 
                     {/* Exercises in Routine */}
-                    <div className="space-y-2 pt-1 border-t border-fg/[0.04]">
-                      <span className="text-[10px] font-bold text-muted uppercase tracking-wider block">
-                        Exercises ({routine.exercises.length})
+                    <div>
+                      <span className="text-[13px] font-semibold text-fg-soft">
+                        {routine.exercises.length} exercises
                       </span>
 
-                      <div className="space-y-2">
+                      <div className="mt-1.5 space-y-2">
                         {routine.exercises.map((ex, eIdx) => {
                           const isExact = Boolean(ex.catalog_id);
 
                           return (
-                            <div
-                              key={ex.id || eIdx}
-                              className="p-2.5 rounded-xl bg-fg/[0.03] border border-fg/5 flex items-center justify-between gap-2 text-xs"
-                            >
-                              <div className="flex items-center gap-2 overflow-hidden">
+                            <div key={ex.id || eIdx} className="p-3 rounded-2xl bg-elevated space-y-2.5">
+                              <div className="flex items-center gap-3">
+                                <ExerciseThumbnail exercise={ex} aspectRatio="1/1" className="w-11 h-11" />
+
+                                <div className="min-w-0 flex-1">
+                                  <p className="font-semibold text-fg text-sm leading-snug line-clamp-2">{ex.name}</p>
+                                  <p className={`text-xs mt-0.5 ${isExact ? 'text-muted' : 'text-orange-ink font-semibold'}`}>
+                                    {isExact ? ex.target_muscle : 'Check this match'}
+                                  </p>
+                                </div>
+
                                 {/* Order steppers */}
-                                <div className="flex flex-col gap-0.5 shrink-0">
+                                <div className="flex shrink-0 -mr-1">
                                   <button
                                     type="button"
                                     disabled={eIdx === 0}
                                     onClick={() => handleMoveExercise(rIdx, eIdx, 'up')}
-                                    className="w-4 h-4 rounded bg-fg/5 disabled:opacity-20 flex items-center justify-center text-zinc-300 cursor-pointer"
+                                    aria-label={`Move ${ex.name} up`}
+                                    className="w-8 h-10 disabled:opacity-30 flex items-center justify-center text-muted hover:text-fg cursor-pointer"
                                   >
-                                    <ChevronUp className="w-3 h-3" />
+                                    <ChevronUp className="w-4 h-4" />
                                   </button>
                                   <button
                                     type="button"
                                     disabled={eIdx === routine.exercises.length - 1}
                                     onClick={() => handleMoveExercise(rIdx, eIdx, 'down')}
-                                    className="w-4 h-4 rounded bg-fg/5 disabled:opacity-20 flex items-center justify-center text-zinc-300 cursor-pointer"
+                                    aria-label={`Move ${ex.name} down`}
+                                    className="w-8 h-10 disabled:opacity-30 flex items-center justify-center text-muted hover:text-fg cursor-pointer"
                                   >
-                                    <ChevronDown className="w-3 h-3" />
+                                    <ChevronDown className="w-4 h-4" />
                                   </button>
-                                </div>
-
-                                <div className="w-9 h-9 rounded-lg overflow-hidden bg-app shrink-0 border border-fg/10">
-                                  <ExerciseThumbnail exercise={ex} className="w-full h-full object-cover" />
-                                </div>
-
-                                <div className="truncate">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-[10px]">{isExact ? '✓' : '⚠️'}</span>
-                                    <p className="font-bold text-fg text-xs truncate">{ex.name}</p>
-                                  </div>
-                                  <p className="text-[10px] text-muted">{ex.target_muscle}</p>
                                 </div>
                               </div>
 
                               {/* Sets & Reps quick inline controls */}
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <div className="flex items-center gap-1 bg-app/40 px-1.5 py-0.5 rounded-lg border border-fg/5 text-[10px]">
+                              <div className="flex items-center gap-2">
+                                <div className="flex items-center bg-card rounded-[12px]">
                                   <button
                                     type="button"
                                     onClick={() => handleUpdateExerciseSets(rIdx, ex.id, -1)}
-                                    className="text-muted hover:text-fg cursor-pointer"
+                                    aria-label="One set less"
+                                    className="w-9 h-10 flex items-center justify-center text-muted hover:text-fg cursor-pointer"
                                   >
-                                    -
+                                    −
                                   </button>
-                                  <span className="font-bold text-fg">{ex.sets}s</span>
+                                  <span className="text-xs font-bold text-fg tabular-nums whitespace-nowrap">{ex.sets} sets</span>
                                   <button
                                     type="button"
                                     onClick={() => handleUpdateExerciseSets(rIdx, ex.id, 1)}
-                                    className="text-muted hover:text-fg cursor-pointer"
+                                    aria-label="One set more"
+                                    className="w-9 h-10 flex items-center justify-center text-muted hover:text-fg cursor-pointer"
                                   >
                                     +
                                   </button>
@@ -469,7 +476,8 @@ export function PasteAiRoutineModal({
                                   type="text"
                                   value={ex.reps}
                                   onChange={(e) => handleUpdateExerciseReps(rIdx, ex.id, e.target.value)}
-                                  className="w-14 px-1 py-0.5 bg-app/40 text-center text-[10px] font-semibold text-fg rounded border border-fg/5 focus:outline-none focus:border-accent"
+                                  aria-label={`Reps for ${ex.name}`}
+                                  className="min-w-0 flex-1 h-10 px-1 bg-card text-center text-sm font-semibold text-fg rounded-[12px] border border-transparent focus:outline-none focus:border-accent"
                                 />
 
                                 {/* Replace from catalog */}
@@ -478,19 +486,23 @@ export function PasteAiRoutineModal({
                                   onClick={() =>
                                     setEditingExerciseTarget({ routineIndex: rIdx, exerciseId: ex.id })
                                   }
-                                  className="p-1 rounded hover:bg-fg/10 text-green-ink cursor-pointer"
+                                  className={`w-9 h-10 rounded-[12px] flex items-center justify-center shrink-0 cursor-pointer ${
+                                    isExact ? 'text-muted hover:text-fg' : 'bg-warn/30 text-orange-ink'
+                                  }`}
                                   title="Swap with catalog match"
+                                  aria-label={`Swap ${ex.name}`}
                                 >
-                                  <Pencil className="w-3 h-3" />
+                                  <Pencil className="w-4 h-4" />
                                 </button>
 
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveExercise(rIdx, ex.id)}
-                                  className="p-1 rounded hover:bg-red-500/20 text-zinc-500 hover:text-red-400 cursor-pointer"
+                                  className="w-9 h-10 -mr-1 rounded-[12px] flex items-center justify-center shrink-0 text-muted hover:text-red-ink cursor-pointer"
                                   title="Remove movement"
+                                  aria-label={`Remove ${ex.name}`}
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
                               </div>
                             </div>
@@ -504,22 +516,14 @@ export function PasteAiRoutineModal({
             </div>
 
             {/* Confirm & Save Actions */}
-            <div className="pt-2 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleConfirmSave}
-                className="flex-1 py-3.5 rounded-full bg-accent hover:bg-accent-hover text-on-accent font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-lg shadow-accent/20 cursor-pointer"
-              >
-                <Check className="w-4 h-4 stroke-[2.5]" />
-                <span>Confirm Plan & Save to My Routines</span>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setParsedPreview(null)} className="h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition-colors cursor-pointer px-5">
+                Back
               </button>
 
-              <button
-                type="button"
-                onClick={() => setParsedPreview(null)}
-                className="py-3.5 px-5 rounded-full bg-elevated hover:bg-elevated-2 text-fg text-xs font-medium cursor-pointer"
-              >
-                Back
+              <button type="button" onClick={handleConfirmSave} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+                <Check className="w-4 h-4 stroke-[2.5]" />
+                <span>Save to my routines</span>
               </button>
             </div>
           </div>
@@ -528,51 +532,46 @@ export function PasteAiRoutineModal({
 
       {/* MODAL OVERLAY: Swap uncertain AI exercise with catalog match */}
       {editingExerciseTarget && (
-        <div className="fixed inset-0 z-60 bg-black/90 backdrop-blur-md p-4 flex flex-col justify-between animate-fadeIn">
-          <div className="max-w-md w-full mx-auto flex-1 flex flex-col space-y-3 overflow-hidden">
-            <div className="flex items-center justify-between pb-2 border-b border-fg/10">
-              <h4 className="text-sm font-bold text-fg">Select Verified Catalog Movement</h4>
+        <div className="fixed inset-0 z-60 bg-card p-5 flex flex-col gap-3 animate-fadeIn">
+          <div className="flex items-center justify-between gap-3 shrink-0">
+            <h4 className="text-lg font-bold text-fg tracking-tight">Pick the right exercise</h4>
+            <button type="button" onClick={() => setEditingExerciseTarget(null)} aria-label="Close" className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg shrink-0 transition-colors cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="relative shrink-0">
+            <Search className="w-4 h-4 text-subtle absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={catalogSearch}
+              onChange={(e) => setCatalogSearch(e.target.value)}
+              placeholder="Search exercises"
+              aria-label="Search exercises"
+              className="w-full h-12 pl-11 pr-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-fg text-base placeholder:text-subtle focus:outline-none focus:border-accent"
+            />
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto -mx-2.5 divide-y divide-line/60">
+            {catalogSearchResults.map((catEx) => (
               <button
+                key={catEx.id}
                 type="button"
-                onClick={() => setEditingExerciseTarget(null)}
-                className="w-7 h-7 rounded-full bg-fg/10 flex items-center justify-center text-zinc-400 cursor-pointer"
+                onClick={() => handleReplaceExerciseWithCatalog(catEx)}
+                className="w-full p-2.5 flex items-center gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <span className="w-14 h-14 rounded-xl overflow-hidden bg-elevated shrink-0">
+                  <img src={catEx.thumbnail_url} alt={catEx.name} className="w-full h-full object-cover" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-fg leading-snug line-clamp-2">{catEx.name}</span>
+                  <span className="block text-xs text-muted mt-0.5">{catEx.target_muscle}</span>
+                </span>
+                <span className="w-9 h-9 rounded-full bg-accent/20 text-green-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                  <Check className="w-4 h-4" />
+                </span>
               </button>
-            </div>
-
-            <div className="relative">
-              <Search className="w-4 h-4 text-muted absolute left-3 top-3" />
-              <input
-                type="text"
-                value={catalogSearch}
-                onChange={(e) => setCatalogSearch(e.target.value)}
-                placeholder="Search catalog exercises..."
-                className="w-full pl-9 pr-4 py-2.5 rounded-xl bg-fg/5 border border-fg/10 text-fg text-xs focus:outline-none focus:border-accent"
-              />
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-              {catalogSearchResults.map((catEx) => (
-                <button
-                  key={catEx.id}
-                  type="button"
-                  onClick={() => handleReplaceExerciseWithCatalog(catEx)}
-                  className="w-full p-2.5 rounded-xl bg-fg/[0.03] hover:bg-fg/[0.08] border border-fg/5 flex items-center justify-between text-left transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-lg overflow-hidden bg-app shrink-0 border border-fg/10">
-                      <img src={catEx.thumbnail_url} alt={catEx.name} className="w-full h-full object-cover" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-fg">{catEx.name}</p>
-                      <span className="text-[10px] text-muted">{catEx.target_muscle}</span>
-                    </div>
-                  </div>
-                  <Check className="w-4 h-4 text-green-ink" />
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
       )}

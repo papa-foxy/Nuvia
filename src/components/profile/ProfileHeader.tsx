@@ -25,19 +25,18 @@ export function ProfileHeader({ user, profile, onEditProfile }: ProfileHeaderPro
 
   return (
     <div className="flex flex-col items-center text-center pt-2 pb-1">
-      {/* Apple-style Centered Avatar with subtle ring */}
-      <div className="relative mb-3.5 group">
-        <div className="relative w-20 h-20 rounded-full p-0.5 bg-gradient-to-b from-fg/20 to-fg/5 shadow-xl shadow-black/10 dark:shadow-black/40">
+      <div className="mb-3.5">
+        <div className="w-24 h-24 rounded-full p-1 bg-card soft-card">
           {avatarUrl && !imgError ? (
             <img
               src={avatarUrl}
               alt={displayName}
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
-              className="w-full h-full rounded-full object-cover bg-card"
+              className="w-full h-full rounded-full object-cover bg-elevated"
             />
           ) : (
-            <div className="w-full h-full rounded-full bg-gradient-to-tr from-elevated to-elevated-2 flex items-center justify-center text-fg font-semibold text-2xl">
+            <div className="w-full h-full rounded-full bg-accent/25 flex items-center justify-center text-green-ink font-bold text-4xl">
               {displayName.charAt(0).toUpperCase()}
             </div>
           )}
@@ -45,23 +44,23 @@ export function ProfileHeader({ user, profile, onEditProfile }: ProfileHeaderPro
       </div>
 
       {/* Name and Verification Badge */}
-      <div className="flex items-center justify-center gap-1.5">
-        <h1 className="text-2xl font-bold tracking-tight text-fg">
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <h1 className="text-[26px] leading-tight font-extrabold tracking-tight text-fg">
           {displayName}
         </h1>
         {isGoogle && (
           <span
             title="Google Verified Account"
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-fg/[0.08] text-zinc-300 border border-fg/10"
+            className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] font-semibold bg-success/25 text-activity-ink"
           >
-            <ShieldCheck className="w-3 h-3 text-green-ink" />
+            <ShieldCheck className="w-3.5 h-3.5" />
             <span>Verified</span>
           </span>
         )}
       </div>
 
       {/* Email */}
-      <p className="text-xs text-muted mt-1 font-normal tracking-wide">
+      <p className="text-[13px] text-muted mt-1 max-w-full truncate">
         {email}
       </p>
 
@@ -70,10 +69,10 @@ export function ProfileHeader({ user, profile, onEditProfile }: ProfileHeaderPro
         <button
           type="button"
           onClick={onEditProfile}
-          className="px-3.5 py-1.5 rounded-full bg-fg/[0.08] hover:bg-fg/[0.12] active:scale-95 text-xs font-semibold text-fg/90 border border-fg/[0.06] transition-all flex items-center gap-1.5"
+          className="h-10 px-4 rounded-full bg-accent/20 hover:bg-accent/30 active:scale-[0.98] text-[13px] font-bold text-green-ink transition-[transform,background-color] flex items-center gap-1.5 cursor-pointer"
         >
-          <Pencil className="w-3 h-3 text-green-ink" />
-          <span>Edit Profile</span>
+          <Pencil className="w-3.5 h-3.5" />
+          <span>Edit profile</span>
         </button>
       </div>
     </div>

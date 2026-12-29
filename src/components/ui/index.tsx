@@ -17,7 +17,7 @@ export function Card({
   ...rest
 }: React.HTMLAttributes<HTMLElement> & { as?: 'section' | 'div' | 'article' }) {
   return (
-    <Tag className={`rounded-[var(--radius-card)] bg-card border border-line/60 ${className}`} {...rest}>
+    <Tag className={`rounded-[var(--radius-card)] bg-card border border-line/60 soft-card ${className}`} {...rest}>
       {children}
     </Tag>
   );
@@ -38,7 +38,7 @@ export function SectionHeader({
 }) {
   return (
     <div className={`flex items-center justify-between gap-3 ${className}`}>
-      <h2 className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted">{title}</h2>
+      <h2 className="text-sm font-bold text-fg">{title}</h2>
       {action && onAction && (
         <button
           type="button"
@@ -106,6 +106,8 @@ export function ProgressRing({
   stroke = 7,
   children,
   label,
+  from = 'var(--theme-accent)',
+  to = from,
 }: {
   value: number;
   max: number;
@@ -113,7 +115,11 @@ export function ProgressRing({
   stroke?: number;
   children?: React.ReactNode;
   label: string;
+  /** Gradient along the ring (any CSS colour). */
+  from?: string;
+  to?: string;
 }) {
+  const gradientId = React.useId();
   const pct = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -125,15 +131,21 @@ export function ProgressRing({
       aria-label={`${label}: ${value} of ${max}`}
     >
       <svg width={size} height={size} className="-rotate-90">
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={from} />
+            <stop offset="100%" stopColor={to} />
+          </linearGradient>
+        </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--theme-elevated)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="var(--theme-accent)"
+          stroke={`url(#${gradientId})`}
           strokeWidth={stroke}
-          strokeLinecap="round"
+          strokeLinecap={pct > 0 ? 'round' : 'butt'}
           strokeDasharray={c}
           strokeDashoffset={c * (1 - pct)}
           className="transition-[stroke-dashoffset] duration-700 ease-out"
@@ -155,12 +167,22 @@ export function ProgressBar({
 }: {
   value: number;
   max: number;
-  tone?: 'accent' | 'fg' | 'warn' | 'info';
+  tone?: 'accent' | 'fg' | 'warn' | 'info' | 'calories' | 'protein' | 'carbs' | 'fat' | 'activity';
   label?: string;
   className?: string;
 }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
-  const fill = { accent: 'bg-accent', fg: 'bg-fg', warn: 'bg-warn', info: 'bg-info' }[tone];
+  const fill = {
+    accent: 'bg-accent',
+    fg: 'bg-fg',
+    warn: 'bg-warn',
+    info: 'bg-info',
+    calories: 'bg-calories',
+    protein: 'bg-protein',
+    carbs: 'bg-carbs',
+    fat: 'bg-fat',
+    activity: 'bg-activity',
+  }[tone];
   return (
     <div
       className={`h-1.5 w-full rounded-full bg-elevated overflow-hidden ${className}`}
@@ -218,8 +240,8 @@ export function BarChart({
               <div key={i} className="flex-1 h-full flex flex-col justify-end items-center" title={d.title ?? `${d.label}: ${formatValue(d.value)}`}>
                 {d.value > 0 ? (
                   <div
-                    className={`w-full max-w-[28px] rounded-[6px] transition-[height] duration-500 ${
-                      d.highlight ? 'bg-accent' : 'bg-fg/20'
+                    className={`w-full max-w-[28px] rounded-[8px] transition-[height] duration-500 ${
+                      d.highlight ? 'bg-accent' : 'bg-accent/40'
                     }`}
                     style={{ height: `${h}%` }}
                   />

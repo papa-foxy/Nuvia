@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, Dumbbell } from 'lucide-react';
-import { Card } from '@/components/ui';
+import { ChevronDown, ClipboardList, Dumbbell, Utensils } from 'lucide-react';
+import { Card, EmptyState } from '@/components/ui';
 import type { ExerciseLog, Meal, MealItem } from '@/types/database';
 
 const MEAL_ORDER = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -81,9 +81,13 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
 
   if (meals.length === 0 && exercises.length === 0) {
     return (
-      <Card className="p-5 text-center">
-        <p className="text-sm font-semibold text-fg">Nothing logged for this day</p>
-        <p className="text-xs text-muted mt-1">Meals and workouts you log will be summarised here.</p>
+      <Card>
+        <EmptyState
+          compact
+          icon={ClipboardList}
+          title="Nothing logged for this day"
+          body="Meals and workouts you log will be summarised here."
+        />
       </Card>
     );
   }
@@ -101,17 +105,19 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             {groups.map((grp) => (
               <Card key={grp.type} className="overflow-hidden">
                 <div className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-fg">{MEAL_LABEL[grp.type]}</p>
-                    <p className="text-[11px] text-muted tabular-nums">
+                    <p className="text-xs text-muted tabular-nums">
                       {dayKcal > 0 ? `${Math.round((grp.kcal / dayKcal) * 100)}% of today` : ''} · {g(grp.protein)} protein
                     </p>
                   </div>
-                  <p className="text-sm font-bold text-fg tabular-nums shrink-0">{kcal(grp.kcal)}</p>
+                  <p className="h-7 px-2.5 rounded-full bg-calories/20 text-calories-ink text-xs font-bold flex items-center tabular-nums shrink-0">
+                    {kcal(grp.kcal)}
+                  </p>
                 </div>
 
                 <ul className="divide-y divide-line/60 border-t border-line/60">
@@ -129,15 +135,33 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
                         >
                           {m.image_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={m.image_url} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0" />
-                          ) : null}
+                            <img src={m.image_url} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
+                          ) : (
+                            <span
+                              className="w-12 h-12 rounded-xl bg-calories/15 text-calories-ink flex items-center justify-center shrink-0"
+                              aria-hidden="true"
+                            >
+                              <Utensils className="w-5 h-5" />
+                            </span>
+                          )}
                           <span className="flex-1 min-w-0">
-                            <span className="block text-[13px] font-semibold text-fg truncate">{m.description || 'Meal'}</span>
-                            <span className="block text-[11px] text-subtle tabular-nums">
-                              {timeLabel(m.meal_time)} · P {g(n(m.protein_g))} · C {g(n(m.carbs_g))} · F {g(n(m.fat_g))}
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className="min-w-0 text-sm font-semibold text-fg truncate">{m.description || 'Meal'}</span>
+                              <span className="text-[13px] font-bold text-fg tabular-nums shrink-0">{kcal(n(m.calories))}</span>
+                            </span>
+                            <span className="mt-1 flex flex-wrap items-center gap-x-2.5 text-[11px] font-medium text-muted tabular-nums">
+                              <span>{timeLabel(m.meal_time)}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-protein" aria-hidden="true" />P {g(n(m.protein_g))}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-carbs" aria-hidden="true" />C {g(n(m.carbs_g))}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-fat" aria-hidden="true" />F {g(n(m.fat_g))}
+                              </span>
                             </span>
                           </span>
-                          <span className="text-[13px] font-semibold text-fg tabular-nums shrink-0">{kcal(n(m.calories))}</span>
                           {multi && (
                             <ChevronDown
                               className={`w-4 h-4 text-subtle shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -146,15 +170,14 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
                           )}
                         </button>
                         {multi && isOpen && (
-                          <ul className="pb-2.5 pl-4 pr-4 space-y-1">
+                          <ul className="mx-4 mb-3 px-3 py-2.5 rounded-2xl bg-elevated/60 space-y-1.5">
                             {items.map((i, idx) => (
-                              <li key={idx} className="flex items-baseline gap-2 text-[12px]">
-                                <span className="w-1 h-1 rounded-full bg-fg/30 shrink-0 translate-y-[-2px]" aria-hidden="true" />
+                              <li key={idx} className="flex items-baseline gap-2 text-xs">
                                 <span className="flex-1 min-w-0 truncate text-fg-soft">
                                   {i.name}
                                   {portion(i) && <span className="text-subtle"> · {portion(i)}</span>}
                                 </span>
-                                <span className="tabular-nums text-muted shrink-0">{Math.round(n(i.calories))} kcal</span>
+                                <span className="tabular-nums font-semibold text-fg-soft shrink-0">{Math.round(n(i.calories))} kcal</span>
                               </li>
                             ))}
                           </ul>
@@ -186,7 +209,7 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
                     </span>
                   </div>
                   <div className="mt-1.5 h-1.5 rounded-full bg-elevated overflow-hidden" aria-hidden="true">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(3, share * 100)}%` }} />
+                    <div className="h-full rounded-full bg-calories" style={{ width: `${Math.max(3, share * 100)}%` }} />
                   </div>
                 </div>
               );
@@ -206,19 +229,22 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
           <Card className="overflow-hidden">
             <ul className="divide-y divide-line/60">
               {exercises.map((e) => (
-                <li key={e.id} className="px-4 py-2.5 flex items-center gap-3">
-                  <span className="w-9 h-9 rounded-lg bg-elevated flex items-center justify-center shrink-0" aria-hidden="true">
-                    <Dumbbell className="w-4 h-4 text-muted" />
+                <li key={e.id} className="px-4 py-3 flex items-center gap-3">
+                  <span
+                    className="w-10 h-10 rounded-xl bg-activity/20 text-activity-ink flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <Dumbbell className="w-5 h-5" />
                   </span>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[13px] font-semibold text-fg truncate">{e.exercise_type}</span>
-                    <span className="block text-[11px] text-subtle tabular-nums">
+                    <span className="block text-sm font-semibold text-fg truncate">{e.exercise_type}</span>
+                    <span className="block text-xs text-muted tabular-nums">
                       {e.created_at ? `${timeLabel(e.created_at)} · ` : ''}
                       {n(e.duration_minutes)} min
                       {e.distance_km ? ` · ${e.distance_km} km` : ''}
                     </span>
                   </span>
-                  <span className="text-[13px] font-semibold text-orange-ink tabular-nums shrink-0">~{kcal(n(e.calories_burned))}</span>
+                  <span className="text-[13px] font-semibold text-activity-ink tabular-nums shrink-0">~{kcal(n(e.calories_burned))}</span>
                 </li>
               ))}
             </ul>

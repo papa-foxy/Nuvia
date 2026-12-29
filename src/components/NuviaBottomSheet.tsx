@@ -268,8 +268,8 @@ export function NuviaBottomSheet({
 
   // Compute border and corner rounding based on variant
   const cardShapeStyle = isCompact
-    ? 'rounded-3xl border border-fg/15 bg-card shadow-2xl overflow-hidden'
-    : 'rounded-t-[28px] rounded-b-none border-t border-x border-b-0 border-fg/10 bg-surface shadow-2xl overflow-hidden';
+    ? 'rounded-[28px] border border-line/60 bg-card shadow-2xl overflow-hidden'
+    : 'rounded-t-[28px] rounded-b-none border-t border-x border-b-0 border-line/60 bg-surface shadow-2xl overflow-hidden';
 
   const containerPadding = isCompact ? 'px-3 sm:px-0' : 'px-0';
 
@@ -289,7 +289,7 @@ export function NuviaBottomSheet({
         aria-hidden="true"
       >
         <div
-          className="absolute inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
+          className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
           style={{
             opacity: isClosing ? 0 : Math.max(0.1, 1 - dragY / 300),
             transitionDuration: isDragging ? '0ms' : '200ms',
@@ -329,9 +329,9 @@ export function NuviaBottomSheet({
               onTouchMove={(e) => handleTouchMove(e, true)}
               onTouchEnd={handleTouchEnd}
               onMouseDown={handleMouseDown}
-              className="flex flex-col items-center justify-center pt-3 pb-1 cursor-grab active:cursor-grabbing w-full touch-none select-none hover:bg-fg/[0.02] transition-colors shrink-0"
+              className="flex flex-col items-center justify-center pt-2.5 pb-1 cursor-grab active:cursor-grabbing w-full touch-none select-none shrink-0"
             >
-              <div className="w-12 h-1.5 rounded-full bg-fg/30 hover:bg-fg/50 transition-colors" />
+              <div className="w-10 h-1.5 rounded-full bg-elevated-2" />
             </div>
           )}
 
@@ -342,17 +342,17 @@ export function NuviaBottomSheet({
               onTouchMove={(e) => handleTouchMove(e, true)}
               onTouchEnd={handleTouchEnd}
               onMouseDown={handleMouseDown}
-              className="flex items-center justify-between px-5 py-3.5 border-b border-fg/5 cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+              className="flex items-center justify-between px-5 py-2.5 border-b border-line/60 cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
             >
-              <div className="flex-1 pr-2">
+              <div className="flex-1 min-w-0 pr-3">
                 {typeof title === 'string' ? (
-                  <h3 className="text-base font-bold text-fg tracking-tight leading-snug">{title}</h3>
+                  <h3 className="text-lg font-bold text-fg tracking-tight leading-snug">{title}</h3>
                 ) : (
                   title
                 )}
                 {subtitle && (
                   typeof subtitle === 'string' ? (
-                    <p className="text-[11px] text-muted mt-0.5">{subtitle}</p>
+                    <p className="text-xs text-muted mt-0.5">{subtitle}</p>
                   ) : (
                     subtitle
                   )
@@ -364,7 +364,7 @@ export function NuviaBottomSheet({
                 <button
                   type="button"
                   onClick={triggerClose}
-                  className="w-7 h-7 rounded-full bg-fg/10 hover:bg-fg/20 flex items-center justify-center text-zinc-400 hover:text-fg transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg transition-colors cursor-pointer"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />

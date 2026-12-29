@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, Image as ImageIcon, RefreshCw, X, AlertCircle, Sparkles } from 'lucide-react';
+import { Camera, ChevronRight, Image as ImageIcon, RefreshCw, X, AlertCircle, Sparkles } from 'lucide-react';
 import { AiService, MealAnalysisResult } from '@/lib/ai-service';
 import { MealAnalysisRunner, useMealAnalysis } from '@/lib/meal-analysis-runner';
 import { MealType } from '@/types/database';
 import { MealResultModal } from './MealResultModal';
+import { SegmentedControl } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { FitnessContextService } from '@/lib/fitness-context-service';
 import { NaturalLanguageLoggingContext, ContextualSuggestion } from '@/types/natural-language';
@@ -227,7 +228,7 @@ export function AddMealModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -244,64 +245,54 @@ export function AddMealModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/[0.08] rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
         >
           {/* Header */}
-          <div className="px-5 py-4 border-b border-fg/[0.08] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Camera className="w-4 h-4 text-green-ink" />
-              <h3 className="text-base font-semibold text-fg">Log Meal & Calculate Calories</h3>
+          <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 shrink-0">
+            <div className="min-w-0">
+              <h3 className="text-lg font-bold text-fg tracking-tight leading-snug">Log a meal</h3>
+              <p className="text-xs text-muted">Nuvia works out the calories for you</p>
             </div>
             <button
               onClick={handleCloseAll}
-              className="w-7 h-7 rounded-full bg-elevated flex items-center justify-center text-muted hover:text-fg"
+              aria-label="Close"
+              className="w-10 h-10 shrink-0 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Mode Switcher */}
-          <div className="p-4 pb-0">
-            <div className="grid grid-cols-2 gap-1 p-1 bg-surface rounded-xl border border-fg/[0.06]">
-              <button
-                type="button"
-                onClick={() => setActiveTab('photo')}
-                className={`py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-                  activeTab === 'photo' ? 'bg-elevated text-fg shadow' : 'text-muted'
-                }`}
-              >
-                <Camera className="w-3.5 h-3.5 text-green-ink" />
-                <span>Camera & Photo</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('text')}
-                className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-                  activeTab === 'text' ? 'bg-elevated text-fg shadow' : 'text-muted'
-                }`}
-              >
-                Text
-              </button>
-            </div>
+          <div className="px-5 pb-1 shrink-0">
+            <SegmentedControl
+              ariaLabel="How to log this meal"
+              options={[
+                { value: 'photo', label: 'Photo' },
+                { value: 'text', label: 'Describe it' },
+              ]}
+              value={activeTab}
+              onChange={setActiveTab}
+            />
           </div>
 
           {/* Body */}
-          <div className="p-4 overflow-y-auto space-y-4">
+          <div className="px-5 py-4 overflow-y-auto overscroll-contain space-y-5">
             {/* Meal Category */}
-            <div>
-              <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
-                Category
-              </label>
+            <div role="group" aria-labelledby="add-meal-category">
+              <p id="add-meal-category" className="text-sm font-bold text-fg mb-2">
+                Meal
+              </p>
               <div className="grid grid-cols-4 gap-1.5">
                 {(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map((t) => (
                   <button
                     key={t}
                     type="button"
+                    aria-pressed={mealType === t}
                     onClick={() => setMealType(t)}
-                    className={`py-2 rounded-xl text-xs font-medium capitalize transition-colors ${
+                    className={`h-10 rounded-full text-xs capitalize transition-colors cursor-pointer ${
                       mealType === t
-                        ? 'bg-fg text-app font-semibold'
-                        : 'bg-surface text-muted hover:text-fg border border-fg/[0.04]'
+                        ? 'bg-accent text-on-accent font-bold'
+                        : 'bg-elevated text-fg-soft font-semibold hover:bg-elevated-2'
                     }`}
                   >
                     {t}
@@ -312,7 +303,7 @@ export function AddMealModal({
 
             {/* Photo Mode */}
             {activeTab === 'photo' && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {/* Hidden Native File Inputs */}
                 {/* 1. Phone Camera Input (triggers native mobile phone camera directly) */}
                 <input
@@ -335,19 +326,18 @@ export function AddMealModal({
 
                 {/* State 1: Photo Preview (When image has been taken or selected) */}
                 {shownImage ? (
-                  <div className="relative rounded-2xl overflow-hidden h-52 border border-fg/[0.08] bg-app shadow-lg">
+                  <div className="relative rounded-[var(--radius-card)] overflow-hidden h-60 bg-elevated">
                     <img src={shownImage} alt="Captured Food" className="w-full h-full object-cover" />
 
-                    {/* Scan Line Animation while analyzing */}
+                    {/* Progress over the photo while analyzing */}
                     {analyzing && (
-                      <div className="absolute inset-0 bg-gradient-to-b from-transparent via-accent/25 to-transparent animate-pulse pointer-events-none flex flex-col justify-center items-center">
-                        <div className="w-full h-1 bg-accent shadow-[0_0_15px_var(--theme-accent)]" />
-                        <div className="mt-3 px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-accent/40 text-xs font-semibold text-green-ink flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 animate-spin" />
-                          <span>Nuvia AI is calculating calories...</span>
+                      <div className="absolute inset-0 bg-black/40 pointer-events-none flex flex-col justify-center items-center gap-2 px-4 text-center">
+                        <div className="h-10 px-4 rounded-full bg-black/60 backdrop-blur-sm text-sm font-semibold text-white flex items-center gap-2">
+                          <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          <span>Working out the calories…</span>
                         </div>
                         {backgroundBusy && analysis.mode && (
-                          <p className="mt-2 px-3 py-1 rounded-full bg-black/70 text-[11px] font-medium text-white/90">
+                          <p className="px-3 py-1.5 rounded-2xl bg-black/60 text-xs font-medium text-white">
                             {analysis.mode === 'server'
                               ? 'You can close Nuvia. We’ll finish in the background.'
                               : 'Keep Nuvia open until this finishes.'}
@@ -357,13 +347,13 @@ export function AddMealModal({
                     )}
 
                     {!analyzing && (
-                      <div className="absolute top-2 right-2 flex gap-1.5">
+                      <div className="absolute bottom-3 right-3 flex gap-2">
                         <button
                           type="button"
                           onClick={() => cameraInputRef.current?.click()}
-                          className="px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md text-xs text-white hover:bg-black/90 flex items-center gap-1"
+                          className="h-10 px-4 rounded-full bg-black/60 hover:bg-black/75 backdrop-blur-sm text-xs font-semibold text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <Camera className="w-3 h-3" />
+                          <Camera className="w-4 h-4" aria-hidden="true" />
                           <span>Retake</span>
                         </button>
                         <button
@@ -372,7 +362,7 @@ export function AddMealModal({
                             setImagePreview(null);
                             MealAnalysisRunner.clear();
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-md text-xs text-red-ink hover:bg-black/90"
+                          className="h-10 px-4 rounded-full bg-black/60 hover:bg-black/75 backdrop-blur-sm text-xs font-semibold text-white transition-colors cursor-pointer"
                         >
                           Remove
                         </button>
@@ -386,60 +376,51 @@ export function AddMealModal({
                     <button
                       type="button"
                       onClick={() => cameraInputRef.current?.click()}
-                      className="w-full text-left p-4 rounded-2xl bg-gradient-to-r from-accent/15 via-card to-surface border border-accent/30 hover:border-accent transition-all flex items-center gap-3.5 group active:scale-[0.99]"
+                      className="w-full px-4 py-7 rounded-[var(--radius-card)] bg-accent/15 hover:bg-accent/20 transition flex flex-col items-center text-center active:scale-[0.98] cursor-pointer"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-accent text-on-accent flex items-center justify-center shrink-0 shadow-lg shadow-accent/20 group-hover:scale-105 transition-transform">
-                        <Camera className="w-6 h-6 stroke-[2.5]" />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-bold text-fg">Take Photo</p>
-                          <span className="text-[10px] uppercase font-extrabold px-1.5 py-0.5 rounded bg-accent text-on-accent">
-                            Camera
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted mt-0.5">
-                          Direct phone camera capture & AI calorie calculation
-                        </p>
-                      </div>
+                      <span className="w-16 h-16 rounded-full bg-accent text-on-accent flex items-center justify-center">
+                        <Camera className="w-7 h-7" aria-hidden="true" />
+                      </span>
+                      <span className="mt-3 text-base font-bold text-fg">Take a photo</span>
+                      <span className="mt-0.5 text-xs text-muted">Get the whole plate in the frame</span>
                     </button>
 
                     {/* Secondary Option: Photo Library */}
                     <button
                       type="button"
                       onClick={() => libraryInputRef.current?.click()}
-                      className="w-full text-left p-3.5 rounded-2xl bg-surface hover:bg-elevated border border-fg/[0.08] hover:border-fg/[0.2] transition-colors flex items-center gap-3.5 group active:scale-[0.99]"
+                      className="w-full text-left p-3 rounded-2xl bg-surface border border-line/60 hover:bg-elevated/60 transition flex items-center gap-3 active:scale-[0.98] cursor-pointer"
                     >
-                      <div className="w-11 h-11 rounded-xl bg-[#AF52DE]/15 text-[#AF52DE] border border-[#AF52DE]/20 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                        <ImageIcon className="w-5 h-5" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold text-fg">Choose from Photo Library</p>
-                        <p className="text-xs text-muted mt-0.5">
-                          Upload existing food photo from gallery
-                        </p>
-                      </div>
+                      <span className="w-11 h-11 rounded-full bg-info/20 text-blue-ink flex items-center justify-center shrink-0">
+                        <ImageIcon className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-semibold text-fg">Choose from library</span>
+                        <span className="block text-xs text-muted">Use a photo you already took</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-subtle shrink-0" aria-hidden="true" />
                     </button>
                   </div>
                 )}
 
                 {isCompressing && (
-                  <p className="text-xs text-green-ink flex items-center gap-1.5">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Processing & optimizing photo...</span>
+                  <p role="status" className="text-xs font-medium text-green-ink flex items-center gap-1.5">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    <span>Preparing your photo…</span>
                   </p>
                 )}
 
                 <div>
-                  <label className="block text-xs text-muted mb-1">
-                    Meal Notes / Ingredients (optional)
+                  <label htmlFor="add-meal-notes" className="block text-sm font-bold text-fg mb-2">
+                    Notes <span className="font-medium text-muted">(optional)</span>
                   </label>
                   <input
+                    id="add-meal-notes"
                     type="text"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="e.g. Chicken curry, mostly bone, little gravy eaten"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-fg/[0.06] text-xs text-fg placeholder-muted focus:outline-none focus:border-accent"
+                    placeholder="e.g. mostly bone, little gravy eaten"
+                    className="w-full h-12 px-3.5 rounded-[var(--radius-control)] bg-elevated border border-transparent text-sm text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
@@ -448,29 +429,35 @@ export function AddMealModal({
             {/* Text Mode */}
             {activeTab === 'text' && (
               <div className="space-y-3">
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Tell Nuvia what you ate (e.g. 2 eggs with toast, chicken rice, or a protein shake)..."
-                  className="w-full p-3.5 rounded-xl bg-surface border border-fg/[0.06] text-xs text-fg placeholder-muted focus:outline-none focus:border-accent resize-none"
-                />
+                <div>
+                  <label htmlFor="add-meal-text" className="block text-sm font-bold text-fg mb-2">
+                    What did you eat?
+                  </label>
+                  <textarea
+                    id="add-meal-text"
+                    rows={4}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="e.g. 2 eggs with toast, chicken rice, or a protein shake"
+                    className="w-full p-3.5 rounded-2xl bg-elevated border border-transparent text-sm text-fg leading-relaxed placeholder:text-subtle focus:outline-none focus:border-accent resize-none"
+                  />
+                </div>
 
                 {suggestions.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  <div className="flex flex-wrap gap-2">
                     {suggestions.map((preset, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => setDescription(preset.text)}
-                        className="text-[11px] px-2.5 py-1 rounded-full bg-surface hover:bg-elevated text-muted hover:text-fg border border-fg/[0.06] transition-colors flex items-center gap-1.5"
+                        className="min-h-10 max-w-full px-3.5 py-2 rounded-2xl bg-surface hover:bg-elevated/60 text-xs font-semibold text-fg-soft border border-line transition-colors flex items-center gap-2 text-left cursor-pointer"
                       >
                         {preset.badge && (
-                          <span className="text-[9px] px-1 py-0.2 rounded bg-accent/20 text-green-ink font-bold">
+                          <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-info/20 text-blue-ink font-bold">
                             {preset.badge}
                           </span>
                         )}
-                        <span>{preset.label}</span>
+                        <span className="min-w-0 break-words">{preset.label}</span>
                       </button>
                     ))}
                   </div>
@@ -479,29 +466,29 @@ export function AddMealModal({
             )}
 
             {shownError && (
-              <p className="text-xs text-red-ink flex items-center gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5" />
-                <span>{shownError}</span>
+              <p role="alert" className="px-3.5 py-3 rounded-2xl bg-danger/20 text-[13px] font-medium text-red-ink flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="min-w-0 break-words">{shownError}</span>
               </p>
             )}
           </div>
 
           {/* Bottom Action */}
-          <div className="p-4 border-t border-fg/[0.08]">
+          <div className="px-5 py-3.5 border-t border-line/60 shrink-0">
             <button
               onClick={handleAnalyze}
               disabled={analyzing || isCompressing || (activeTab === 'photo' && !shownImage && !description.trim())}
-              className="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm transition-colors flex items-center justify-center gap-2 shadow-lg shadow-accent/20"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm transition active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
             >
               {analyzing ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Calculating Calories with AI...</span>
+                  <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Calculating…</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 fill-black" />
-                  <span>Calculate Calories with AI</span>
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
+                  <span>Calculate calories</span>
                 </>
               )}
             </button>

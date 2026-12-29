@@ -35,10 +35,10 @@ export function ScreenHeader({
         {trailing}
         {typeof streak === 'number' && streak > 0 && (
           <span
-            className="inline-flex items-center gap-1 h-9 px-3 rounded-full bg-card border border-line text-xs font-extrabold text-fg tabular-nums"
+            className="inline-flex items-center gap-1 h-10 px-3 rounded-full bg-warn/25 text-sm font-bold text-orange-ink tabular-nums"
             title={`${streak}-day streak`}
           >
-            <Flame className="w-3.5 h-3.5 text-warn" />
+            <Flame className="w-4 h-4" />
             {streak}
           </span>
         )}
@@ -47,7 +47,7 @@ export function ScreenHeader({
             type="button"
             onClick={onOpenProfile}
             aria-label="Open profile"
-            className="w-10 h-10 rounded-full bg-card border border-line flex items-center justify-center overflow-hidden text-sm font-extrabold text-fg hover:border-fg/30 transition-colors cursor-pointer"
+            className="w-11 h-11 rounded-full bg-card border border-line/60 soft-card flex items-center justify-center overflow-hidden text-sm font-extrabold text-fg hover:border-fg/30 transition-colors cursor-pointer"
           >
             {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element

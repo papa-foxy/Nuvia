@@ -1,7 +1,20 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Check, AlertCircle, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  Bike,
+  Dumbbell,
+  Feather,
+  Flame,
+  Flower2,
+  Footprints,
+  Sparkles,
+  Timer,
+  Waves,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { AiService, ExerciseAnalysisResult } from '@/lib/ai-service';
 import { useAuth } from '@/lib/auth-context';
 import { IntensityLevel, EntrySource } from '@/types/database';
@@ -10,6 +23,19 @@ import {
   NaturalLanguageLoggingContext,
   ContextualSuggestion,
 } from '@/types/natural-language';
+
+import { SegmentedControl } from '@/components/ui';
+
+const ACTIVITIES: { type: string; icon: LucideIcon }[] = [
+  { type: 'Running', icon: Timer },
+  { type: 'Strength Training', icon: Dumbbell },
+  { type: 'Cycling', icon: Bike },
+  { type: 'Walking', icon: Footprints },
+  { type: 'HIIT', icon: Flame },
+  { type: 'Badminton', icon: Feather },
+  { type: 'Swimming', icon: Waves },
+  { type: 'Yoga', icon: Flower2 },
+];
 
 interface AddExerciseModalProps {
   isOpen: boolean;
@@ -206,7 +232,7 @@ export function AddExerciseModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -223,162 +249,155 @@ export function AddExerciseModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/[0.08] rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
         >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-fg/[0.08] flex items-center justify-between">
-          <h3 className="text-base font-semibold text-fg">Log Activity</h3>
+        <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold text-fg tracking-tight leading-snug">Log activity</h3>
+            <p className="text-xs text-muted">Nuvia estimates the calories burned</p>
+          </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full bg-elevated flex items-center justify-center text-muted hover:text-fg"
+            aria-label="Close"
+            className="w-10 h-10 shrink-0 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Mode Switcher */}
-        <div className="p-4 pb-0">
-          <div className="grid grid-cols-2 gap-1 p-1 bg-surface rounded-xl border border-fg/[0.06]">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('manual');
-                setParsedResult(null);
-              }}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-                activeTab === 'manual' ? 'bg-elevated text-fg shadow' : 'text-muted'
-              }`}
-            >
-              Select Activity
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('ai');
-                setParsedResult(null);
-              }}
-              className={`py-2 text-xs font-semibold rounded-lg transition-all ${
-                activeTab === 'ai' ? 'bg-elevated text-fg shadow' : 'text-muted'
-              }`}
-            >
-              Prompt
-            </button>
-          </div>
+        <div className="px-5 pb-1 shrink-0">
+          <SegmentedControl
+            ariaLabel="How to log this activity"
+            options={[
+              { value: 'manual', label: 'Pick activity' },
+              { value: 'ai', label: 'Describe it' },
+            ]}
+            value={activeTab}
+            onChange={(tab) => {
+              setActiveTab(tab);
+              setParsedResult(null);
+            }}
+          />
         </div>
 
         {/* Content */}
-        <div className="p-4 overflow-y-auto space-y-4">
+        <div className="px-5 py-4 overflow-y-auto overscroll-contain space-y-5">
           {activeTab === 'manual' && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+            <div className="space-y-5">
+              <div role="group" aria-labelledby="add-exercise-type">
+                <p id="add-exercise-type" className="text-sm font-bold text-fg mb-2">
                   Activity
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[
-                    'Running',
-                    'Strength Training',
-                    'Cycling',
-                    'Walking',
-                    'HIIT',
-                    'Badminton',
-                    'Swimming',
-                    'Yoga',
-                  ].map((type) => (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => setExerciseType(type)}
-                      className={`p-3 rounded-xl text-xs font-medium text-left transition-colors ${
-                        exerciseType === type
-                          ? 'bg-fg text-app font-semibold'
-                          : 'bg-surface text-muted hover:text-fg border border-fg/[0.04]'
-                      }`}
-                    >
-                      {type}
-                    </button>
-                  ))}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {ACTIVITIES.map(({ type, icon: Icon }) => {
+                    const active = exerciseType === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setExerciseType(type)}
+                        className={`min-h-[52px] p-2 rounded-2xl text-[13px] leading-tight text-left border transition-colors flex items-center gap-2.5 cursor-pointer ${
+                          active
+                            ? 'bg-activity/20 border-activity text-fg font-bold'
+                            : 'bg-surface border-line/60 text-fg-soft font-semibold hover:bg-elevated/60'
+                        }`}
+                      >
+                        <span
+                          className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center ${
+                            active ? 'bg-activity text-on-accent' : 'bg-elevated text-muted'
+                          }`}
+                          aria-hidden="true"
+                        >
+                          <Icon className="w-4 h-4" />
+                        </span>
+                        <span className="min-w-0">{type}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-muted mb-1">
-                    Duration (minutes)
+                <div className="min-w-0">
+                  <label htmlFor="add-exercise-duration" className="block text-sm font-bold text-fg mb-2">
+                    Minutes
                   </label>
                   <input
+                    id="add-exercise-duration"
                     type="number"
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(e.target.value)}
                     placeholder="30"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-fg/[0.06] text-sm text-fg focus:outline-none focus:border-accent"
+                    className="w-full h-12 px-3.5 rounded-[var(--radius-control)] bg-elevated border border-transparent text-base font-semibold text-fg tabular-nums placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs text-muted mb-1">
-                    Distance (km, optional)
+                <div className="min-w-0">
+                  <label htmlFor="add-exercise-distance" className="block text-sm font-bold text-fg mb-2">
+                    Distance <span className="font-medium text-muted">(km)</span>
                   </label>
                   <input
+                    id="add-exercise-distance"
                     type="number"
                     step="0.1"
                     value={distanceKm}
                     onChange={(e) => setDistanceKm(e.target.value)}
-                    placeholder="e.g. 5.0"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-fg/[0.06] text-sm text-fg focus:outline-none focus:border-accent"
+                    placeholder="Optional"
+                    className="w-full h-12 px-3.5 rounded-[var(--radius-control)] bg-elevated border border-transparent text-base font-semibold text-fg tabular-nums placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-muted mb-1">
-                  Intensity
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['low', 'moderate', 'high'] as IntensityLevel[]).map((lvl) => (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => setIntensity(lvl)}
-                      className={`py-2 rounded-xl text-xs font-medium capitalize transition-colors ${
-                        intensity === lvl
-                          ? 'bg-fg text-app font-semibold'
-                          : 'bg-surface text-muted hover:text-fg border border-fg/[0.04]'
-                      }`}
-                    >
-                      {lvl}
-                    </button>
-                  ))}
-                </div>
+                <p className="text-sm font-bold text-fg mb-2">Intensity</p>
+                <SegmentedControl
+                  ariaLabel="Intensity"
+                  options={[
+                    { value: 'low' as IntensityLevel, label: 'Low' },
+                    { value: 'moderate' as IntensityLevel, label: 'Moderate' },
+                    { value: 'high' as IntensityLevel, label: 'High' },
+                  ]}
+                  value={intensity}
+                  onChange={setIntensity}
+                />
               </div>
             </div>
           )}
 
           {activeTab === 'ai' && (
             <div className="space-y-3">
-              <textarea
-                rows={3}
-                value={textPrompt}
-                onChange={(e) => setTextPrompt(e.target.value)}
-                placeholder="Tell Nuvia what you did (e.g. Ran 5km in 30 minutes, or did my usual Saturday walk)..."
-                className="w-full p-3.5 rounded-xl bg-surface border border-fg/[0.06] text-xs text-fg placeholder-muted focus:outline-none focus:border-accent resize-none"
-              />
+              <div>
+                <label htmlFor="add-exercise-text" className="block text-sm font-bold text-fg mb-2">
+                  What did you do?
+                </label>
+                <textarea
+                  id="add-exercise-text"
+                  rows={4}
+                  value={textPrompt}
+                  onChange={(e) => setTextPrompt(e.target.value)}
+                  placeholder="e.g. ran 5 km in 30 minutes, or did my usual Saturday walk"
+                  className="w-full p-3.5 rounded-2xl bg-elevated border border-transparent text-sm text-fg leading-relaxed placeholder:text-subtle focus:outline-none focus:border-accent resize-none"
+                />
+              </div>
 
               {suggestions.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                <div className="flex flex-wrap gap-2">
                   {suggestions.map((preset, idx) => (
                     <button
                       key={idx}
                       type="button"
                       onClick={() => setTextPrompt(preset.text)}
-                      className="text-[11px] px-2.5 py-1 rounded-full bg-surface hover:bg-elevated text-muted hover:text-fg border border-fg/[0.06] transition-colors flex items-center gap-1.5"
+                      className="min-h-10 max-w-full px-3.5 py-2 rounded-2xl bg-surface hover:bg-elevated/60 text-xs font-semibold text-fg-soft border border-line transition-colors flex items-center gap-2 text-left cursor-pointer"
                     >
                       {preset.badge && (
-                        <span className="text-[9px] px-1 py-0.2 rounded bg-accent/20 text-green-ink font-bold">
+                        <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-info/20 text-blue-ink font-bold">
                           {preset.badge}
                         </span>
                       )}
-                      <span>{preset.label}</span>
+                      <span className="min-w-0 break-words">{preset.label}</span>
                     </button>
                   ))}
                 </div>
@@ -387,42 +406,44 @@ export function AddExerciseModal({
           )}
 
           {errorMsg && (
-            <p className="text-xs text-red-ink flex items-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5" />
-              <span>{errorMsg}</span>
+            <p role="alert" className="px-3.5 py-3 rounded-2xl bg-danger/20 text-[13px] font-medium text-red-ink flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="min-w-0 break-words">{errorMsg}</span>
             </p>
           )}
 
-          {/* Parsed Result (Apple Health Inset Cell) */}
+          {/* Parsed result */}
           {parsedResult && (
-            <div className="bg-surface p-4 rounded-2xl border border-fg/[0.08] space-y-2">
+            <div className="rounded-[var(--radius-card)] bg-activity/15 p-4 space-y-3">
               {contextBadge && (
-                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent/10 border border-accent/25 text-xs text-green-ink mb-1">
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span className="font-semibold">{contextBadge}</span>
-                  {contextNote && <span className="text-muted text-[11px]">· {contextNote}</span>}
-                </div>
+                <p className="flex items-start gap-1.5 text-xs text-blue-ink">
+                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0">
+                    <span className="font-bold">{contextBadge}</span>
+                    {contextNote && <span className="text-fg-soft"> · {contextNote}</span>}
+                  </span>
+                </p>
               )}
-              <div className="flex items-baseline justify-between">
-                <div>
-                  <h4 className="text-base font-semibold text-fg">
-                    {parsedResult.exercise_type}
-                  </h4>
-                  <p className="text-xs text-muted">
+              <div className="flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <h4 className="text-base font-bold text-fg break-words">{parsedResult.exercise_type}</h4>
+                  <p className="mt-0.5 text-xs text-fg-soft tabular-nums">
                     {parsedResult.duration_minutes} min
                     {parsedResult.distance_km ? ` · ${parsedResult.distance_km} km` : ''} ·{' '}
                     <span className="capitalize">{parsedResult.intensity}</span>
                   </p>
                 </div>
-                <div className="text-right">
-                  <span className="text-2xl font-bold text-fg">~{parsedResult.calories_burned}</span>
-                  <span className="text-xs text-muted ml-1">kcal</span>
-                </div>
+                <p className="shrink-0 whitespace-nowrap">
+                  <span className="text-[28px] leading-none font-extrabold tracking-tight text-fg tabular-nums">
+                    ~{parsedResult.calories_burned}
+                  </span>
+                  <span className="text-xs font-semibold text-fg-soft ml-1">kcal</span>
+                </p>
               </div>
 
               {parsedResult.ai_tip && (
-                <p className="text-xs text-[#A1A1A6] pt-1 border-t border-fg/[0.06]">
-                  <span className="font-semibold text-fg">Nuvia: </span>
+                <p className="text-[13px] text-fg-soft leading-relaxed pt-3 border-t border-activity/40">
+                  <span className="font-bold text-fg">Nuvia: </span>
                   {parsedResult.ai_tip}
                 </p>
               )}
@@ -431,35 +452,35 @@ export function AddExerciseModal({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-fg/[0.08]">
+        <div className="px-5 py-3.5 border-t border-line/60 shrink-0">
           {!parsedResult ? (
             <button
               onClick={handleParse}
               disabled={isParsing}
-              className="w-full py-3.5 rounded-2xl bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-semibold text-sm transition-colors"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm transition active:scale-[0.98] cursor-pointer"
             >
-              {isParsing ? 'Calculating...' : 'Calculate Expenditure'}
+              {isParsing ? 'Calculating…' : 'Calculate calories burned'}
             </button>
           ) : (
             <div className="flex gap-2">
               <button
-                onClick={handleSaveToLog}
-                disabled={saving}
-                className="flex-1 py-3.5 rounded-2xl bg-accent text-on-accent font-semibold text-sm"
-              >
-                {saving ? 'Saving...' : 'Save Activity'}
-              </button>
-              <button
                 onClick={() => setParsedResult(null)}
-                className="px-4 py-3.5 rounded-2xl bg-elevated text-fg font-medium text-sm"
+                className="h-12 px-5 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition active:scale-[0.98] cursor-pointer"
               >
                 Edit
+              </button>
+              <button
+                onClick={handleSaveToLog}
+                disabled={saving}
+                className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-60 text-on-accent font-bold text-sm transition active:scale-[0.98] cursor-pointer"
+              >
+                {saving ? 'Saving…' : 'Save activity'}
               </button>
             </div>
           )}
         </div>
+        </div>
       </div>
-    </div>
     </>
   );
 }

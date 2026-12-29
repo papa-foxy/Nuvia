@@ -4,8 +4,8 @@
   "description": "Smart food tracking, workout logging, and Gemini 3.8 Flash AI coaching",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#f5f6fa",
+  "theme_color": "#f5f6fa",
   "orientation": "portrait-primary",
   "icons": [
     {

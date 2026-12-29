@@ -110,23 +110,15 @@ export default function HomePage() {
   if (isLoading) {
     return (
       <div className="relative min-h-screen bg-app flex flex-col items-center justify-center text-fg overflow-hidden">
-        {/* Ambient glowing wave background */}
-        <div
-          className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat"
-          style={{
-            backgroundImage: "url('/onboarding-bg.webp'), url('/onboarding-bg.png')",
-          }}
-        >
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-[1px]" />
-        </div>
+        <div aria-hidden="true" className="ambient fixed inset-0 pointer-events-none z-0" />
         <div className="relative z-10 flex flex-col items-center justify-center">
           <img
             src="/icon.png"
             alt="Nuvia"
-            className="w-16 h-16 rounded-2xl shadow-xl shadow-emerald-500/25 animate-pulse border border-emerald-400/20"
+            className="w-16 h-16 rounded-[20px] shadow-xl shadow-accent/30 animate-pulse"
           />
-          <p className="mt-4 text-xs font-bold tracking-widest text-emerald-400 uppercase">
-            Nuvia AI Fitness
+          <p className="mt-4 text-sm font-semibold text-muted">
+            Nuvia
           </p>
         </div>
       </div>
@@ -294,7 +286,7 @@ export default function HomePage() {
       {/* Main Mobile App Container */}
       <div
         id="nuvia-app-frame"
-        className="w-full max-w-md bg-app md:border md:border-line md:shadow-2xl md:shadow-black/20 flex flex-col relative overflow-hidden md:rounded-[28px] md:h-[92vh] md:max-h-[920px]"
+        className="ambient w-full max-w-md bg-app md:border md:border-line md:shadow-2xl md:shadow-black/20 flex flex-col relative overflow-hidden md:rounded-[28px] md:h-[92vh] md:max-h-[920px]"
         style={{
           flex: 1,
           height: '100%',
@@ -304,7 +296,7 @@ export default function HomePage() {
             it instead of under the clock and battery. Zero height off iOS. */}
         <div
           aria-hidden="true"
-          className="absolute top-0 left-0 right-0 z-30 bg-app pointer-events-none"
+          className="status-strip absolute top-0 left-0 right-0 z-30 bg-app pointer-events-none"
           style={{ height: 'env(safe-area-inset-top, 0px)' }}
         />
 

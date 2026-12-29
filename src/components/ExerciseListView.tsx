@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { ScreenHeader } from './ScreenHeader';
-import { SegmentedControl } from './ui';
+import { Card, EmptyState, ProgressBar, ProgressRing, SectionHeader, SegmentedControl, Skeleton } from './ui';
 import { MuscleRecoveryCard } from './workout/MuscleRecoveryCard';
 import { ExerciseLibraryView } from './ExerciseLibraryView';
 import { DataService, getLocalDateString } from '@/lib/data-service';
@@ -22,15 +22,11 @@ import {
   Flame,
   Clock,
   Calendar,
-  ArrowRight,
   Heart,
   Droplets,
   Moon,
   Copy,
   Pencil,
-  X,
-  Info,
-  Check,
 } from 'lucide-react';
 import { ExerciseVideoModal } from './ExerciseVideoModal';
 import { PasteAiRoutineModal } from './PasteAiRoutineModal';
@@ -62,7 +58,7 @@ interface ExerciseListViewProps {
 
 function intensityColor(intensity: string) {
   if (intensity === 'high') return 'var(--theme-danger)';
-  if (intensity === 'low') return 'var(--theme-accent)';
+  if (intensity === 'low') return 'var(--theme-success)';
   return 'var(--theme-warn)';
 }
 
@@ -460,6 +456,8 @@ export function ExerciseListView({
     0
   );
 
+  const minutesTarget = Number(goals?.exercise_minutes_target) || 0;
+
   // History stats
   const historyStats = useMemo(() => {
     let activeDays = 0;
@@ -499,7 +497,7 @@ export function ExerciseListView({
         weekday: 'short',
         month: 'short',
         day: 'numeric',
-      }).toUpperCase();
+      });
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(ex);
     });
@@ -553,7 +551,7 @@ export function ExerciseListView({
   }
 
   return (
-    <div className="flex-1 flex flex-col pb-28 px-5 pt-4 w-full max-w-md mx-auto space-y-6 animate-fadeIn">
+    <div className="flex-1 flex flex-col pb-28 px-5 pt-4 w-full max-w-md mx-auto space-y-5 animate-fadeIn">
       {/* ── HEADER ──────────────────────────────────────────────────────── */}
       <div className="-mx-5">
         <ScreenHeader
@@ -565,7 +563,7 @@ export function ExerciseListView({
 
       {/* ── TOAST NOTIFICATION ──────────────────────────────────────────── */}
       {successBanner && (
-        <div className="p-3 rounded-2xl bg-accent/15 border border-accent/30 text-green-ink text-xs font-semibold flex items-center gap-2 animate-fadeIn">
+        <div role="status" className="p-3.5 rounded-2xl bg-success/25 text-activity-ink text-[13px] font-semibold flex items-center gap-2 animate-fadeIn">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successBanner}</span>
         </div>
@@ -573,37 +571,43 @@ export function ExerciseListView({
 
       {/* ── ACTIVE IN-PROGRESS WORKOUT RECOVERY BANNER ────────────────────── */}
       {activeSession && (
-        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-warn/20 via-card to-card border border-warn/40 shadow-xl flex items-center justify-between gap-3 animate-fadeIn">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-warn/20 text-orange-ink flex items-center justify-center shrink-0">
-              <Play className="w-4 h-4 fill-warn" />
+        <Card className="p-4 space-y-3.5 animate-fadeIn">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-warn/25 text-orange-ink flex items-center justify-center shrink-0" aria-hidden="true">
+              <Clock className="w-5 h-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-fg">Workout in progress</p>
+              <p className="text-xs text-muted truncate">{activeSession.routineTitle}</p>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-fg truncate">Session in Progress</p>
-              <p className="text-[11px] text-muted truncate">
-                {activeSession.routineTitle} · {activeSession.completedSetsCount}/{activeSession.totalSetsCount} sets
-              </p>
-            </div>
+            <span className="text-xs font-bold text-fg tabular-nums shrink-0">
+              {activeSession.completedSetsCount}/{activeSession.totalSetsCount} sets
+            </span>
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
+          <ProgressBar
+            value={activeSession.completedSetsCount}
+            max={activeSession.totalSetsCount}
+            tone="activity"
+            label="Sets completed"
+          />
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleDiscardActiveSession}
-              className="text-[11px] font-semibold text-muted hover:text-fg px-2 py-1"
+              className="h-11 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg text-sm font-semibold transition-colors cursor-pointer"
             >
               Discard
             </button>
             <button
               type="button"
               onClick={handleResumeActiveSession}
-              className="px-3 py-1.5 rounded-xl bg-warn text-on-accent text-xs font-bold hover:bg-warn/90 transition-all flex items-center gap-1 shadow"
+              className="h-11 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent text-sm font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
             >
+              <Play className="w-4 h-4 fill-current" />
               <span>Resume</span>
-              <ArrowRight className="w-3 h-3" />
             </button>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* ── COMPACT APPLE SEGMENTED CONTROL ─────────────────────────────── */}
@@ -621,71 +625,84 @@ export function ExerciseListView({
 
       {/* ── EXERCISE LIBRARY ────────────────────────────────────────────── */}
       {viewMode === 'library' && (
-        <div className="px-1">
-          <ExerciseLibraryView />
-        </div>
+        <ExerciseLibraryView />
       )}
 
       {/* ══════════════════════════════════════════════════════════════════ */}
       {/* ── 1. TODAY VIEW ("What have I done today, and what next?") ────── */}
       {/* ══════════════════════════════════════════════════════════════════ */}
       {viewMode === 'today' && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* ── WEEKLY ADAPTATION STRIP ──────────────────────────────────── */}
           <WeeklyAdaptationStrip
             days={fitnessContext?.adaptive?.weekly_view || []}
             onOpenWeeklyReport={() => setIsWeeklyReportOpen(true)}
           />
 
-          {/* ── ACTIVITY SUMMARY HERO (Large Typography) ─────────────────── */}
-          <div className="space-y-1">
-            <span className="text-[11px] font-bold tracking-wider text-muted uppercase block">
-              Today · {todayFormatted}
-            </span>
-
-            <div className="flex items-baseline gap-6 pt-1">
-              <div>
-                <span className="text-4xl font-extrabold text-fg tracking-tight leading-none block">
-                  {totalMinutes > 0 ? `${totalMinutes}m` : '0m'}
-                </span>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted mt-1 block">
-                  Active Time
-                </span>
+          {/* ── TODAY'S ACTIVITY (mint, the activity colour) ──────────────── */}
+          <section
+            aria-label="Today's activity"
+            className="soft-card rounded-[var(--radius-card)] bg-activity-soft p-5"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-fg">Today&apos;s activity</h2>
+                <p className="text-xs text-muted mt-0.5">{todayFormatted}</p>
+                <div className="mt-4 flex items-end gap-6">
+                  <div>
+                    <span className="block text-[32px] font-extrabold text-fg tracking-tight leading-none tabular-nums">
+                      {totalMinutes}
+                      <span className="ml-1 text-sm font-semibold text-muted">min</span>
+                    </span>
+                    <span className="block text-xs font-medium text-muted mt-1.5">Active time</span>
+                  </div>
+                  <div>
+                    <span className="block text-[32px] font-extrabold text-fg tracking-tight leading-none tabular-nums">
+                      {totalBurned.toLocaleString()}
+                      <span className="ml-1 text-sm font-semibold text-muted">kcal</span>
+                    </span>
+                    <span className="block text-xs font-medium text-muted mt-1.5">Burned</span>
+                  </div>
+                </div>
               </div>
-
-              <div>
-                <span className="text-4xl font-extrabold text-fg tracking-tight leading-none block">
-                  {totalBurned > 0 ? totalBurned.toLocaleString() : '0'}
-                </span>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted mt-1 block">
-                  kcal Burned
-                </span>
-              </div>
-            </div>
-
-            {/* Concise Status Line */}
-            <div className="pt-2 flex items-center gap-2">
-              {todayExercises.length > 0 ? (
-                <span className="text-xs font-semibold text-green-ink flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>
-                    Workout completed · {cleanActivityTitle(todayExercises[todayExercises.length - 1]?.exercise_type).title}
-                  </span>
-                </span>
-              ) : todayRoutine ? (
-                <span className="text-xs font-medium text-fg flex items-center gap-1.5">
-                  <Dumbbell className="w-4 h-4 text-blue-ink" />
-                  <span>
-                    Scheduled today: <strong className="text-fg">{cleanActivityTitle(todayRoutine.title).title}</strong>
-                  </span>
-                </span>
-              ) : (
-                <span className="text-xs text-muted">
-                  Recovery day · No workout scheduled for today
-                </span>
+              {minutesTarget > 0 && (
+                <ProgressRing
+                  value={totalMinutes}
+                  max={minutesTarget}
+                  size={76}
+                  stroke={8}
+                  from="var(--theme-activity)"
+                  label="Active minutes today"
+                >
+                  <span className="text-[11px] font-semibold text-muted leading-none">Goal</span>
+                  <span className="mt-1 text-sm font-extrabold text-fg leading-none tabular-nums">{minutesTarget}m</span>
+                </ProgressRing>
               )}
             </div>
-          </div>
+
+            <div className="mt-4 pt-3.5 border-t border-activity/40 flex items-start gap-2 text-[13px] leading-snug text-fg-soft">
+              {todayExercises.length > 0 ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-px text-activity-ink" />
+                  <span className="min-w-0">
+                    Done: <strong className="font-semibold text-fg">{cleanActivityTitle(todayExercises[todayExercises.length - 1]?.exercise_type).title}</strong>
+                  </span>
+                </>
+              ) : todayRoutine ? (
+                <>
+                  <Dumbbell className="w-4 h-4 shrink-0 mt-px text-activity-ink" />
+                  <span className="min-w-0">
+                    Planned: <strong className="font-semibold text-fg">{cleanActivityTitle(todayRoutine.title).title}</strong>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 shrink-0 mt-px text-activity-ink" />
+                  <span className="min-w-0">Recovery day. No workout scheduled.</span>
+                </>
+              )}
+            </div>
+          </section>
 
           {/* ── MISSED SESSION: a quiet note under today, not the main card ── */}
           {missedProposal && (
@@ -702,31 +719,18 @@ export function ExerciseListView({
             />
           )}
 
-          <div className="h-px bg-fg/[0.06] w-full" />
-
           {/* ── MUSCLE RECOVERY (body map from logged sets) ──────────────── */}
           {!loadingLogs && <MuscleRecoveryCard logs={exercises} />}
 
           {/* ── UP NEXT (Action-First) ──────────────────────────────────── */}
           <div className="space-y-3">
-            <span className="text-[11px] font-bold tracking-wider text-muted uppercase block">
-              Up Next
-            </span>
+            <SectionHeader title="Up next" />
 
             {tomorrowRoutine ? (
               /* Tomorrow is a workout day */
-              <div className="ios-card p-4 space-y-3 hover:border-fg/20 transition-all">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-info/20 text-blue-ink border border-info/30">
-                    Tomorrow · Workout Day
-                  </span>
-                  <span className="text-xs text-muted">
-                    {tomorrowRoutine.exercises.length} exercises
-                  </span>
-                </div>
-
+              <Card className="p-4 space-y-3.5">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-app/60 border border-fg/10 overflow-hidden shrink-0 flex items-center justify-center">
+                  <span className="w-14 h-14 rounded-xl bg-elevated overflow-hidden shrink-0 flex items-center justify-center">
                     {tomorrowRoutine.exercises[0] ? (
                       <ExerciseThumbnail
                         exercise={tomorrowRoutine.exercises[0]}
@@ -734,145 +738,133 @@ export function ExerciseListView({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <Dumbbell className="w-5 h-5 text-fg" />
+                      <Dumbbell className="w-5 h-5 text-muted" />
                     )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-bold text-fg truncate">
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-muted">
+                      Tomorrow · {tomorrowRoutine.exercises.length} exercises
+                    </span>
+                    <span className="block text-[15px] font-bold text-fg truncate mt-0.5">
                       {cleanActivityTitle(tomorrowRoutine.title).title}
-                    </h3>
-                    <p className="text-xs text-muted mt-0.5 truncate">
-                      Focus: {tomorrowRoutine.focus || 'Strength & Conditioning'}
-                    </p>
-                  </div>
+                    </span>
+                    <span className="block text-xs text-muted mt-0.5 truncate">
+                      {tomorrowRoutine.focus || 'Strength & Conditioning'}
+                    </span>
+                  </span>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => handleStartWorkoutDirect(tomorrowRoutine)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-fg text-app font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-fg/85 transition-colors cursor-pointer"
+                  className="w-full h-11 rounded-[var(--radius-control)] bg-accent/20 hover:bg-accent/30 text-green-ink font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
                 >
-                  <Play className="w-3.5 h-3.5 fill-black" />
-                  <span>Start Workout</span>
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>Start it today</span>
                 </button>
-              </div>
+              </Card>
             ) : isTomorrowRest ? (
               /* Tomorrow is an active recovery day */
-              <div className="ios-card p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-fg/10 text-zinc-300">
-                    Tomorrow · Recovery Day
-                  </span>
+              <Card className="p-4 space-y-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-muted">Tomorrow</p>
+                    <h3 className="text-[15px] font-bold text-fg mt-0.5">Recovery day</h3>
+                  </div>
                   <button
+                    type="button"
                     onClick={() => setShowRecoverySheet(true)}
-                    className="text-[11px] font-semibold text-green-ink hover:underline flex items-center gap-1 cursor-pointer"
+                    className="-my-2 -mr-1 h-10 px-1 text-xs font-semibold text-green-ink flex items-center gap-0.5 shrink-0 cursor-pointer"
                   >
                     <span>Why recovery?</span>
-                    <ChevronRight className="w-3 h-3" />
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
-                <div>
-                  <h3 className="text-sm font-bold text-fg">Active Recovery & Restoration</h3>
-                  <p className="text-xs text-muted mt-0.5">
-                    No heavy training scheduled for {tomorrowDayName}. Focus on sleep and nutrition.
-                  </p>
-                </div>
+                <p className="text-[13px] text-muted leading-relaxed">
+                  No heavy training on {tomorrowDayName}. Focus on sleep and nutrition.
+                </p>
 
-                {/* Clean Recovery Checklist */}
-                <div className="grid grid-cols-2 gap-2 text-xs text-zinc-300 pt-1">
-                  <div className="flex items-center gap-2 p-2 rounded-xl bg-fg/[0.02] border border-fg/[0.04]">
-                    <Droplets className="w-3.5 h-3.5 text-blue-ink shrink-0" />
+                <ul className="grid grid-cols-2 gap-2 text-xs font-medium text-fg-soft">
+                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
+                    <Droplets className="w-4 h-4 text-green-ink shrink-0" />
                     <span>2.5 L water</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-xl bg-fg/[0.02] border border-fg/[0.04]">
-                    <Flame className="w-3.5 h-3.5 text-orange-ink shrink-0" />
-                    <span>Hit {goals?.protein_target || 140}g protein</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-xl bg-fg/[0.02] border border-fg/[0.04]">
-                    <Heart className="w-3.5 h-3.5 text-pink-400 shrink-0" />
-                    <span>15m mobility walk</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-xl bg-fg/[0.02] border border-fg/[0.04]">
-                    <Moon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>7–8h deep sleep</span>
-                  </div>
-                </div>
+                  </li>
+                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
+                    <Flame className="w-4 h-4 text-orange-ink shrink-0" />
+                    <span>{goals?.protein_target || 140} g protein</span>
+                  </li>
+                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
+                    <Heart className="w-4 h-4 text-red-ink shrink-0" />
+                    <span>15 min walk</span>
+                  </li>
+                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
+                    <Moon className="w-4 h-4 text-blue-ink shrink-0" />
+                    <span>7–8 h sleep</span>
+                  </li>
+                </ul>
 
                 {nextScheduled && (
                   <button
                     type="button"
                     onClick={() => handleOpenRoutineOverview(nextScheduled.routine)}
-                    className="w-full pt-1 text-xs text-muted hover:text-fg flex items-center justify-between transition-colors cursor-pointer"
+                    className="w-full -mb-1.5 pt-3 pb-1.5 border-t border-line/60 text-[13px] text-muted hover:text-fg flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
                   >
-                    <span>
-                      Next session: <strong className="text-fg">{cleanActivityTitle(nextScheduled.routine.title).title}</strong> ({nextScheduled.dayName})
+                    <span className="min-w-0 truncate">
+                      {nextScheduled.dayName}: <strong className="font-semibold text-fg">{cleanActivityTitle(nextScheduled.routine.title).title}</strong>
                     </span>
-                    <ChevronRight className="w-3.5 h-3.5" />
+                    <ChevronRight className="w-4 h-4 text-subtle shrink-0" />
                   </button>
                 )}
-              </div>
+              </Card>
             ) : (
               /* No routines set up yet */
-              <div className="ios-card p-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold text-fg">No Upcoming Routine</p>
-                  <p className="text-[11px] text-muted mt-0.5">
-                    Add or paste your training routine in the Plans tab.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('plans')}
-                  className="px-3 py-1.5 rounded-xl bg-fg text-app font-bold text-xs hover:bg-fg/85 transition-colors cursor-pointer"
-                >
-                  Go to Plans
-                </button>
-              </div>
+              <Card>
+                <EmptyState
+                  compact
+                  icon={Calendar}
+                  title="No upcoming routine"
+                  body="Build a routine or paste one from your coach to see what's next."
+                  actionLabel="Go to routines"
+                  onAction={() => setViewMode('plans')}
+                />
+              </Card>
             )}
           </div>
 
-          <div className="h-px bg-fg/[0.06] w-full" />
-
           {/* ── TODAY'S TIMELINE ────────────────────────────────────────── */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold tracking-wider text-muted uppercase">
-                Today&apos;s Activity
-              </span>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-bold text-fg">Logged today</h2>
               <button
                 type="button"
                 onClick={onOpenAddExercise}
-                className="text-xs text-green-ink font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                className="-my-2 h-10 text-xs text-green-ink font-bold flex items-center gap-1 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Log Activity</span>
+                <Plus className="w-4 h-4" />
+                <span>Log activity</span>
               </button>
             </div>
 
             {loadingLogs ? (
               <div className="space-y-2">
                 {[1, 2].map((i) => (
-                  <div key={i} className="h-14 bg-card rounded-2xl animate-pulse" />
+                  <Skeleton key={i} className="h-16 !rounded-[var(--radius-card)]" />
                 ))}
               </div>
             ) : todayExercises.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-fg/[0.02] border border-fg/[0.04] text-center space-y-2">
-                <p className="text-sm font-semibold text-fg">Nothing logged yet</p>
-                <p className="text-xs text-muted max-w-xs mx-auto">
-                  Your activity timeline will appear here as you log sessions or complete workouts today.
-                </p>
-                <button
-                  type="button"
-                  onClick={onOpenAddExercise}
-                  className="mt-2 px-4 py-2 rounded-full bg-accent text-on-accent font-bold text-xs inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Log Activity</span>
-                </button>
-              </div>
+              <Card>
+                <EmptyState
+                  compact
+                  icon={Activity}
+                  title="Nothing logged yet"
+                  body="Workouts and activities you log today appear here."
+                  actionLabel="Log activity"
+                  onAction={onOpenAddExercise}
+                />
+              </Card>
             ) : (
-              <div className="divide-y divide-fg/[0.06] text-xs">
+              <Card className="divide-y divide-line/60 overflow-hidden">
                 {todayExercises.map((ex) => {
                   const exDate = new Date(ex.created_at || new Date());
                   const timeLabel = exDate.toLocaleTimeString([], {
@@ -881,70 +873,68 @@ export function ExerciseListView({
                   });
 
                   return (
-                    <div
-                      key={ex.id}
-                      className="py-3 flex items-center justify-between hover:bg-fg/[0.02] transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className="w-2 h-2 rounded-full shrink-0"
+                    <div key={ex.id} className="pl-4 pr-2 py-3 flex items-center gap-3">
+                      <span className="relative w-10 h-10 rounded-xl bg-activity/25 text-activity-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                        <Activity className="w-5 h-5" />
+                        <span
+                          className="absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full border-2 border-card"
                           style={{ backgroundColor: intensityColor(ex.intensity || 'moderate') }}
                         />
-                        <div>
-                          <p className="font-semibold text-fg text-sm">{ex.exercise_type}</p>
-                          <p className="text-[11px] text-muted mt-0.5">
-                            {fmtDuration(Number(ex.duration_minutes))}
-                            {ex.distance_km ? ` · ${ex.distance_km} km` : ''}
-                            <span className="text-subtle"> · {timeLabel}</span>
-                          </p>
-                        </div>
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-fg text-sm leading-snug line-clamp-2">{ex.exercise_type}</p>
+                        <p className="text-xs text-muted mt-0.5 tabular-nums">
+                          {fmtDuration(Number(ex.duration_minutes))}
+                          {ex.distance_km ? ` · ${ex.distance_km} km` : ''} · {timeLabel}
+                        </p>
                       </div>
-
-                      <div className="flex items-center gap-3">
-                        <span className="font-bold text-fg text-sm">
-                          ~{ex.calories_burned} kcal
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteExercise(ex.id)}
-                          className="p-1 text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      <span className="font-bold text-fg text-sm tabular-nums whitespace-nowrap">
+                        ~{ex.calories_burned} <span className="text-xs font-semibold text-muted">kcal</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteExercise(ex.id)}
+                        className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-subtle hover:text-red-ink transition-colors shrink-0 cursor-pointer"
+                        title="Delete"
+                        aria-label={`Delete ${ex.exercise_type}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   );
                 })}
-              </div>
+              </Card>
             )}
           </div>
 
-          <div className="h-px bg-fg/[0.06] w-full" />
-
           {/* ── NUVIA COACH INSIGHT ──────────────────────────────────────── */}
-          <div className="p-4 rounded-2xl bg-fg/[0.03] border border-fg/[0.05] space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-green-ink" />
-                <span className="font-bold text-fg text-xs">Coach Insight</span>
-              </div>
+          <section
+            aria-label="Coach insight"
+            className="p-4 soft-card rounded-[var(--radius-card)] bg-info-soft"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-fg">
+                <Sparkles className="w-4 h-4 text-blue-ink" />
+                Coach insight
+              </h2>
               <button
+                type="button"
                 onClick={() => setShowRecoverySheet(true)}
-                className="text-[11px] text-green-ink hover:underline cursor-pointer"
+                className="-my-2 h-10 text-xs font-semibold text-blue-ink flex items-center gap-0.5 cursor-pointer"
               >
-                Why? →
+                Why?
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <p className="text-muted leading-relaxed">
+            <p className="mt-1.5 text-[13px] text-fg-soft leading-relaxed">
               {todayHasWorkout
-                ? 'Great effort on your session today. Muscles adapt and synthesize new tissue during rest—fuel with adequate protein and aim for 7–8 hours of quality sleep.'
+                ? 'Great effort on your session today. Muscles adapt and rebuild during rest, so eat enough protein and aim for 7–8 hours of quality sleep.'
                 : todayRoutine
                 ? `You have "${todayRoutine.title}" planned for today. Complete it when your energy is highest, or log any manual activity.`
                 : 'Rest and recovery day. Keep activity gentle, focus on mobility, and replenish hydration.'}
             </p>
-          </div>
+          </section>
         </div>
       )}
 
@@ -952,88 +942,73 @@ export function ExerciseListView({
       {/* ── 2. PLANS VIEW ("What I intend to do") ───────────────────────── */}
       {/* ══════════════════════════════════════════════════════════════════ */}
       {viewMode === 'plans' && (
-        <div className="space-y-4">
-          {/* Weekly Schedule Strip */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold tracking-wider text-muted uppercase">
-                Adapted Weekly Plan
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsWeeklyReportOpen(true)}
-                className="text-[11px] font-semibold text-green-ink hover:underline"
-              >
-                Weekly Report →
-              </button>
-            </div>
-            <WeeklyAdaptationStrip
-              days={fitnessContext?.adaptive?.weekly_view || []}
-              onOpenWeeklyReport={() => setIsWeeklyReportOpen(true)}
-            />
-          </div>
+        <div className="space-y-5">
+          <WeeklyAdaptationStrip
+            days={fitnessContext?.adaptive?.weekly_view || []}
+            onOpenWeeklyReport={() => setIsWeeklyReportOpen(true)}
+          />
 
-          <div className="h-px bg-fg/[0.06] w-full" />
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-fg">
+              Your routines <span className="font-semibold text-muted tabular-nums">{routines.length}</span>
+            </h2>
+            {routines.length > 0 && (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAiPasteOpen(true)}
+                  className="h-11 rounded-[var(--radius-control)] bg-info/20 hover:bg-info/30 text-sm font-bold text-blue-ink flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Paste from AI</span>
+                </button>
 
-          {/* Header Action Strip */}
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold tracking-wider text-muted uppercase">
-              Your Routines ({routines.length})
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsAiPasteOpen(true)}
-                className="px-2.5 py-1.5 rounded-lg bg-fg/[0.05] hover:bg-fg/[0.1] text-xs font-semibold text-green-ink flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>AI Paste</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsManualRoutineOpen(true)}
-                className="px-2.5 py-1.5 rounded-lg bg-fg text-app font-bold text-xs flex items-center gap-1 hover:bg-fg/85 transition-colors cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Build</span>
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setIsManualRoutineOpen(true)}
+                  className="h-11 rounded-[var(--radius-control)] bg-accent/20 hover:bg-accent/30 text-sm font-bold text-green-ink flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Build your own</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {loadingRoutines ? (
             <div className="space-y-3">
               {[1, 2].map((i) => (
-                <div key={i} className="h-36 bg-card rounded-2xl animate-pulse" />
+                <Skeleton key={i} className="h-40 !rounded-[var(--radius-card)]" />
               ))}
             </div>
           ) : routines.length === 0 ? (
-            <div className="ios-card p-6 text-center space-y-3">
-              <Dumbbell className="w-8 h-8 text-muted mx-auto" />
-              <div>
-                <p className="text-sm font-bold text-fg">No Routines Created</p>
-                <p className="text-xs text-muted mt-1 max-w-xs mx-auto">
-                  Build a custom training split or paste your workout routine from your AI coach.
-                </p>
-              </div>
-              <div className="flex items-center justify-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAiPasteOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-fg/[0.08] text-fg font-semibold text-xs cursor-pointer"
-                >
-                  Paste AI Routine
-                </button>
+            <Card className="p-6 text-center">
+              <span className="w-12 h-12 rounded-full bg-activity/25 text-activity-ink flex items-center justify-center mx-auto" aria-hidden="true">
+                <Dumbbell className="w-6 h-6" />
+              </span>
+              <p className="mt-3 text-[15px] font-bold text-fg">No routines yet</p>
+              <p className="text-[13px] text-muted mt-1 max-w-[260px] mx-auto leading-relaxed">
+                Build a training split, or paste a routine from your coach or AI chat.
+              </p>
+              <div className="mt-5 space-y-2">
                 <button
                   type="button"
                   onClick={() => setIsManualRoutineOpen(true)}
-                  className="px-4 py-2 rounded-xl bg-accent text-on-accent font-bold text-xs cursor-pointer"
+                  className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
                 >
-                  Build Custom
+                  <Plus className="w-4 h-4" />
+                  Build your own
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAiPasteOpen(true)}
+                  className="w-full h-12 rounded-[var(--radius-control)] bg-info/20 hover:bg-info/30 text-blue-ink font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  Paste from AI
                 </button>
               </div>
-            </div>
+            </Card>
           ) : (
             <div className="space-y-3">
               {routines.map((routine) => {
@@ -1045,34 +1020,32 @@ export function ExerciseListView({
                   <div
                     key={routine.id}
                     onClick={() => handleOpenRoutineOverview(routine)}
-                    className="ios-card p-4 space-y-3 hover:border-fg/20 transition-all cursor-pointer group"
+                    className="ios-card p-4 cursor-pointer active:scale-[0.99] transition-transform"
                   >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-1.5 mb-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {isScheduledToday && (
-                            <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-accent text-on-accent">
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-activity/30 text-activity-ink">
                               Today
                             </span>
                           )}
-                          <span className="text-[10px] text-muted uppercase font-semibold">
-                            {routine.days.join(', ') || 'Flexible days'}
+                          <span className="text-xs text-muted font-semibold">
+                            {routine.days.map((d) => (d.length > 4 && !d.includes(' ') ? d.slice(0, 3) : d)).join(', ') || 'Flexible days'}
                           </span>
                         </div>
-                        <h3 className="text-base font-bold text-fg group-hover:text-green-ink transition-colors">
-                          {routine.title}
-                        </h3>
+                        <h3 className="text-base font-bold text-fg leading-snug mt-1">{routine.title}</h3>
                         <p className="text-xs text-muted mt-0.5">
-                          {routine.exercises.length} exercises · Focus: {routine.focus || 'Strength'}
+                          {routine.exercises.length} exercises · {routine.focus || 'Strength'}
                         </p>
                       </div>
 
-                      {/* Thumbnail Preview strip */}
-                      <div className="flex -space-x-2 overflow-hidden shrink-0">
+                      {/* First exercises at a glance */}
+                      <div className="flex -space-x-3 shrink-0" aria-hidden="true">
                         {routine.exercises.slice(0, 3).map((ex, idx) => (
                           <div
                             key={idx}
-                            className="w-10 h-10 rounded-xl bg-app/60 border border-fg/10 overflow-hidden shrink-0"
+                            className="w-11 h-11 rounded-xl bg-elevated ring-2 ring-card overflow-hidden shrink-0"
                           >
                             <ExerciseThumbnail
                               exercise={ex}
@@ -1085,40 +1058,47 @@ export function ExerciseListView({
                     </div>
 
                     {/* Action footer */}
-                    <div className="pt-2 border-t border-fg/[0.06] flex items-center justify-between">
-                      <div className="flex items-center gap-1">
+                    <div className="mt-3 pt-3 border-t border-line/60 flex items-center justify-between">
+                      <div className="flex items-center -ml-2.5">
                         <button
                           type="button"
                           onClick={(e) => handleEditRoutine(routine, e)}
-                          className="p-1.5 text-muted hover:text-fg transition-colors cursor-pointer"
+                          className="w-10 h-10 rounded-full flex items-center justify-center text-muted hover:text-fg hover:bg-elevated transition-colors cursor-pointer"
                           title="Edit"
+                          aria-label={`Edit ${routine.title}`}
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={(e) => handleDuplicateRoutine(routine.id, e)}
-                          className="p-1.5 text-muted hover:text-fg transition-colors cursor-pointer"
+                          className="w-10 h-10 rounded-full flex items-center justify-center text-muted hover:text-fg hover:bg-elevated transition-colors cursor-pointer"
                           title="Duplicate"
+                          aria-label={`Duplicate ${routine.title}`}
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={(e) => handleDeleteRoutine(routine.id, e)}
-                          className="p-1.5 text-muted hover:text-red-400 transition-colors cursor-pointer"
+                          className="w-10 h-10 rounded-full flex items-center justify-center text-muted hover:text-red-ink hover:bg-danger/15 transition-colors cursor-pointer"
                           title="Delete"
+                          aria-label={`Delete ${routine.title}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
 
                       <button
                         type="button"
                         onClick={(e) => handleStartWorkoutDirect(routine, e)}
-                        className="px-3 py-1.5 rounded-lg bg-fg text-app font-bold text-xs flex items-center gap-1 hover:bg-fg/85 transition-colors cursor-pointer"
+                        className={`h-10 px-4 rounded-[var(--radius-control)] font-bold text-sm flex items-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer ${
+                          isScheduledToday
+                            ? 'bg-accent hover:bg-accent-hover text-on-accent'
+                            : 'bg-accent/20 hover:bg-accent/30 text-green-ink'
+                        }`}
                       >
-                        <Play className="w-3 h-3 fill-black" />
+                        <Play className="w-3.5 h-3.5 fill-current" />
                         <span>Start</span>
                       </button>
                     </div>
@@ -1137,63 +1117,50 @@ export function ExerciseListView({
         <div className="space-y-5">
           {/* Monthly Stats Summary */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="p-3 rounded-2xl bg-fg/[0.03] border border-fg/[0.04] text-center">
-              <span className="text-xl font-bold text-fg tracking-tight block">
-                {historyStats.activeDays}
-              </span>
-              <span className="text-[10px] text-muted uppercase font-semibold block mt-0.5">
-                Active Days
-              </span>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-fg/[0.03] border border-fg/[0.04] text-center">
-              <span className="text-xl font-bold text-fg tracking-tight block">
-                {historyStats.workoutsCount}
-              </span>
-              <span className="text-[10px] text-muted uppercase font-semibold block mt-0.5">
-                Workouts
-              </span>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-fg/[0.03] border border-fg/[0.04] text-center">
-              <span className="text-xl font-bold text-fg tracking-tight block">
-                {historyStats.totalKcal.toLocaleString()}
-              </span>
-              <span className="text-[10px] text-muted uppercase font-semibold block mt-0.5">
-                kcal Burned
-              </span>
-            </div>
+            {[
+              { label: 'Active days', value: historyStats.activeDays, dot: 'bg-activity', tint: 'bg-activity/20' },
+              { label: 'Workouts', value: historyStats.workoutsCount, dot: 'bg-activity', tint: 'bg-activity/20' },
+              { label: 'kcal burned', value: historyStats.totalKcal.toLocaleString(), dot: 'bg-calories', tint: 'bg-calories/20' },
+            ].map((s) => (
+              <div key={s.label} className={`p-3 rounded-2xl ${s.tint}`}>
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
+                  <span className="truncate">{s.label}</span>
+                </span>
+                <span className="block mt-1.5 text-xl font-extrabold text-fg tracking-tight leading-none tabular-nums">
+                  {s.value}
+                </span>
+              </div>
+            ))}
           </div>
 
           {/* Minimal Clean Calendar */}
-          <div className="ios-card p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-fg">{monthName}</span>
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[15px] font-bold text-fg">{monthName}</h2>
 
               <div className="flex items-center gap-1">
+                {selectedMonthOffset !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMonthOffset(0)}
+                    className="h-10 px-3 rounded-full text-xs font-bold text-green-ink hover:bg-elevated transition-colors cursor-pointer"
+                  >
+                    Today
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedMonthOffset((prev) => prev - 1)}
-                  className="w-7 h-7 rounded-lg bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-300 transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-fg-soft transition-colors cursor-pointer"
                   aria-label="Previous Month"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedMonthOffset(0)}
-                  className={`px-2 h-7 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer ${
-                    selectedMonthOffset === 0
-                      ? 'text-zinc-500 bg-transparent'
-                      : 'text-zinc-300 bg-fg/5 hover:bg-fg/10'
-                  }`}
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
                   onClick={() => setSelectedMonthOffset((prev) => prev + 1)}
-                  className="w-7 h-7 rounded-lg bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-zinc-300 transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-fg-soft transition-colors cursor-pointer"
                   aria-label="Next Month"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -1202,7 +1169,7 @@ export function ExerciseListView({
             </div>
 
             {/* Day of Week Headers */}
-            <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-zinc-500 uppercase">
+            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-subtle">
               <span>Mo</span>
               <span>Tu</span>
               <span>We</span>
@@ -1215,7 +1182,7 @@ export function ExerciseListView({
             {/* Monthly Grid */}
             <div className="grid grid-cols-7 gap-1">
               {Array.from({ length: firstDayIndex }).map((_, i) => (
-                <div key={`blank-${i}`} className="h-8" />
+                <div key={`blank-${i}`} className="h-11" />
               ))}
 
               {Array.from({ length: daysInMonth }).map((_, i) => {
@@ -1232,52 +1199,51 @@ export function ExerciseListView({
                     key={dateStr}
                     type="button"
                     onClick={() => handleDayClick(dateStr)}
-                    className={`relative h-8 rounded-lg flex flex-col items-center justify-center text-xs transition-all cursor-pointer ${
-                      isToday ? 'border border-white text-fg font-bold' : 'text-zinc-400 hover:bg-fg/5'
-                    }`}
+                    aria-current={isToday ? 'date' : undefined}
+                    className={`relative h-11 rounded-xl flex flex-col items-center justify-center text-[13px] tabular-nums transition-colors cursor-pointer ${
+                      hasWorkout ? 'bg-activity/30 text-fg font-bold' : 'text-fg-soft hover:bg-elevated'
+                    } ${isToday ? 'ring-2 ring-inset ring-accent font-bold text-fg' : ''}`}
                   >
-                    <span className="leading-none text-[11px]">{dayNum}</span>
-                    <div className="flex gap-0.5 mt-0.5">
-                      {hasWorkout && <span className="w-1 h-1 rounded-full bg-accent" />}
-                      {hasMeal && <span className="w-1 h-1 rounded-full bg-warn" />}
-                    </div>
+                    <span className="leading-none">{dayNum}</span>
+                    <span className="flex gap-0.5 mt-1 h-1.5">
+                      {hasWorkout && <span className="w-1.5 h-1.5 rounded-full bg-activity" />}
+                      {hasMeal && <span className="w-1.5 h-1.5 rounded-full bg-calories" />}
+                    </span>
                   </button>
                 );
               })}
             </div>
 
             {/* Simple Legend */}
-            <div className="pt-2 border-t border-fg/5 flex items-center justify-between text-[10px] text-zinc-500">
+            <div className="pt-3 border-t border-line/60 flex items-center justify-between gap-3 text-[11px] font-medium text-muted">
               <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-activity" />
                   <span>Workout</span>
                 </span>
-                <span className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-warn" />
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-calories" />
                   <span>Meal</span>
                 </span>
               </div>
-              <span>Tap day for details</span>
+              <span className="text-subtle">Tap a day for details</span>
             </div>
-          </div>
+          </Card>
 
           {/* Chronological Activity Log */}
           <div className="space-y-3">
-            <span className="text-[11px] font-bold tracking-wider text-muted uppercase block">
-              Recent Activity
-            </span>
+            <SectionHeader title="Recent activity" />
 
             {groupedExercises.length === 0 ? (
-              <p className="text-xs text-muted text-center py-6">No historical activity recorded yet.</p>
+              <Card>
+                <EmptyState compact icon={Activity} title="No activity yet" body="Finished workouts and logged activities build up here." />
+              </Card>
             ) : (
               <div className="space-y-4">
                 {groupedExercises.map(([dateTitle, list]) => (
                   <div key={dateTitle} className="space-y-1.5">
-                    <span className="text-[10px] font-bold text-muted uppercase px-1">
-                      {dateTitle}
-                    </span>
-                    <div className="ios-card divide-y divide-fg/[0.06] overflow-hidden text-xs">
+                    <h3 className="text-xs font-semibold text-muted px-1">{dateTitle}</h3>
+                    <Card className="divide-y divide-line/60 overflow-hidden">
                       {list.map((ex) => {
                         const data = getActivityDisplayData(ex);
                         return (
@@ -1287,49 +1253,46 @@ export function ExerciseListView({
                               setSelectedHistoryLog(ex);
                               setIsHistoryDetailOpen(true);
                             }}
-                            className="p-3.5 flex items-center justify-between hover:bg-fg/[0.03] active:bg-fg/[0.05] transition-colors cursor-pointer group select-none"
+                            className="pl-4 pr-2 py-3 flex items-center gap-3 hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer select-none"
                           >
-                            <div className="flex-1 pr-3">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <p className="font-bold text-fg text-xs tracking-tight group-hover:text-green-ink transition-colors">
-                                  {data.cleanTitle}
-                                </p>
-                                {data.isPartial && (
-                                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                                    Partial ({data.movementsSummary || 'incomplete'})
-                                  </span>
-                                )}
-                              </div>
-                              {data.equipmentSubtitle && (
-                                <p className="text-[10px] text-green-ink font-medium mt-0.5">
-                                  {data.equipmentSubtitle}
-                                </p>
-                              )}
-                              <p className="text-[11px] text-muted mt-0.5">
+                            <span className="w-10 h-10 rounded-xl bg-activity/25 text-activity-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                              <Activity className="w-5 h-5" />
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold text-fg text-sm leading-snug line-clamp-2">{data.cleanTitle}</p>
+                              <p className="text-xs text-muted mt-0.5 tabular-nums">
                                 {fmtDuration(Number(ex.duration_minutes))}
                                 {ex.distance_km ? ` · ${ex.distance_km} km` : ''}
                                 {data.movementsSummary && !data.isPartial ? ` · ${data.movementsSummary}` : ''}
                               </p>
+                              {data.equipmentSubtitle && (
+                                <p className="text-xs text-subtle mt-0.5 truncate">{data.equipmentSubtitle}</p>
+                              )}
+                              {data.isPartial && (
+                                <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-warn/25 text-orange-ink">
+                                  Partial ({data.movementsSummary || 'incomplete'})
+                                </span>
+                              )}
                             </div>
-                            <div className="flex items-center gap-2.5 shrink-0">
-                              <span className="font-black text-fg text-xs">~{data.caloriesBurned} kcal</span>
-                              <ChevronRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-zinc-400 transition-colors" />
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDeleteExercise(ex.id);
-                                }}
-                                className="text-zinc-600 hover:text-red-400 p-1 transition-colors cursor-pointer ml-1"
-                                title="Delete record"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
+                            <span className="font-bold text-fg text-sm tabular-nums whitespace-nowrap">
+                              ~{data.caloriesBurned} <span className="text-xs font-semibold text-muted">kcal</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteExercise(ex.id);
+                              }}
+                              className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center text-subtle hover:text-red-ink transition-colors shrink-0 cursor-pointer"
+                              title="Delete record"
+                              aria-label={`Delete ${data.cleanTitle}`}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         );
                       })}
-                    </div>
+                    </Card>
                   </div>
                 ))}
               </div>
@@ -1351,32 +1314,32 @@ export function ExerciseListView({
           <div className="space-y-4">
             <div className="space-y-3 text-sm text-fg-soft leading-relaxed">
               <p>
-                Muscles don&apos;t grow during your workouts—they grow <strong className="text-fg">afterward</strong> while recovering. Strength training creates microscopic micro-tears in muscle fibers. Your body repairs and thickens these fibers during rest periods through muscle protein synthesis.
+                Muscles don&apos;t grow during your workouts, they grow <strong className="text-fg">afterward</strong> while recovering. Strength training creates microscopic micro-tears in muscle fibers. Your body repairs and thickens these fibers during rest periods through muscle protein synthesis.
               </p>
 
-              <div className="p-4 rounded-2xl bg-card border border-line/60 space-y-2">
+              <div className="p-4 rounded-2xl bg-elevated space-y-3">
                 <span className="font-bold text-fg block">What helps you recover</span>
-                <div className="space-y-2 text-[13px] text-muted">
-                  <div className="flex items-center gap-2">
-                    <Droplets className="w-3.5 h-3.5 text-blue-ink shrink-0" />
+                <div className="space-y-2.5 text-[13px] text-muted">
+                  <div className="flex items-start gap-2.5">
+                    <Droplets className="w-4 h-4 text-green-ink shrink-0 mt-0.5" />
                     <span className="text-fg-soft">
                       <strong className="text-fg">Hydration:</strong> 2.5L+ restores cell volume and transports nutrients.
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Flame className="w-3.5 h-3.5 text-orange-ink shrink-0" />
+                  <div className="flex items-start gap-2.5">
+                    <Flame className="w-4 h-4 text-orange-ink shrink-0 mt-0.5" />
                     <span className="text-fg-soft">
                       <strong className="text-fg">Protein:</strong> Hit your daily macro target to provide amino acid building blocks.
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Heart className="w-3.5 h-3.5 text-pink-ink shrink-0" />
+                  <div className="flex items-start gap-2.5">
+                    <Heart className="w-4 h-4 text-red-ink shrink-0 mt-0.5" />
                     <span className="text-fg-soft">
                       <strong className="text-fg">Active Mobility:</strong> 15-20 min light walking promotes blood flow without fatigue.
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Moon className="w-3.5 h-3.5 text-blue-ink shrink-0" />
+                  <div className="flex items-start gap-2.5">
+                    <Moon className="w-4 h-4 text-blue-ink shrink-0 mt-0.5" />
                     <span className="text-fg-soft">
                       <strong className="text-fg">Deep Sleep:</strong> 7–8 hours triggers growth hormone release.
                     </span>
@@ -1387,7 +1350,7 @@ export function ExerciseListView({
 
             <button
               onClick={() => setShowRecoverySheet(false)}
-              className="w-full h-12 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors cursor-pointer"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
             >
               Got it
             </button>

@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Plus, Trash2, X, Sparkles } from 'lucide-react';
+import { Check, Minus, Plus, Trash2, X, Sparkles } from 'lucide-react';
 import { MealAnalysisResult } from '@/lib/ai-service';
 import { MealType, EntrySource, ConfidenceLevel } from '@/types/database';
+import { Card } from '@/components/ui';
 
 interface MealResultModalProps {
   initialData: MealAnalysisResult;
@@ -62,6 +63,12 @@ export function MealResultModal({
   const totalProtein = foods.reduce((acc, f) => acc + (Number(f.protein_g) || 0), 0);
   const totalCarbs = foods.reduce((acc, f) => acc + (Number(f.carbs_g) || 0), 0);
   const totalFat = foods.reduce((acc, f) => acc + (Number(f.fat_g) || 0), 0);
+
+  const macros = [
+    { key: 'protein', label: 'Protein', grams: totalProtein, perGram: 4, dot: 'bg-protein', tint: 'bg-protein/15' },
+    { key: 'carbs', label: 'Carbs', grams: totalCarbs, perGram: 4, dot: 'bg-carbs', tint: 'bg-carbs/15' },
+    { key: 'fat', label: 'Fat', grams: totalFat, perGram: 9, dot: 'bg-fat', tint: 'bg-fat/15' },
+  ];
 
   const removeItem = (idx: number) => {
     setFoods(foods.filter((_, i) => i !== idx));
@@ -135,7 +142,7 @@ export function MealResultModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -152,53 +159,54 @@ export function MealResultModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-fg/[0.08] rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
         >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-fg/[0.08] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-muted uppercase tracking-wider">
-              {mealType}
-            </span>
-            <span className="text-xs text-subtle">
-              {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </span>
+        <div className="px-5 py-3 border-b border-line/60 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-lg font-bold text-fg tracking-tight leading-snug capitalize">{mealType}</h3>
+            <p className="text-xs text-muted tabular-nums">
+              {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · Check it before saving
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-full bg-elevated flex items-center justify-center text-muted hover:text-fg"
+            aria-label="Close"
+            className="w-10 h-10 shrink-0 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-5">
+        <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
           {/* Captured Food Photo Preview */}
           {imagePreviewUrl && (
-            <div className="relative rounded-2xl overflow-hidden h-44 border border-fg/[0.08] shadow-lg bg-app">
+            <div className="relative rounded-[var(--radius-card)] overflow-hidden h-52 bg-elevated">
               <img src={imagePreviewUrl} alt="Analyzed Food" className="w-full h-full object-cover" />
-              <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md text-[10px] font-bold text-white flex items-center gap-1.5 border border-fg/10">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                <span>AI Photo Analyzed</span>
+              <div className="absolute top-3 left-3 h-7 px-2.5 rounded-full bg-black/50 backdrop-blur-sm text-[11px] font-semibold text-white flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Photo analyzed</span>
               </div>
             </div>
           )}
 
           {/* Nuvia Food Memory Context Badge */}
           {contextBadge && (
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-accent/10 border border-accent/25 text-xs text-green-ink">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span className="font-semibold">{contextBadge}</span>
-              {contextNote && <span className="text-muted text-[11px]">· {contextNote}</span>}
+            <div className="flex items-start gap-2 px-3 py-2.5 rounded-2xl bg-info/15 text-xs text-blue-ink">
+              <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <p className="min-w-0">
+                <span className="font-bold">{contextBadge}</span>
+                {contextNote && <span className="text-fg-soft"> · {contextNote}</span>}
+              </p>
             </div>
           )}
 
           {/* Meal Title */}
           <div>
             {matchedUsual && (
-              <span className="inline-flex items-center gap-1 mb-1.5 px-2 py-0.5 rounded-full bg-accent/15 text-green-ink text-[11px] font-semibold">
-                <Sparkles className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 mb-2 h-6 px-2.5 rounded-full bg-info/20 text-blue-ink text-[11px] font-bold">
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
                 Your usual
               </span>
             )}
@@ -207,91 +215,117 @@ export function MealResultModal({
               value={mealName}
               onChange={(e) => setMealName(e.target.value)}
               aria-label="Meal name"
-              className="bg-transparent text-fg font-bold text-2xl tracking-tight focus:outline-none w-full"
+              className="w-full min-w-0 bg-transparent text-fg font-extrabold text-2xl tracking-tight border-b-2 border-transparent focus:border-accent focus:outline-none transition-colors"
             />
-            <p className="text-[11px] text-subtle mt-0.5">
+            <p className="text-xs text-muted mt-1 leading-relaxed">
               Not right? Tap the name to fix it. Nuvia remembers for next time.
             </p>
           </div>
 
-          {/* Primary Nutrition Stats (Typography Hierarchy) */}
-          <div className="bg-surface p-4 rounded-2xl border border-fg/[0.06] flex items-baseline justify-between">
-            <div>
-              <p className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-                Total Calories
-              </p>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="text-3xl font-semibold text-fg tracking-tight">
-                  {totalCalories}
-                </span>
-                <span className="text-xs text-muted">kcal (est.)</span>
-              </div>
+          {/* Calories and macros */}
+          <Card className="p-4">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className="w-2 h-2 rounded-full bg-calories" aria-hidden="true" />
+              Total calories
+            </p>
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-[34px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
+                {totalCalories.toLocaleString()}
+              </span>
+              <span className="text-sm font-semibold text-muted">kcal (est.)</span>
+            </p>
+
+            <div className="mt-4 flex h-2 gap-0.5 rounded-full overflow-hidden bg-elevated" aria-hidden="true">
+              {macros.some((m) => m.grams > 0) &&
+                macros.map((m) => (
+                  <div key={m.key} className={`h-full ${m.dot}`} style={{ flexGrow: m.grams * m.perGram, flexBasis: 0 }} />
+                ))}
             </div>
 
-            <div className="text-right text-xs space-y-0.5">
-              <p className="text-fg font-medium">{totalProtein}g <span className="text-muted">protein</span></p>
-              <p className="text-muted">{totalCarbs}g carbs · {totalFat}g fat</p>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {macros.map((m) => (
+                <div key={m.key} className={`rounded-2xl p-3 min-w-0 ${m.tint}`}>
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
+                    {m.label}
+                  </p>
+                  <p className="mt-1 text-lg leading-tight font-extrabold text-fg tabular-nums">
+                    {Math.round(m.grams * 10) / 10}
+                    <span className="ml-0.5 text-xs font-semibold text-muted">g</span>
+                  </p>
+                </div>
+              ))}
             </div>
-          </div>
+          </Card>
 
           {/* Inline Nuvia Contextual Note */}
-          <div className="bg-surface p-3.5 rounded-2xl border border-fg/[0.06] space-y-1">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-              <span>Nuvia Estimation Note</span>
-            </div>
-            <p className="text-xs text-fg-soft leading-relaxed">
+          <div className="rounded-[var(--radius-card)] bg-info/15 p-4">
+            <p className="flex items-center gap-1.5 text-sm font-bold text-blue-ink">
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              How Nuvia estimated this
+            </p>
+            <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">
               {initialData.assumptions?.[0] || 'Values estimated from portion and ingredient visibility. Review or adjust items before saving.'}
             </p>
           </div>
 
           {/* Food Items Breakdown */}
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted uppercase tracking-wider">
-              Ingredients ({foods.length})
-            </p>
+          <section className="space-y-2" aria-label="Ingredients">
+            <h4 className="px-1 text-sm font-bold text-fg">
+              Ingredients <span className="font-semibold text-muted">{foods.length}</span>
+            </h4>
 
-            <div className="bg-surface rounded-2xl border border-fg/[0.06] divide-y divide-fg/[0.06] overflow-hidden">
-              {foods.map((food, idx) => (
-                <div key={idx} className="p-3 flex items-center justify-between text-xs">
-                  <div>
-                    <p className="font-semibold text-fg">{food.name}</p>
-                    <p className="text-[11px] text-muted">
-                      {food.calories} kcal · {food.protein_g}g P
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center bg-elevated rounded-lg px-2 py-0.5">
-                      <button
-                        type="button"
-                        onClick={() => updateItemQty(idx, -20)}
-                        className="text-muted hover:text-fg px-1"
-                      >
-                        -
-                      </button>
-                      <span className="px-1.5 text-[11px] font-medium text-fg">
-                        {food.estimated_quantity}{food.unit}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateItemQty(idx, 20)}
-                        className="text-muted hover:text-fg px-1"
-                      >
-                        +
-                      </button>
+            {foods.length > 0 && (
+              <Card as="div" className="divide-y divide-line/60 overflow-hidden">
+                {foods.map((food, idx) => (
+                  <div key={idx} className="pl-4 pr-2 pt-3 pb-2.5">
+                    <div className="flex items-baseline justify-between gap-3 pr-2">
+                      <p className="min-w-0 text-sm font-semibold text-fg break-words">{food.name}</p>
+                      <p className="shrink-0 whitespace-nowrap">
+                        <span className="text-sm font-bold text-fg tabular-nums">{food.calories}</span>
+                        <span className="ml-1 text-xs text-muted">kcal</span>
+                      </p>
                     </div>
-
-                    <button
-                      onClick={() => removeItem(idx)}
-                      className="p-1 text-subtle hover:text-red-ink"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <p className="min-w-0 inline-flex items-center gap-1 text-xs font-medium text-muted tabular-nums">
+                        <span className="w-1.5 h-1.5 rounded-full bg-protein" aria-hidden="true" />
+                        {food.protein_g}g protein
+                      </p>
+                      <div className="flex items-center shrink-0">
+                        <div className="flex items-center rounded-full bg-elevated">
+                          <button
+                            type="button"
+                            onClick={() => updateItemQty(idx, -20)}
+                            aria-label={`Less ${food.name}`}
+                            className="w-10 h-10 flex items-center justify-center rounded-full text-fg-soft hover:text-fg active:bg-elevated-2 transition-colors cursor-pointer"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="min-w-[44px] text-center text-xs font-bold text-fg tabular-nums whitespace-nowrap">
+                            {food.estimated_quantity} {food.unit}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateItemQty(idx, 20)}
+                            aria-label={`More ${food.name}`}
+                            className="w-10 h-10 flex items-center justify-center rounded-full text-fg-soft hover:text-fg active:bg-elevated-2 transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <button
+                          onClick={() => removeItem(idx)}
+                          aria-label={`Remove ${food.name}`}
+                          className="w-10 h-10 flex items-center justify-center rounded-full text-subtle hover:text-red-ink hover:bg-danger/20 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </Card>
+            )}
 
             {/* Quick Add Row */}
             <div className="flex gap-2 pt-1">
@@ -299,72 +333,74 @@ export function MealResultModal({
                 type="text"
                 value={newItemName}
                 onChange={(e) => setNewItemName(e.target.value)}
-                placeholder="Add missing ingredient..."
-                className="flex-1 px-3 py-2 bg-surface border border-fg/[0.06] rounded-xl text-xs text-fg placeholder-muted"
+                placeholder="Add an ingredient"
+                aria-label="Ingredient name"
+                className="flex-1 min-w-0 h-11 px-3.5 bg-elevated border border-transparent rounded-[var(--radius-control)] text-sm text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
               />
               <input
                 type="number"
                 value={newItemCals}
                 onChange={(e) => setNewItemCals(e.target.value)}
                 placeholder="kcal"
-                className="w-16 px-2 py-2 bg-surface border border-fg/[0.06] rounded-xl text-xs text-fg placeholder-muted"
+                aria-label="Ingredient calories"
+                className="w-[72px] shrink-0 h-11 px-3 bg-elevated border border-transparent rounded-[var(--radius-control)] text-sm text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
               />
               <button
                 onClick={handleAddNewItem}
-                className="px-3 py-2 bg-elevated hover:bg-elevated-2 text-fg rounded-xl text-xs font-semibold"
+                className="shrink-0 h-11 px-4 bg-accent/20 hover:bg-accent/30 text-green-ink rounded-[var(--radius-control)] text-sm font-bold transition-colors cursor-pointer"
               >
                 Add
               </button>
             </div>
-          </div>
+          </section>
 
           {savedSuccess && (
-            <div className="p-3 rounded-xl bg-accent/15 border border-accent/30 flex items-center gap-2">
-              <Check className="w-4 h-4 text-green-ink shrink-0" />
-              <span className="text-xs text-green-ink font-bold">
-                Recorded +{totalCalories} kcal to today's daily calories!
+            <div role="status" className="p-3.5 rounded-2xl bg-success/20 flex items-center gap-2.5">
+              <Check className="w-5 h-5 text-activity-ink shrink-0" aria-hidden="true" />
+              <span className="text-sm text-activity-ink font-bold">
+                Added {totalCalories.toLocaleString()} kcal to today&apos;s calories
               </span>
             </div>
           )}
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-fg/[0.08] flex gap-2">
+        <div className="px-5 py-3.5 border-t border-line/60 flex gap-2 shrink-0">
           {!savedSuccess ? (
             <>
               <button
-                onClick={handleConfirmSave}
-                disabled={saving}
-                className="flex-1 py-3.5 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors shadow-lg shadow-accent/20 flex items-center justify-center gap-1.5"
-              >
-                {saving ? 'Recording...' : 'Record to Daily Calories'}
-              </button>
-              <button
                 onClick={onClose}
-                className="px-4 py-3.5 rounded-2xl bg-elevated hover:bg-elevated-2 text-fg font-medium text-sm transition-colors"
+                className="h-12 px-5 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition active:scale-[0.98] cursor-pointer"
               >
                 Cancel
+              </button>
+              <button
+                onClick={handleConfirmSave}
+                disabled={saving}
+                className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+              >
+                {saving ? 'Saving…' : 'Save meal'}
               </button>
             </>
           ) : (
             <>
               <button
                 onClick={onAddAnother}
-                className="flex-1 py-3.5 rounded-2xl bg-elevated text-fg font-semibold text-sm hover:bg-elevated-2 transition-colors"
+                className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated text-fg font-semibold text-sm hover:bg-elevated-2 transition active:scale-[0.98] cursor-pointer"
               >
-                Add Another
+                Add another
               </button>
               <button
                 onClick={onClose}
-                className="flex-1 py-3.5 rounded-2xl bg-accent text-on-accent font-bold text-sm hover:bg-accent-hover transition-colors"
+                className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent text-on-accent font-bold text-sm hover:bg-accent-hover transition active:scale-[0.98] cursor-pointer"
               >
                 Done
               </button>
             </>
           )}
         </div>
+        </div>
       </div>
-    </div>
     </>
   );
 }

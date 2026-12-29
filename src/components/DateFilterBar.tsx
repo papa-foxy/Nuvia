@@ -95,37 +95,41 @@ export function DateFilterBar({
     <>
       {/* Date Filter Bar Pill */}
       <div
-        className={`w-full flex items-center justify-between gap-1.5 bg-card px-2 py-1.5 rounded-full border border-line/60 ${className}`}
+        className={`w-full flex items-center justify-between gap-1 bg-card p-1 rounded-full border border-line/60 soft-card ${className}`}
       >
         {/* Previous Day */}
         <button
           onClick={() => changeDateBy(-1)}
-          className="p-1.5 text-muted hover:text-fg transition-colors rounded-full hover:bg-fg/[0.06] active:scale-95"
+          className="w-10 h-10 shrink-0 flex items-center justify-center text-muted hover:text-fg transition-colors rounded-full hover:bg-elevated active:scale-95 cursor-pointer"
           title="Previous Day"
+          aria-label="Previous day"
           type="button"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-5 h-5" />
         </button>
 
         {/* Date / Calendar Trigger Button */}
         <button
           onClick={() => setIsCalendarOpen(true)}
-          className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-sm font-semibold text-fg hover:bg-fg/[0.08] transition-colors group cursor-pointer"
+          className="flex-1 h-10 flex items-center justify-center gap-2 px-2.5 rounded-full text-sm font-bold text-fg hover:bg-elevated transition-colors cursor-pointer"
           title="Open calendar to pick a date"
           type="button"
         >
-          <CalendarIcon className="w-3.5 h-3.5 text-green-ink group-hover:scale-110 transition-transform" />
-          <span className="whitespace-nowrap">{dateLabel}</span>
+          <CalendarIcon className="w-4 h-4 text-green-ink" aria-hidden="true" />
+          <span className="whitespace-nowrap tabular-nums">
+            {selectedDate === todayStr ? `Today · ${dateLabel}` : dateLabel}
+          </span>
         </button>
 
         {/* Next Day */}
         <button
           onClick={() => changeDateBy(1)}
-          className="p-1.5 text-muted hover:text-fg transition-colors rounded-full hover:bg-fg/[0.06] active:scale-95"
+          className="w-10 h-10 shrink-0 flex items-center justify-center text-muted hover:text-fg transition-colors rounded-full hover:bg-elevated active:scale-95 cursor-pointer"
           title="Next Day"
+          aria-label="Next day"
           type="button"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-5 h-5" />
         </button>
       </div>
 
@@ -136,86 +140,87 @@ export function DateFilterBar({
         variant="standard"
         ariaLabel="Select date"
         title={
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-accent/15 flex items-center justify-center text-green-ink">
-              <CalendarIcon className="w-4 h-4" />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-green-ink shrink-0">
+              <CalendarIcon className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-fg tracking-tight">Select Date</h3>
-              <p className="text-[11px] text-muted">Choose a date to view entries</p>
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-fg tracking-tight">Select date</h3>
+              <p className="text-xs text-muted">Choose a day to view its entries</p>
             </div>
           </div>
         }
       >
-        <div className="space-y-4">
-        {/* Month / Year Navigator */}
-        <div className="flex items-center justify-between px-1">
-          <button
-            onClick={handlePrevMonth}
-            className="w-8 h-8 rounded-full bg-elevated hover:bg-fg/10 flex items-center justify-center text-fg transition-colors"
-            type="button"
-            title="Previous Month"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="text-sm font-bold text-fg">{monthName}</span>
-          <button
-            onClick={handleNextMonth}
-            className="w-8 h-8 rounded-full bg-elevated hover:bg-fg/10 flex items-center justify-center text-fg transition-colors"
-            type="button"
-            title="Next Month"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+        <div className="space-y-3 pb-2">
+          {/* Month / Year Navigator */}
+          <div className="flex items-center justify-between">
+            <button
+              onClick={handlePrevMonth}
+              className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-fg transition-colors cursor-pointer"
+              type="button"
+              title="Previous Month"
+              aria-label="Previous month"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <span className="text-base font-bold text-fg">{monthName}</span>
+            <button
+              onClick={handleNextMonth}
+              className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-fg transition-colors cursor-pointer"
+              type="button"
+              title="Next Month"
+              aria-label="Next month"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
 
-        {/* Calendar Weekday Headers */}
-        <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-muted uppercase tracking-wider">
-          <span>Mo</span>
-          <span>Tu</span>
-          <span>We</span>
-          <span>Th</span>
-          <span>Fr</span>
-          <span>Sa</span>
-          <span>Su</span>
-        </div>
+          {/* Calendar Weekday Headers */}
+          <div className="grid grid-cols-7 text-center text-[11px] font-semibold text-muted">
+            <span>Mo</span>
+            <span>Tu</span>
+            <span>We</span>
+            <span>Th</span>
+            <span>Fr</span>
+            <span>Sa</span>
+            <span>Su</span>
+          </div>
 
-        {/* Calendar Days Grid */}
-        <div className="grid grid-cols-7 gap-1">
-          {/* Blank offset days */}
-          {Array.from({ length: leadingBlanks }).map((_, idx) => (
-            <div key={`blank-${idx}`} className="h-8" />
-          ))}
+          {/* Calendar Days Grid */}
+          <div className="grid grid-cols-7 gap-y-1 justify-items-center">
+            {/* Blank offset days */}
+            {Array.from({ length: leadingBlanks }).map((_, idx) => (
+              <div key={`blank-${idx}`} className="h-10" />
+            ))}
 
-          {/* Month Days */}
-          {Array.from({ length: daysInMonth }).map((_, idx) => {
-            const dayNum = idx + 1;
-            const dObj = new Date(viewYear, viewMonth, dayNum);
-            const dStr = getLocalDateString(dObj);
-            const isDaySelected = dStr === selectedDate;
-            const isDayToday = dStr === todayStr;
+            {/* Month Days */}
+            {Array.from({ length: daysInMonth }).map((_, idx) => {
+              const dayNum = idx + 1;
+              const dObj = new Date(viewYear, viewMonth, dayNum);
+              const dStr = getLocalDateString(dObj);
+              const isDaySelected = dStr === selectedDate;
+              const isDayToday = dStr === todayStr;
 
-            return (
-              <button
-                key={dStr}
-                onClick={() => handleSelectDay(dayNum)}
-                type="button"
-                className={`h-8 rounded-xl flex items-center justify-center text-xs font-semibold transition-all relative ${
-                  isDaySelected
-                    ? 'bg-accent text-on-accent font-bold shadow-md shadow-accent/30 scale-105 z-10'
-                    : isDayToday
-                    ? 'border border-accent text-green-ink hover:bg-accent/10'
-                    : 'text-fg hover:bg-fg/10'
-                }`}
-              >
-                <span>{dayNum}</span>
-                {isDayToday && !isDaySelected && (
-                  <span className="absolute bottom-1 w-1 h-1 rounded-full bg-accent" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+              return (
+                <button
+                  key={dStr}
+                  onClick={() => handleSelectDay(dayNum)}
+                  type="button"
+                  aria-current={isDayToday ? 'date' : undefined}
+                  aria-pressed={isDaySelected}
+                  className={`w-10 h-10 rounded-full flex items-center justify-center text-sm tabular-nums transition-colors relative cursor-pointer ${
+                    isDaySelected
+                      ? 'bg-accent text-on-accent font-bold'
+                      : isDayToday
+                      ? 'bg-accent/20 text-green-ink font-bold'
+                      : 'text-fg font-medium hover:bg-elevated'
+                  }`}
+                >
+                  <span>{dayNum}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </NuviaBottomSheet>
     </>

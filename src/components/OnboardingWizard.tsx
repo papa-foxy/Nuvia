@@ -49,6 +49,31 @@ interface OnboardingWizardProps {
   onCancel?: () => void;
 }
 
+const LABEL = 'block text-sm font-semibold text-fg-soft mb-2';
+const FIELD =
+  'w-full min-w-0 h-12 px-4 rounded-[var(--radius-control)] bg-card border border-line text-base text-fg font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/40 transition-shadow';
+const SELECT =
+  'w-full min-w-0 h-12 px-3 rounded-[var(--radius-control)] bg-card border border-line text-sm text-fg font-medium focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/40 transition-shadow cursor-pointer';
+
+const SELECTED = 'bg-accent/20 border-accent ring-1 ring-accent text-green-ink font-bold';
+const UNSELECTED = 'bg-card border-line text-fg-soft font-semibold hover:text-fg hover:border-accent';
+/** Pick-one button (goal, activity, place …). */
+const choiceClass = (selected: boolean) =>
+  `min-h-12 px-2 py-2 rounded-[var(--radius-control)] border text-xs transition active:scale-[0.98] cursor-pointer ${
+    selected ? SELECTED : UNSELECTED
+  }`;
+/** Pick-many chip (areas, equipment, obstacles). */
+const chipClass = (selected: boolean) =>
+  `min-h-10 px-3.5 py-2 rounded-full border text-xs transition active:scale-[0.98] cursor-pointer flex items-center gap-1.5 ${
+    selected ? SELECTED : UNSELECTED
+  }`;
+const physiqueCardClass = (selected: boolean) =>
+  `relative p-3 rounded-2xl text-center transition cursor-pointer border flex flex-col items-center active:scale-[0.98] bg-card ${
+    selected ? 'border-accent ring-2 ring-accent' : 'border-line hover:border-accent'
+  }`;
+const EDIT_LINK =
+  'h-10 px-2 -my-2 -mr-2 text-xs font-semibold text-green-ink flex items-center gap-1 cursor-pointer active:scale-[0.98] transition-transform';
+
 export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps) {
   const { user, profile, hasCompletedOnboarding, refreshProfileAndGoals } = useAuth();
 
@@ -381,16 +406,16 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       adj < 0 ? `${adj} kcal vs maintenance` : adj > 0 ? `+${adj} kcal vs maintenance` : 'At maintenance';
     switch (g) {
       case 'recomposition':
-        return { label, tag: 'Lose Fat & Build Muscle', color: 'text-emerald-400 bg-emerald-400/15 border-emerald-400/30' };
+        return { label, tag: 'Lose Fat & Build Muscle', color: 'text-activity-ink bg-success/20 border-success/50' };
       case 'lose_weight':
-        return { label, tag: 'Fat Loss', color: 'text-amber-400 bg-amber-400/15 border-amber-400/30' };
+        return { label, tag: 'Fat Loss', color: 'text-orange-ink bg-warn/25 border-warn/60' };
       case 'build_muscle':
-        return { label, tag: 'Muscle Growth', color: 'text-green-ink bg-accent/15 border-accent/30' };
+        return { label, tag: 'Muscle Growth', color: 'text-green-ink bg-accent/20 border-accent/50' };
       case 'gain_weight':
-        return { label, tag: 'Weight Gain', color: 'text-green-ink bg-sky-400/15 border-sky-400/30' };
+        return { label, tag: 'Weight Gain', color: 'text-blue-ink bg-info/20 border-info/50' };
       case 'maintain_weight':
       default:
-        return { label, tag: 'Maintenance', color: 'text-fg bg-fg/10 border-fg/20' };
+        return { label, tag: 'Maintenance', color: 'text-fg-soft bg-elevated border-line' };
     }
   };
 
@@ -411,35 +436,13 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
 
   return (
     <div
-      data-theme="dark"
       className="relative w-full max-w-md mx-auto bg-app text-fg flex flex-col overflow-hidden"
       style={{
         // Same screen height the app shell uses (100vh in the installed iOS app).
         height: 'var(--sheet-viewport-h, 100dvh)',
       }}
     >
-      {/* Background: soft lime glow at the top fading into the app colour (no photo to load). */}
-      <div aria-hidden="true" className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--theme-accent) 22%, transparent) 0%, transparent 60%),' +
-              'radial-gradient(80% 50% at 100% 100%, color-mix(in srgb, var(--theme-accent) 8%, transparent) 0%, transparent 70%),' +
-              'var(--theme-app)',
-          }}
-        />
-        <div
-          className="absolute inset-0 opacity-[0.05]"
-          style={{
-            backgroundImage:
-              'linear-gradient(var(--theme-fg) 1px, transparent 1px), linear-gradient(90deg, var(--theme-fg) 1px, transparent 1px)',
-            backgroundSize: '32px 32px',
-            maskImage: 'linear-gradient(to bottom, black, transparent 45%)',
-            WebkitMaskImage: 'linear-gradient(to bottom, black, transparent 45%)',
-          }}
-        />
-      </div>
+      <div aria-hidden="true" className="ambient fixed inset-0 pointer-events-none z-0" />
 
       {/* ── TOP NAVIGATION & STEP PROGRESS ─────────────────────────────────── */}
       <div
@@ -450,13 +453,13 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
           {step > 1 ? (
             <button
               onClick={() => setStep((s) => s - 1)}
-              className="w-10 h-10 -ml-1 flex items-center justify-center text-fg rounded-full bg-card border border-line/60 hover:border-fg/30 transition-colors"
+              className="w-10 h-10 -ml-1 flex items-center justify-center text-fg rounded-full bg-card border border-line/60 hover:border-accent transition-colors cursor-pointer"
               aria-label="Back"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
           ) : onCancel ? (
-            <button onClick={onCancel} className="h-10 px-3 -ml-1 rounded-full text-sm font-semibold text-muted hover:text-fg transition-colors">
+            <button onClick={onCancel} className="h-10 px-3 -ml-1 rounded-full text-sm font-semibold text-muted hover:text-fg transition-colors cursor-pointer">
               Cancel
             </button>
           ) : (
@@ -475,7 +478,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
               <div
                 key={i}
                 className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${
-                  i + 1 <= step ? 'bg-accent' : 'bg-fg/10'
+                  i + 1 <= step ? 'bg-accent' : 'bg-elevated-2'
                 }`}
               />
             ))}
@@ -508,10 +511,10 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </p>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1.5">
-                Biological Sex
+              <label className={LABEL}>
+                Biological sex
               </label>
               <div className="grid grid-cols-2 gap-2.5">
                 {(['male', 'female'] as const).map((opt) => (
@@ -519,9 +522,8 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                     key={opt}
                     type="button"
                     onClick={() => setSex(opt)}
-                    className={`py-2.5 rounded-xl text-xs font-semibold capitalize transition-all ${
-                      sex === opt ? 'bg-accent/15 text-fg font-bold border border-accent ring-1 ring-accent/30' : 'bg-card text-fg-soft hover:text-fg border border-line/60 hover:border-fg/25'
-                    }`}
+                    aria-pressed={sex === opt}
+                    className={`${choiceClass(sex === opt)} capitalize`}
                   >
                     {opt}
                   </button>
@@ -531,7 +533,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1.5">
+                <label className={LABEL}>
                   Height
                 </label>
                 <div className="relative">
@@ -543,14 +545,14 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                     placeholder="e.g. 170"
                     value={heightCm}
                     onChange={(e) => setHeightCm(e.target.value)}
-                    className="w-full h-12 px-4 rounded-2xl bg-card border border-line/60 text-base text-fg font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-shadow"
+                    className={FIELD}
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted pointer-events-none">cm</span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1.5">
+                <label className={LABEL}>
                   Weight
                 </label>
                 <div className="relative">
@@ -563,7 +565,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                     placeholder="e.g. 70"
                     value={weightKg}
                     onChange={(e) => setWeightKg(e.target.value)}
-                    className="w-full h-12 px-4 rounded-2xl bg-card border border-line/60 text-base text-fg font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-shadow"
+                    className={FIELD}
                   />
                   <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted pointer-events-none">kg</span>
                 </div>
@@ -571,15 +573,15 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1.5">
-                Date of Birth
+              <label className={LABEL}>
+                Date of birth
               </label>
               <input
                 type="date"
                 max={new Date().toISOString().slice(0, 10)}
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}
-                className="w-full h-12 px-4 rounded-2xl bg-card border border-line/60 text-base text-fg font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-shadow"
+                className={FIELD}
               />
             </div>
           </div>
@@ -602,41 +604,40 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </p>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-2">
-                Primary Goal
+              <label className={LABEL}>
+                Primary goal
               </label>
 
               {/* Featured: Lose Fat & Build Muscle (Body Recomposition) */}
               <button
                 type="button"
                 onClick={() => setGoal('recomposition')}
-                className={`w-full mb-2 p-3 rounded-2xl text-left transition-all flex items-center justify-between border cursor-pointer active:scale-[0.98] ${
-                  goal === 'recomposition'
-                    ? 'bg-accent/15 text-fg font-bold border-accent ring-1 ring-accent/30'
-                    : 'bg-card text-fg-soft hover:text-fg border-line/60 hover:border-fg/25'
+                aria-pressed={goal === 'recomposition'}
+                className={`w-full mb-2 p-3 rounded-2xl text-left transition flex items-center justify-between gap-3 border cursor-pointer active:scale-[0.98] ${
+                  goal === 'recomposition' ? SELECTED : UNSELECTED
                 }`}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`w-7 h-7 rounded-xl flex items-center justify-center ${
-                      goal === 'recomposition' ? 'bg-app text-fg' : 'bg-fg/5 text-green-ink'
+                    className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${
+                      goal === 'recomposition' ? 'bg-accent text-on-accent' : 'bg-accent/20 text-green-ink'
                     }`}
                   >
-                    <Zap className="w-3.5 h-3.5 fill-current" />
+                    <Zap className="w-4 h-4 fill-current" />
                   </div>
                   <div>
-                    <p className={`text-xs font-bold ${goal === 'recomposition' ? 'text-black' : 'text-fg'}`}>
+                    <p className={`text-sm font-bold ${goal === 'recomposition' ? 'text-green-ink' : 'text-fg'}`}>
                       Lose Fat &amp; Build Muscle
                     </p>
-                    <p className={`text-[10px] ${goal === 'recomposition' ? 'text-zinc-700 font-medium' : 'text-muted'}`}>
+                    <p className={`text-[11px] leading-snug mt-0.5 font-medium ${goal === 'recomposition' ? 'text-fg-soft' : 'text-muted'}`}>
                       Body Recomposition (simultaneous fat loss &amp; muscle gain)
                     </p>
                   </div>
                 </div>
                 {goal === 'recomposition' && (
-                  <div className="w-5 h-5 rounded-full bg-app text-fg flex items-center justify-center">
+                  <div className="w-5 h-5 shrink-0 rounded-full bg-accent text-on-accent flex items-center justify-center">
                     <Check className="w-3 h-3 stroke-[3]" />
                   </div>
                 )}
@@ -653,9 +654,8 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                     key={g.id}
                     type="button"
                     onClick={() => setGoal(g.id)}
-                    className={`p-2.5 rounded-xl text-xs font-semibold transition-all ${
-                      goal === g.id ? 'bg-accent/15 text-fg font-bold border border-accent ring-1 ring-accent/30' : 'bg-card text-fg-soft hover:text-fg border border-line/60 hover:border-fg/25'
-                    }`}
+                    aria-pressed={goal === g.id}
+                    className={choiceClass(goal === g.id)}
                   >
                     {g.label}
                   </button>
@@ -664,8 +664,8 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1.5">
-                Target Weight
+              <label className={LABEL}>
+                Target weight
               </label>
               <div className="relative">
                 <input
@@ -677,15 +677,15 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                   placeholder={needsTargetWeight ? 'e.g. 65' : 'Optional'}
                   value={targetWeightKg}
                   onChange={(e) => setTargetWeightKg(e.target.value)}
-                  className="w-full h-12 px-4 rounded-2xl bg-card border border-line/60 text-base text-fg font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/25 transition-shadow"
+                  className={FIELD}
                 />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted pointer-events-none">kg</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-2">
-                Activity Level
+              <label className={LABEL}>
+                Activity level
               </label>
               <div className="grid grid-cols-2 gap-2">
                 {[
@@ -698,15 +698,14 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                     key={act.id}
                     type="button"
                     onClick={() => setActivityLevel(act.id)}
-                    className={`p-2.5 rounded-xl text-xs font-semibold transition-all ${
-                      activityLevel === act.id ? 'bg-accent/15 text-fg font-bold border border-accent ring-1 ring-accent/30' : 'bg-card text-fg-soft hover:text-fg border border-line/60 hover:border-fg/25'
-                    }`}
+                    aria-pressed={activityLevel === act.id}
+                    className={choiceClass(activityLevel === act.id)}
                   >
                     {act.label}
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-muted mt-1.5">
+              <p className="text-xs text-muted mt-2 leading-relaxed">
                 Days of exercise per week. Not sure? Pick the lower option, because a level that is too high makes your calorie target too high.
               </p>
             </div>
@@ -730,9 +729,9 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-2">
+              <label className={LABEL}>
                 How would you describe your current physique?
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -743,25 +742,22 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                       key={opt.id}
                       type="button"
                       onClick={() => setCurrentPhysique(opt.id)}
-                      className={`relative p-2.5 rounded-2xl text-center transition-all cursor-pointer border flex flex-col items-center justify-between active:scale-[0.98] ${
-                        isSelected
-                          ? 'bg-card border-accent ring-1 ring-accent/40 shadow-sm scale-[1.02]'
-                          : 'bg-card border-line/60 hover:border-fg/20'
-                      }`}
+                      aria-pressed={isSelected}
+                      className={physiqueCardClass(isSelected)}
                     >
                       {isSelected && (
-                        <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-accent flex items-center justify-center text-on-accent shadow-sm">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-accent flex items-center justify-center text-on-accent">
+                          <Check className="w-3 h-3 stroke-[3]" />
                         </div>
                       )}
                       <div className="w-16 h-28 flex items-center justify-center py-1">
                         <PhysiqueIllustration sex={sex} type={opt.id} selected={isSelected} />
                       </div>
-                      <div className="w-full mt-1 pt-1.5 border-t border-fg/[0.04]">
-                        <p className={`text-xs font-bold leading-tight ${isSelected ? 'text-green-ink' : 'text-fg'}`}>
+                      <div className="w-full mt-1.5 pt-2 border-t border-line/60">
+                        <p className={`text-sm font-bold leading-tight ${isSelected ? 'text-green-ink' : 'text-fg'}`}>
                           {opt.label}
                         </p>
-                        <p className="text-[9px] text-muted mt-0.5 truncate">
+                        <p className="text-[11px] text-muted mt-0.5 leading-snug">
                           {opt.desc}
                         </p>
                       </div>
@@ -772,19 +768,19 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             {/* Why we ask disclaimer */}
-            <div className="rounded-xl bg-fg/[0.02] border border-fg/[0.05] p-2.5 flex items-start gap-2">
-              <Info className="w-3.5 h-3.5 text-muted shrink-0 mt-0.5" />
-              <div className="text-[10px] text-muted leading-relaxed">
-                <span className="font-semibold text-muted">Why we ask: </span>
+            <div className="rounded-2xl bg-info/15 p-3 flex items-start gap-2.5">
+              <Info className="w-4 h-4 text-blue-ink shrink-0 mt-0.5" />
+              <div className="text-xs text-fg-soft leading-relaxed">
+                <span className="font-semibold text-blue-ink">Why we ask: </span>
                 This helps Nuvia understand the starting shape and structure to personalize your training strategy. It does not estimate your exact body-fat percentage.
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1.5">
+              <label className={LABEL}>
                 What would you most like to improve?
               </label>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {priorityAreaOptions.map((area) => {
                   const isSelected = priorityAreas.includes(area);
                   return (
@@ -792,19 +788,16 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                       key={area}
                       type="button"
                       onClick={() => toggleArrayItem(priorityAreas, area, setPriorityAreas)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] font-medium transition-all flex items-center gap-1 cursor-pointer border ${
-                        isSelected
-                          ? 'bg-accent/15 border-accent text-fg font-semibold'
-                          : 'bg-card border-line/60 text-fg-soft hover:text-fg hover:border-fg/25'
-                      }`}
+                      aria-pressed={isSelected}
+                      className={chipClass(isSelected)}
                     >
-                      {isSelected && <Check className="w-3 h-3 text-green-ink" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
                       <span>{area}</span>
                     </button>
                   );
                 })}
               </div>
-              <p className="text-[10px] text-muted mt-1.5 italic">
+              <p className="text-xs text-muted mt-2.5 leading-relaxed">
                 * Note: Overall body recomposition drives progress; spot reduction is anatomically not possible.
               </p>
             </div>
@@ -828,9 +821,9 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-2">
+              <label className={LABEL}>
                 What would you like your physique to look like?
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -841,25 +834,22 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                       key={opt.id}
                       type="button"
                       onClick={() => setDesiredPhysique(opt.id)}
-                      className={`relative p-2.5 rounded-2xl text-center transition-all cursor-pointer border flex flex-col items-center justify-between active:scale-[0.98] ${
-                        isSelected
-                          ? 'bg-card border-accent ring-1 ring-accent/40 shadow-sm scale-[1.02]'
-                          : 'bg-card border-line/60 hover:border-fg/20'
-                      }`}
+                      aria-pressed={isSelected}
+                      className={physiqueCardClass(isSelected)}
                     >
                       {isSelected && (
-                        <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-accent flex items-center justify-center text-on-accent shadow-sm">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        <div className="absolute top-2 right-2 w-5 h-5 rounded-full bg-accent flex items-center justify-center text-on-accent">
+                          <Check className="w-3 h-3 stroke-[3]" />
                         </div>
                       )}
                       <div className="w-16 h-28 flex items-center justify-center py-1">
                         <PhysiqueIllustration sex={sex} type={opt.id} selected={isSelected} />
                       </div>
-                      <div className="w-full mt-1 pt-1.5 border-t border-fg/[0.04]">
-                        <p className={`text-xs font-bold leading-tight ${isSelected ? 'text-green-ink' : 'text-fg'}`}>
+                      <div className="w-full mt-1.5 pt-2 border-t border-line/60">
+                        <p className={`text-sm font-bold leading-tight ${isSelected ? 'text-green-ink' : 'text-fg'}`}>
                           {opt.label}
                         </p>
-                        <p className="text-[9px] text-muted mt-0.5 truncate">
+                        <p className="text-[11px] text-muted mt-0.5 leading-snug">
                           {opt.desc}
                         </p>
                       </div>
@@ -870,51 +860,51 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             {/* Live Interactive Transformation Preview Card */}
-            <div className="p-3.5 rounded-[var(--radius-card)] bg-card border border-line/60">
+            <div className="p-4 ios-card">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                  Your Direction
+                <span className="text-sm font-bold text-fg">
+                  Your direction
                 </span>
-                <span className="text-[10px] font-medium text-green-ink bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20">
-                  Personalized Path
+                <span className="text-[11px] font-semibold text-green-ink bg-accent/20 px-2.5 py-1 rounded-full">
+                  Personalized path
                 </span>
               </div>
 
               <div className="flex items-center justify-around py-1">
                 <div className="flex flex-col items-center">
-                  <span className="text-[10px] uppercase font-semibold text-muted mb-1">Current</span>
-                  <div className="w-16 h-24 rounded-xl bg-card border border-line/60 p-1 flex items-center justify-center">
+                  <span className="text-xs font-semibold text-muted mb-1.5">Current</span>
+                  <div className="w-20 h-28 rounded-2xl bg-card border border-line p-1.5 flex items-center justify-center">
                     <PhysiqueIllustration sex={sex} type={currentPhysique} className="w-full h-full" />
                   </div>
-                  <span className="text-[11px] font-semibold text-fg mt-1 text-center">
+                  <span className="text-xs font-bold text-fg mt-1.5 text-center">
                     {currentPhysiqueOptions.find((c) => c.id === currentPhysique)?.label}
                   </span>
                 </div>
 
                 <div className="flex flex-col items-center px-1 text-green-ink">
                   <ArrowRight className="w-4 h-4" />
-                  <span className="text-[9px] font-medium text-muted mt-0.5">Focus</span>
+                  <span className="text-[11px] font-medium text-muted mt-0.5">Focus</span>
                 </div>
 
                 <div className="flex flex-col items-center">
-                  <span className="text-[10px] uppercase font-semibold text-green-ink mb-1">Desired</span>
-                  <div className="w-16 h-24 rounded-xl bg-card border border-accent p-1 flex items-center justify-center">
+                  <span className="text-xs font-semibold text-green-ink mb-1.5">Desired</span>
+                  <div className="w-20 h-28 rounded-2xl bg-card border border-accent ring-1 ring-accent p-1.5 flex items-center justify-center">
                     <PhysiqueIllustration sex={sex} type={desiredPhysique} className="w-full h-full" selected />
                   </div>
-                  <span className="text-[11px] font-semibold text-green-ink mt-1 text-center">
+                  <span className="text-xs font-bold text-green-ink mt-1.5 text-center">
                     {desiredPhysiqueOptions.find((d) => d.id === desiredPhysique)?.label}
                   </span>
                 </div>
               </div>
 
-              <p className="text-[10px] text-muted text-center mt-2 border-t border-fg/[0.04] pt-2">
+              <p className="text-xs text-muted text-center leading-relaxed mt-3 border-t border-line/60 pt-3">
                 Nuvia will use this direction to personalize your training strategy and nutrition balance.
               </p>
             </div>
 
             {/* Custom Description */}
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1">
+              <label className={LABEL}>
                 Describe your ideal look in your own words (optional)
               </label>
               <input
@@ -922,22 +912,22 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                 value={desiredPhysiqueCustom}
                 onChange={(e) => setDesiredPhysiqueCustom(e.target.value)}
                 placeholder="e.g. Lean athletic with visible shoulders and less belly fat"
-                className="w-full px-3 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
+                className={FIELD}
               />
             </div>
 
             {/* Why we ask disclaimer */}
-            <div className="rounded-xl bg-fg/[0.02] border border-fg/[0.05] p-2.5 flex items-start gap-2">
-              <Info className="w-3.5 h-3.5 text-muted shrink-0 mt-0.5" />
-              <div className="text-[10px] text-muted leading-relaxed">
-                <span className="font-semibold text-muted">Why we ask: </span>
+            <div className="rounded-2xl bg-info/15 p-3 flex items-start gap-2.5">
+              <Info className="w-4 h-4 text-blue-ink shrink-0 mt-0.5" />
+              <div className="text-xs text-fg-soft leading-relaxed">
+                <span className="font-semibold text-blue-ink">Why we ask: </span>
                 This guides exercise selection, repetition ranges, and volume bias so you progress toward your ideal build.
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1">
+                <label className={LABEL}>
                   Target BF% reference
                 </label>
                 <div className="relative">
@@ -946,36 +936,37 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                     value={targetBfRef}
                     onChange={(e) => setTargetBfRef(e.target.value)}
                     placeholder="15"
-                    className="w-full px-3 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                    className={FIELD}
                   />
-                  <span className="absolute right-3 top-2 text-xs text-muted pointer-events-none">%</span>
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted pointer-events-none">%</span>
                 </div>
-                <p className="text-[9px] text-muted mt-0.5">Visual target only</p>
+                <p className="text-[11px] text-muted mt-1.5">Visual target only</p>
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1">
+                <label className={LABEL}>
                   Reference photo
                 </label>
                 {physiquePhotoPreview ? (
-                  <div className="relative rounded-xl overflow-hidden border border-fg/10 h-14 bg-app flex items-center justify-between px-3">
-                    <img src={physiquePhotoPreview} alt="Preview" className="h-10 w-10 object-cover rounded-lg" />
+                  <div className="relative rounded-[var(--radius-control)] overflow-hidden border border-line h-12 bg-card flex items-center justify-between pl-1.5 pr-0.5">
+                    <img src={physiquePhotoPreview} alt="Preview" className="h-9 w-9 object-cover rounded-[10px]" />
                     <button
                       type="button"
                       onClick={() => setPhysiquePhotoPreview(null)}
-                      className="text-muted hover:text-fg p-1"
+                      aria-label="Remove photo"
+                      className="w-10 h-10 flex items-center justify-center text-muted hover:text-fg cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
                 ) : (
-                  <label className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-card border border-dashed border-fg/20 text-xs text-muted hover:text-fg cursor-pointer h-10">
-                    <Camera className="w-3.5 h-3.5 text-green-ink" />
-                    <span className="text-[11px]">Add photo</span>
+                  <label className="flex items-center justify-center gap-1.5 px-3 h-12 rounded-[var(--radius-control)] bg-card border border-dashed border-accent text-sm font-semibold text-green-ink cursor-pointer">
+                    <Camera className="w-4 h-4" />
+                    <span>Add photo</span>
                     <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
                   </label>
                 )}
-                <p className="text-[9px] text-muted mt-0.5">Optional &amp; client-side only</p>
+                <p className="text-[11px] text-muted mt-1.5">Optional &amp; client-side only</p>
               </div>
             </div>
           </div>
@@ -998,18 +989,18 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1.5">
-                Training Experience &amp; Consistency
+              <label className={LABEL}>
+                Training experience &amp; consistency
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-3">
                 <div>
-                  <p className="text-[10px] text-muted mb-1">Experience:</p>
+                  <p className="text-xs text-muted mb-1.5">Experience:</p>
                   <select
                     value={experienceLevel}
                     onChange={(e) => setExperienceLevel(e.target.value as any)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                    className={SELECT}
                   >
                     {experienceOptions.map((o) => (
                       <option key={o.id} value={o.id}>{o.label}</option>
@@ -1017,11 +1008,11 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                   </select>
                 </div>
                 <div>
-                  <p className="text-[10px] text-muted mb-1">Consistency:</p>
+                  <p className="text-xs text-muted mb-1.5">Consistency:</p>
                   <select
                     value={consistencyLevel}
                     onChange={(e) => setConsistencyLevel(e.target.value as any)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                    className={SELECT}
                   >
                     {consistencyOptions.map((o) => (
                       <option key={o.id} value={o.id}>{o.label}</option>
@@ -1032,27 +1023,24 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1.5">
+              <label className={LABEL}>
                 Where do you train &amp; what equipment do you have?
               </label>
-              <div className="grid grid-cols-4 gap-1.5 mb-2">
+              <div className="grid grid-cols-4 gap-2 mb-3">
                 {(['home', 'gym', 'both', 'outdoors'] as const).map((loc) => (
                   <button
                     key={loc}
                     type="button"
                     onClick={() => setEnvironment(loc)}
-                    className={`py-1.5 rounded-xl text-[11px] font-semibold capitalize transition-all ${
-                      environment === loc
-                        ? 'bg-accent/15 text-fg border border-accent'
-                        : 'bg-card text-fg-soft hover:text-fg border border-line/60 hover:border-fg/25'
-                    }`}
+                    aria-pressed={environment === loc}
+                    className={`${choiceClass(environment === loc)} capitalize`}
                   >
                     {loc}
                   </button>
                 ))}
               </div>
 
-              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-2">
                 {equipmentOptions.map((eq) => {
                   const isSelected = equipment.includes(eq);
                   return (
@@ -1060,13 +1048,10 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                       key={eq}
                       type="button"
                       onClick={() => toggleArrayItem(equipment, eq, setEquipment)}
-                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-medium transition-all flex items-center gap-1 cursor-pointer border ${
-                        isSelected
-                          ? 'bg-accent/15 border-accent text-fg font-bold'
-                          : 'bg-card border-line/60 text-fg-soft hover:text-fg hover:border-fg/25'
-                      }`}
+                      aria-pressed={isSelected}
+                      className={chipClass(isSelected)}
                     >
-                      {isSelected && <Check className="w-3 h-3 text-green-ink" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
                       <span>{eq}</span>
                     </button>
                   );
@@ -1076,13 +1061,13 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1">
-                  Preferred Split
+                <label className={LABEL}>
+                  Preferred split
                 </label>
                 <select
                   value={preferredSplit}
                   onChange={(e) => setPreferredSplit(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                  className={SELECT}
                 >
                   {splitOptions.map((s) => (
                     <option key={s.id} value={s.id}>{s.label}</option>
@@ -1091,13 +1076,13 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1">
-                  Session Duration
+                <label className={LABEL}>
+                  Session duration
                 </label>
                 <select
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                  className="w-full px-2.5 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                  className={SELECT}
                 >
                   <option value={30}>20–30 min</option>
                   <option value={45}>30–45 min</option>
@@ -1126,22 +1111,19 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1">
-                Regular Cardio / Physical Activity
+              <label className={LABEL}>
+                Regular cardio / physical activity
               </label>
-              <div className="grid grid-cols-3 gap-1.5 mb-1.5">
+              <div className="grid grid-cols-3 gap-2 mb-2">
                 {['Walking', 'Running', 'Cycling', 'Sports', 'Swimming', 'None'].map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setCardioHabit(c)}
-                    className={`py-1.5 rounded-xl text-[11px] font-medium transition-all ${
-                      cardioHabit === c
-                        ? 'bg-accent/15 text-fg font-semibold border border-accent'
-                        : 'bg-card text-fg-soft hover:text-fg border border-line/60 hover:border-fg/25'
-                    }`}
+                    aria-pressed={cardioHabit === c}
+                    className={choiceClass(cardioHabit === c)}
                   >
                     {c}
                   </button>
@@ -1152,19 +1134,19 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                 value={cardioDescription}
                 onChange={(e) => setCardioDescription(e.target.value)}
                 placeholder="e.g. 4.5 km brisk walk every Saturday"
-                className="w-full px-3 py-1.5 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                className={FIELD}
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-5">
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1">
-                  Training Intensity
+                <label className={LABEL}>
+                  Training intensity
                 </label>
                 <select
                   value={targetRir}
                   onChange={(e) => setTargetRir(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                  className={SELECT}
                 >
                   <option value="1-3">Challenging (1-3 RIR)</option>
                   <option value="0-1">Hard (0-1 RIR)</option>
@@ -1173,13 +1155,13 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-fg-soft mb-1">
-                  Best Time of Day
+                <label className={LABEL}>
+                  Best time of day
                 </label>
                 <select
                   value={trainingTimeOfDay}
                   onChange={(e) => setTrainingTimeOfDay(e.target.value as any)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-card border border-fg/[0.08] text-xs text-fg focus:outline-none focus:border-accent"
+                  className={SELECT}
                 >
                   <option value="morning">Morning</option>
                   <option value="afternoon">Afternoon</option>
@@ -1190,10 +1172,10 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-fg-soft mb-1.5">
+              <label className={LABEL}>
                 What usually makes it hard to stay consistent?
               </label>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {obstacleOptions.map((obs) => {
                   const isSelected = adherenceObstacles.includes(obs);
                   return (
@@ -1201,13 +1183,10 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                       key={obs}
                       type="button"
                       onClick={() => toggleArrayItem(adherenceObstacles, obs, setAdherenceObstacles)}
-                      className={`px-2.5 py-1.5 rounded-xl text-[10px] font-medium transition-all flex items-center gap-1 cursor-pointer border ${
-                        isSelected
-                          ? 'bg-accent/15 border-accent text-fg font-semibold'
-                          : 'bg-card border-line/60 text-fg-soft hover:text-fg hover:border-fg/25'
-                      }`}
+                      aria-pressed={isSelected}
+                      className={chipClass(isSelected)}
                     >
-                      {isSelected && <Check className="w-3 h-3 text-orange-ink" />}
+                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
                       <span>{obs}</span>
                     </button>
                   );
@@ -1222,7 +1201,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       {/* STEP 7: YOUR PERSONALIZED PLAN & VERIFICATION                        */}
       {/* ===================================================================== */}
       {step === 7 && (
-        <div className="space-y-3.5 py-1 animate-fadeIn">
+        <div className="space-y-4 py-1 animate-fadeIn">
           <div>
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
@@ -1232,7 +1211,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
               {(() => {
                 const strat = getGoalStrategy(goal);
                 return (
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${strat.color}`}>
+                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border tabular-nums ${strat.color}`}>
                     {strat.label}
                   </span>
                 );
@@ -1246,27 +1225,29 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
 
           {/* Primary Metabolic Target Card */}
           {calculatedTargets && (
-            <div className="p-4 rounded-[var(--radius-card)] bg-card border border-line/60 space-y-2.5">
+            <div className="p-4 ios-card space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-fg-soft flex items-center gap-1.5">
-                  <Flame className="w-4 h-4 text-orange-ink" />
+                <span className="text-sm font-bold text-fg flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-xl bg-calories/20 text-calories-ink flex items-center justify-center">
+                    <Flame className="w-4 h-4" />
+                  </span>
                   Daily calorie target
                 </span>
               </div>
 
-              <div className="flex items-baseline justify-between">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <div>
-                  <span className="text-3xl font-extrabold text-fg tracking-tight">
+                  <span className="text-4xl font-extrabold text-fg tracking-tight tabular-nums">
                     {calculatedTargets.calorie_target.toLocaleString()}
                   </span>
-                  <span className="text-xs text-muted ml-1.5">kcal / day</span>
+                  <span className="text-sm text-muted ml-1.5">kcal / day</span>
                 </div>
-                <div className="text-right text-[10px] text-muted">
+                <div className="text-[11px] text-muted tabular-nums">
                   <span>At rest {calculatedTargets.bmr.toLocaleString()}</span> · <span>Maintenance {calculatedTargets.tdee.toLocaleString()}</span>
                 </div>
               </div>
 
-              <p className="text-[10px] text-muted leading-relaxed">
+              <p className="text-xs text-muted leading-relaxed">
                 {calculatedTargets.expected_pace_kg > 0
                   ? `An estimate from your age, sex, height, weight and activity. At this target, expect about ${calculatedTargets.expected_pace_kg} kg ${calculatedTargets.adjustment < 0 ? 'lost' : 'gained'} per week${calculatedTargets.weeks_to_goal != null ? `, roughly ${calculatedTargets.weeks_to_goal} weeks to ${savedTargetWeight} kg` : ''}.`
                   : 'An estimate from your age, sex, height, weight and activity.'}
@@ -1275,44 +1256,55 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
               </p>
 
               {/* Macros Row */}
-              <div className="grid grid-cols-3 gap-2 pt-1 border-t border-fg/[0.06] text-center">
-                <div className="p-1.5 rounded-lg bg-app/30">
-                  <p className="text-[10px] text-emerald-400 font-semibold">Protein</p>
-                  <p className="text-xs font-bold text-fg mt-0.5">{calculatedTargets.protein_target}g</p>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="p-3 rounded-2xl bg-protein/15">
+                  <p className="flex items-center gap-1.5 text-xs text-muted font-semibold">
+                    <span aria-hidden="true" className="w-2 h-2 rounded-full bg-protein shrink-0" />
+                    Protein
+                  </p>
+                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.protein_target}g</p>
                 </div>
-                <div className="p-1.5 rounded-lg bg-app/30">
-                  <p className="text-[10px] text-amber-400 font-semibold">Carbs</p>
-                  <p className="text-xs font-bold text-fg mt-0.5">{calculatedTargets.carbohydrate_target}g</p>
+                <div className="p-3 rounded-2xl bg-carbs/15">
+                  <p className="flex items-center gap-1.5 text-xs text-muted font-semibold">
+                    <span aria-hidden="true" className="w-2 h-2 rounded-full bg-carbs shrink-0" />
+                    Carbs
+                  </p>
+                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.carbohydrate_target}g</p>
                 </div>
-                <div className="p-1.5 rounded-lg bg-app/30">
-                  <p className="text-[10px] text-green-ink font-semibold">Fats</p>
-                  <p className="text-xs font-bold text-fg mt-0.5">{calculatedTargets.fat_target}g</p>
+                <div className="p-3 rounded-2xl bg-fat/15">
+                  <p className="flex items-center gap-1.5 text-xs text-muted font-semibold">
+                    <span aria-hidden="true" className="w-2 h-2 rounded-full bg-fat shrink-0" />
+                    Fats
+                  </p>
+                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.fat_target}g</p>
                 </div>
               </div>
             </div>
           )}
 
           {/* Synthesized Training Strategy Card */}
-          <div className="p-4 rounded-[var(--radius-card)] bg-card border border-line/60 space-y-2">
+          <div className="p-4 ios-card space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-fg-soft flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-green-ink" />
+              <span className="text-sm font-bold text-fg flex items-center gap-2.5">
+                <span className="w-8 h-8 rounded-xl bg-activity/20 text-activity-ink flex items-center justify-center">
+                  <TrendingUp className="w-4 h-4" />
+                </span>
                 <span>Your training plan</span>
               </span>
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="text-[10px] font-semibold text-muted hover:text-fg flex items-center gap-1"
+                className={EDIT_LINK}
               >
                 <Pencil className="w-3 h-3" />
                 <span>Edit</span>
               </button>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {synthesizedStrategy.map((bullet, idx) => (
-                <div key={idx} className="flex items-start gap-2 text-[11px] text-muted leading-relaxed">
-                  <span className="text-green-ink font-bold">•</span>
+                <div key={idx} className="flex items-start gap-2.5 text-sm text-fg-soft leading-relaxed">
+                  <span aria-hidden="true" className="w-1.5 h-1.5 mt-2 shrink-0 rounded-full bg-activity" />
                   <span>{bullet}</span>
                 </div>
               ))}
@@ -1320,15 +1312,15 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
           </div>
 
           {/* Visual Transformation Direction Card */}
-          <div className="p-4 rounded-[var(--radius-card)] bg-card border border-line/60 shadow-md space-y-2">
+          <div className="p-4 ios-card space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
-                Your Transformation Direction
+              <span className="text-sm font-bold text-fg">
+                Your transformation direction
               </span>
               <button
                 type="button"
                 onClick={() => setStep(3)}
-                className="text-[10px] font-semibold text-muted hover:text-fg flex items-center gap-1"
+                className={EDIT_LINK}
               >
                 <Pencil className="w-3 h-3" />
                 <span>Edit</span>
@@ -1337,41 +1329,41 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
 
             <div className="flex items-center justify-around py-1">
               <div className="flex flex-col items-center">
-                <span className="text-[9px] uppercase font-semibold text-muted mb-1">Current</span>
-                <div className="w-16 h-24 rounded-xl bg-card border border-line/60 p-1 flex items-center justify-center">
+                <span className="text-xs font-semibold text-muted mb-1.5">Current</span>
+                <div className="w-20 h-28 rounded-2xl bg-card border border-line p-1.5 flex items-center justify-center">
                   <PhysiqueIllustration sex={sex} type={currentPhysique} className="w-full h-full" />
                 </div>
-                <span className="text-[10px] font-semibold text-fg mt-1 text-center">
+                <span className="text-xs font-bold text-fg mt-1.5 text-center">
                   {currentPhysiqueOptions.find((c) => c.id === currentPhysique)?.label}
                 </span>
               </div>
 
               <div className="flex flex-col items-center px-1 text-green-ink">
                 <ArrowRight className="w-4 h-4" />
-                <span className="text-[8px] font-medium text-muted mt-0.5">Target</span>
+                <span className="text-[11px] font-medium text-muted mt-0.5">Target</span>
               </div>
 
               <div className="flex flex-col items-center">
-                <span className="text-[9px] uppercase font-semibold text-green-ink mb-1">Desired</span>
-                <div className="w-16 h-24 rounded-xl bg-card border border-accent p-1 flex items-center justify-center">
+                <span className="text-xs font-semibold text-green-ink mb-1.5">Desired</span>
+                <div className="w-20 h-28 rounded-2xl bg-card border border-accent ring-1 ring-accent p-1.5 flex items-center justify-center">
                   <PhysiqueIllustration sex={sex} type={desiredPhysique} className="w-full h-full" selected />
                 </div>
-                <span className="text-[10px] font-semibold text-green-ink mt-1 text-center">
+                <span className="text-xs font-bold text-green-ink mt-1.5 text-center">
                   {desiredPhysiqueOptions.find((d) => d.id === desiredPhysique)?.label}
                 </span>
               </div>
             </div>
 
-            <div className="pt-2 border-t border-fg/[0.04] grid grid-cols-2 gap-2 text-[10px]">
+            <div className="pt-3 border-t border-line/60 grid grid-cols-2 gap-3 text-xs">
               <div>
-                <p className="text-muted">Split &amp; Duration</p>
-                <p className="font-semibold text-fg truncate">
+                <p className="text-muted">Split &amp; duration</p>
+                <p className="font-semibold text-fg mt-0.5">
                   {preferredSplit} · {durationMinutes}m
                 </p>
               </div>
               <div>
-                <p className="text-muted">Equipment Limits</p>
-                <p className="font-semibold text-green-ink truncate">
+                <p className="text-muted">Equipment limits</p>
+                <p className="font-semibold text-fg mt-0.5">
                   {equipment.slice(0, 2).join(', ')}{equipment.length > 2 ? ` +${equipment.length - 2}` : ''}
                 </p>
               </div>
@@ -1379,7 +1371,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
           </div>
 
           <div className="text-center pt-0.5">
-            <p className="text-[11px] text-muted">
+            <p className="text-xs text-muted">
               Looks right? You can change any of this later in Profile.
             </p>
           </div>
@@ -1389,23 +1381,22 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
 
       {/* ── BOTTOM ACTION BUTTON ───────────────────────────────────────────── */}
       <div
-        className="relative shrink-0 px-5 pt-3 z-10"
+        className="relative shrink-0 px-5 pt-2 z-10 bg-app before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-gradient-to-t before:from-app before:to-transparent before:pointer-events-none"
         style={{
           paddingBottom: 'max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px))',
-          background: 'linear-gradient(to top, var(--theme-app) 70%, transparent)',
         }}
       >
         {step < totalSteps ? (
           <>
             {stepError && (
-              <p className="mb-2 text-center text-xs font-medium text-muted" role="status">
+              <p className="mb-2.5 text-center text-xs font-medium text-fg-soft" role="status">
                 {stepError}
               </p>
             )}
             <button
               onClick={handleNextStep}
               disabled={Boolean(stepError)}
-              className="w-full h-14 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-extrabold text-base transition-transform active:scale-[0.98] cursor-pointer shadow-lg shadow-accent/20 flex items-center justify-center gap-2 disabled:bg-elevated disabled:text-muted disabled:shadow-none disabled:cursor-not-allowed"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 disabled:bg-elevated-2 disabled:text-muted disabled:cursor-not-allowed disabled:active:scale-100"
             >
               Continue
               <ArrowRight className="w-4 h-4" />
@@ -1416,14 +1407,14 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="h-14 px-5 rounded-2xl bg-card border border-line/60 text-fg font-semibold text-sm transition-colors"
+              className="h-12 px-5 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 border border-line text-fg font-semibold text-sm transition active:scale-[0.98] cursor-pointer"
             >
               Edit
             </button>
             <button
               onClick={handleFinalSave}
               disabled={saving}
-              className="flex-1 h-14 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-extrabold text-base transition-transform active:scale-[0.98] cursor-pointer shadow-lg shadow-accent/20 flex items-center justify-center gap-2"
+              className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
             >
               {saving ? (
                 <span>Generating Your Plan...</span>

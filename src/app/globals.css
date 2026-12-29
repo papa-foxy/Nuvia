@@ -5,7 +5,9 @@
  * Semantic tokens (bg-app, bg-card, text-fg, text-muted, bg-accent …).
  * Light values on :root, dark on [data-theme="dark"]; the attribute is set
  * before first paint by the inline script in layout.tsx (system|light|dark).
- * Palette: docs/UX_DESIGN_DIRECTION.md. Dark is the reference theme.
+ * Pastel palette, light first: docs/DESIGN_SYSTEM.md. Names are roles, not
+ * hues: "accent" is soft blue, "green-ink" is text in the accent colour and
+ * "blue-ink" is text in the secondary (lavender, "info") colour.
  */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -40,77 +42,135 @@
   --color-red-ink: var(--theme-red-ink);
   --color-pink-ink: var(--theme-pink-ink);
 
-  --radius-card: 20px;
-  --radius-control: 12px;
+  /* One colour per health metric, the same on every screen. */
+  --color-calories: var(--theme-calories);
+  --color-protein: var(--theme-protein);
+  --color-carbs: var(--theme-carbs);
+  --color-fat: var(--theme-fat);
+  --color-activity: var(--theme-activity);
+  --color-calories-ink: var(--theme-red-ink);
+  --color-protein-ink: var(--theme-green-ink);
+  --color-carbs-ink: var(--theme-blue-ink);
+  --color-fat-ink: var(--theme-orange-ink);
+  --color-activity-ink: var(--theme-activity-ink);
+
+  /* Solid tints, for tinted cards that sit directly on the page. */
+  --color-accent-soft: color-mix(in srgb, var(--theme-accent) 20%, var(--theme-card));
+  --color-info-soft: color-mix(in srgb, var(--theme-info) 18%, var(--theme-card));
+  --color-activity-soft: color-mix(in srgb, var(--theme-activity) 22%, var(--theme-card));
+  --color-warn-soft: color-mix(in srgb, var(--theme-warn) 30%, var(--theme-card));
+  --color-calories-soft: color-mix(in srgb, var(--theme-calories) 18%, var(--theme-card));
+  --color-danger-soft: color-mix(in srgb, var(--theme-danger) 20%, var(--theme-card));
+
+  --radius-card: 22px;
+  --radius-control: 14px;
 }
 
 :root {
   color-scheme: light;
-  --theme-app: #f4f5f2;
+  --theme-app: #f5f6fa;
   --theme-surface: #ffffff;
   --theme-card: #ffffff;
-  --theme-elevated: #e9ebe7;
-  --theme-elevated-2: #dadfd8;
-  --theme-line: #dadfd8;
-  --theme-fg: #111315;
-  --theme-fg-soft: #33393d;
-  --theme-muted: #5b6367;
-  --theme-subtle: #677074;
+  --theme-elevated: #eef1f6;
+  --theme-elevated-2: #e1e6ef;
+  --theme-line: #e0e5ee;
+  --theme-fg: #252938;
+  --theme-fg-soft: #434a5e;
+  --theme-muted: #59627a;
+  --theme-subtle: #646d84;
 
-  --theme-accent: #b4e64a;
-  --theme-accent-hover: #a3d63a;
-  --theme-on-accent: #111315;
+  --theme-accent: #8bb9f9;
+  --theme-accent-hover: #74a9f5;
+  --theme-on-accent: #1b2233;
 
-  --theme-success: #8ddc91;
-  --theme-warn: #f2be65;
-  --theme-danger: #f07878;
-  --theme-info: #8fb8f0;
+  --theme-success: #8dd9bd;
+  --theme-warn: #f4d58d;
+  --theme-danger: #f2a69a;
+  --theme-info: #b6a1ed;
 
-  --theme-tint-green: #eaf7cf;
-  --theme-tint-green-2: #f3fae3;
-  --theme-green-ink: #4a6b0a;
-  --theme-blue-ink: #1f5fbf;
-  --theme-orange-ink: #9a6500;
-  --theme-red-ink: #c62828;
-  --theme-pink-ink: #b3245a;
+  /* Health metrics */
+  --theme-calories: #f2a69a;
+  --theme-calories-2: #ec8878;
+  --theme-protein: #8bb9f9;
+  --theme-carbs: #b6a1ed;
+  --theme-fat: #f4d58d;
+  --theme-activity: #8dd9bd;
+  --theme-activity-ink: #1f6b50;
+
+  --theme-tint-green: #e3effe;
+  --theme-tint-green-2: #f0f6ff;
+  --theme-green-ink: #2b5cab;
+  --theme-blue-ink: #6549b5;
+  --theme-orange-ink: #8a5a00;
+  --theme-red-ink: #b03a2a;
+  --theme-pink-ink: #a8386a;
   /* SVG body map */
-  --theme-body-base: #d5d9d6;
-  --theme-body-alt: #c9cec9;
+  --theme-body-base: #d3d9e4;
+  --theme-body-alt: #c6cddb;
   --theme-body-line: #ffffff;
+
+  /* Glass (floating nav and controls) and depth */
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-solid: #ffffff;
+  --glass-line: rgba(255, 255, 255, 0.85);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(37, 41, 56, 0.04);
+  --glass-shadow: 0 12px 32px -8px rgba(58, 72, 112, 0.28), 0 2px 6px rgba(58, 72, 112, 0.08);
+  --card-shadow: 0 1px 2px rgba(58, 72, 112, 0.04), 0 8px 24px -12px rgba(58, 72, 112, 0.16);
+  --glow-1: rgba(139, 185, 249, 0.26);
+  --glow-2: rgba(182, 161, 237, 0.2);
+  --glow-3: rgba(242, 166, 154, 0.14);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --theme-app: #111315;
-  --theme-surface: #181c20;
-  --theme-card: #202428;
-  --theme-elevated: #292f34;
-  --theme-elevated-2: #33393d;
-  --theme-line: #33393d;
-  --theme-fg: #f4f5f2;
-  --theme-fg-soft: #d5d9d6;
-  --theme-muted: #a1a8ab;
-  --theme-subtle: #8a9397;
+  --theme-app: #14161c;
+  --theme-surface: #1a1d25;
+  --theme-card: #1f232d;
+  --theme-elevated: #2a2f3b;
+  --theme-elevated-2: #363c4a;
+  --theme-line: #333947;
+  --theme-fg: #f3f4f8;
+  --theme-fg-soft: #d3d7e2;
+  --theme-muted: #a6aec0;
+  --theme-subtle: #98a1b5;
 
-  --theme-accent: #c5f36a;
-  --theme-accent-hover: #b4e64a;
-  --theme-on-accent: #111315;
+  --theme-accent: #8bb9f9;
+  --theme-accent-hover: #a3c8fb;
+  --theme-on-accent: #1b2233;
 
-  --theme-success: #8ddc91;
-  --theme-warn: #f2be65;
-  --theme-danger: #f07878;
-  --theme-info: #8fb8f0;
+  --theme-success: #7fcbaf;
+  --theme-warn: #e8c97f;
+  --theme-danger: #e79a8e;
+  --theme-info: #ab96e4;
 
-  --theme-tint-green: #2a3519;
-  --theme-tint-green-2: #1f2716;
-  --theme-green-ink: #c5f36a;
-  --theme-blue-ink: #8fb8f0;
-  --theme-orange-ink: #f2be65;
-  --theme-red-ink: #f07878;
-  --theme-pink-ink: #f08fb0;
-  --theme-body-base: #33393d;
-  --theme-body-alt: #292f34;
-  --theme-body-line: #181c20;
+  --theme-calories: #e79a8e;
+  --theme-calories-2: #f2b3a8;
+  --theme-protein: #84b0ee;
+  --theme-carbs: #ab96e4;
+  --theme-fat: #e8c97f;
+  --theme-activity: #7fcbaf;
+  --theme-activity-ink: #9be0c6;
+
+  --theme-tint-green: #263650;
+  --theme-tint-green-2: #1f2a3d;
+  --theme-green-ink: #9cc4fa;
+  --theme-blue-ink: #c6b5f3;
+  --theme-orange-ink: #f4d58d;
+  --theme-red-ink: #f4b0a5;
+  --theme-pink-ink: #efa7c2;
+  --theme-body-base: #363c4a;
+  --theme-body-alt: #2a2f3b;
+  --theme-body-line: #1a1d25;
+
+  --glass-bg: rgba(42, 47, 60, 0.66);
+  --glass-solid: #262b37;
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 26px -16px rgba(0, 0, 0, 0.5);
+  --glow-1: rgba(139, 185, 249, 0.12);
+  --glow-2: rgba(182, 161, 237, 0.1);
+  --glow-3: rgba(242, 166, 154, 0.06);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -124,28 +184,8 @@
 
 @layer base {
   :root {
-    /* Apple Health Dark Mode Palette */
-    --bg-base: #000000;
-    --bg-secondary: #121214;
-    --bg-tertiary: #1c1c1e;
-    --bg-card: #1c1c1e;
-    --bg-elevated: #2c2c2e;
-    
-    --separator: rgba(255, 255, 255, 0.1);
-    --separator-subtle: rgba(255, 255, 255, 0.05);
-
-    --text-primary: #ffffff;
-    --text-secondary: #8e8e93;
-    --text-tertiary: #636366;
-    
-    /* Semantic Apple Health Accents */
-    --accent-green: #30d158;
-    --accent-orange: #ff9f0a;
-    --accent-blue: #0a84ff;
-    --accent-red: #ff453a;
-
     /* Bottom Navigation Tokens */
-    --bottom-nav-height: 56px;
+    --bottom-nav-height: 74px; /* zone the floating nav sits in */
 
     /* Gap between the iOS status bar and the top of every screen. */
     --screen-top-gap: 11px;
@@ -189,11 +229,64 @@
   }
 }
 
-/* Inset Grouped Cell (iOS style) */
+/* Card surface: solid (readable, cheap to scroll) with a soft shadow. */
 .ios-card {
   background-color: var(--theme-card);
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--theme-fg) 6%, transparent);
+  border-radius: var(--radius-card);
+  border: 1px solid color-mix(in srgb, var(--theme-line) 60%, transparent);
+  box-shadow: var(--card-shadow);
+}
+.soft-card {
+  box-shadow: var(--card-shadow);
+}
+
+/*
+ * Glass: only for floating controls (nav, pills, sheets' chrome). Falls back
+ * to a solid surface without backdrop-filter or with reduced transparency.
+ */
+.glass {
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow), var(--glass-shine);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Soft ambient colour behind the content, so the glass has something to refract. */
+.ambient {
+  background-image:
+    radial-gradient(90% 34% at 100% 16%, var(--glow-2), transparent 70%),
+    radial-gradient(90% 34% at 0% 30%, var(--glow-1), transparent 70%),
+    radial-gradient(80% 30% at 90% 88%, var(--glow-3), transparent 70%);
+}
+
+/* The strip the floating nav sits in: content fades out beneath it. While a
+   bottom sheet is open the strip takes the sheet's colour, so the sheet reads
+   as one surface running under the nav. */
+.nav-zone {
+  background: linear-gradient(to top, var(--theme-app) 22%, color-mix(in srgb, var(--theme-app) 55%, transparent) 62%, transparent);
+}
+#nuvia-app-frame:has(.z-45) .nav-zone,
+#nuvia-app-frame:has(.z-\[45\]) .nav-zone {
+  background: var(--theme-surface);
+  box-shadow: 0 -2px 0 var(--theme-surface); /* covers the hairline at the seam */
+}
+#nuvia-app-frame:has(.z-45 > .bg-card) .nav-zone,
+#nuvia-app-frame:has(.z-\[45\] > .bg-card) .nav-zone {
+  background: var(--theme-card);
+  box-shadow: 0 -2px 0 var(--theme-card);
 }
 
 .ios-divider {
@@ -290,6 +383,25 @@
   .app-shell {
     bottom: auto;
     height: 100vh;
+  }
+}
+
+/*
+ * Installed iPhone app, light theme: iOS always draws the clock and battery in
+ * white here (black-translucent status bar), which would vanish on the pale
+ * background. A soft blue strip behind them keeps them readable.
+ */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) {
+    :root[data-theme="light"] body::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto 0;
+      height: env(safe-area-inset-top, 0px);
+      background: linear-gradient(to right, #6c87b8, #7d7fc0);
+      z-index: 30;
+      pointer-events: none;
+    }
   }
 }
 

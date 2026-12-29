@@ -8,13 +8,12 @@ import {
   Sparkles,
   Edit3,
   Calendar,
-  Clock,
   CheckCircle2,
-  PieChart,
   CalendarClock,
 } from 'lucide-react';
 import { Meal } from '@/types/database';
 import { NuviaBottomSheet } from './NuviaBottomSheet';
+import { Card } from '@/components/ui';
 import { getLocalDateString } from '@/lib/data-service';
 
 function localYesterday(): string {
@@ -85,33 +84,24 @@ export function MealDetailsModal({
   const carbsPct = Math.round((carbsCals / macroCalsSum) * 100);
   const fatPct = Math.max(0, 100 - proteinPct - carbsPct);
 
+  const hasMacros = proteinCals + carbsCals + fatCals > 0;
+  const macros = [
+    { key: 'protein', label: 'Protein', grams: protein, pct: proteinPct, dot: 'bg-protein', tint: 'bg-protein/15' },
+    { key: 'carbs', label: 'Carbs', grams: carbs, pct: carbsPct, dot: 'bg-carbs', tint: 'bg-carbs/15' },
+    { key: 'fat', label: 'Fat', grams: fat, pct: fatPct, dot: 'bg-fat', tint: 'bg-fat/15' },
+  ];
+
   // Source metadata badge
   const sourceLabel =
     meal.source === 'photo'
-      ? 'Camera AI Scan'
+      ? 'Photo scan'
       : meal.source === 'text'
-      ? 'AI Natural Language'
+      ? 'Described to AI'
       : meal.source === 'routine'
-      ? 'Routine Plan'
-      : 'Manual Entry';
+      ? 'Routine plan'
+      : 'Manual entry';
 
-  const sourceIcon =
-    meal.source === 'photo' ? (
-      <Camera className="w-3 h-3 text-green-ink" />
-    ) : meal.source === 'text' ? (
-      <Sparkles className="w-3 h-3 text-blue-ink" />
-    ) : (
-      <Edit3 className="w-3 h-3 text-muted" />
-    );
-
-  const mealTypeColor =
-    meal.meal_type === 'breakfast'
-      ? 'bg-warn/20 text-orange-ink border-warn/30'
-      : meal.meal_type === 'lunch'
-      ? 'bg-accent/20 text-green-ink border-accent/30'
-      : meal.meal_type === 'dinner'
-      ? 'bg-info/20 text-blue-ink border-info/30'
-      : 'bg-[#BF5AF2]/20 text-[#BF5AF2] border-[#BF5AF2]/30';
+  const SourceIcon = meal.source === 'photo' ? Camera : meal.source === 'text' ? Sparkles : Edit3;
 
   const handleDelete = async () => {
     if (!onDelete) return;
@@ -152,16 +142,9 @@ export function MealDetailsModal({
       ariaLabel="Meal details"
       contentClassName="space-y-4 pb-6 sm:pb-8"
       title={
-        <div className="flex items-center gap-2">
-          <span
-            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider border ${mealTypeColor}`}
-          >
-            {meal.meal_type}
-          </span>
-          <div className="flex items-center gap-1 text-[11px] text-muted">
-            <Clock className="w-3 h-3" />
-            <span>{formattedTime}</span>
-          </div>
+        <div className="min-w-0">
+          <h3 className="text-lg font-bold text-fg tracking-tight leading-snug capitalize truncate">{meal.meal_type}</h3>
+          <p className="text-xs text-muted tabular-nums truncate">{formattedTime}</p>
         </div>
       }
       headerAction={
@@ -175,12 +158,12 @@ export function MealDetailsModal({
                   setMoveError(null);
                 }}
                 aria-expanded={isMoveOpen}
-                className={`h-8 px-3 rounded-full flex items-center gap-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                  isMoveOpen ? 'bg-fg text-app' : 'bg-fg/5 hover:bg-fg/10 text-fg-soft'
+                className={`h-10 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
+                  isMoveOpen ? 'bg-accent/20 text-green-ink' : 'bg-elevated hover:bg-elevated-2 text-fg'
                 }`}
                 title="Move to another day"
               >
-                <CalendarClock className="w-3.5 h-3.5" />
+                <CalendarClock className="w-4 h-4" />
                 Move
               </button>
             )}
@@ -189,10 +172,11 @@ export function MealDetailsModal({
                 type="button"
                 onClick={handleDelete}
                 disabled={deleting}
-                className="w-8 h-8 rounded-full bg-fg/5 hover:bg-fg/10 flex items-center justify-center text-muted hover:text-red-ink transition-colors cursor-pointer"
+                className="w-10 h-10 rounded-full bg-elevated hover:bg-danger/20 flex items-center justify-center text-muted hover:text-red-ink transition-colors cursor-pointer disabled:opacity-50"
                 title="Delete meal"
+                aria-label="Delete meal"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             )}
         </>
@@ -208,15 +192,15 @@ export function MealDetailsModal({
             return (
               <section
                 aria-label="Move meal to another day"
-                className="rounded-[var(--radius-card)] border border-line bg-card p-4 space-y-4"
+                className="ios-card p-4 space-y-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-accent/15 text-green-ink flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-accent/20 text-green-ink flex items-center justify-center shrink-0">
                       <CalendarClock className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-fg">Move to another day</p>
+                      <p className="text-sm font-bold text-fg">Move to another day</p>
                       <p className="mt-0.5 text-xs text-muted">
                         Now on {shortDate(mealDateStr)} · keeps {formattedTime}
                       </p>
@@ -225,7 +209,7 @@ export function MealDetailsModal({
                   <button
                     type="button"
                     onClick={() => setIsMoveOpen(false)}
-                    className="text-xs font-semibold text-muted hover:text-fg cursor-pointer -my-1 py-1"
+                    className="h-10 px-2 -my-2 -mr-2 text-xs font-semibold text-muted hover:text-fg cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -245,13 +229,13 @@ export function MealDetailsModal({
                         onClick={() => setMoveDate(o.value)}
                         className={`relative h-16 px-3 rounded-[var(--radius-control)] border text-left transition-colors cursor-pointer disabled:cursor-default ${
                           isSelected
-                            ? 'border-accent bg-accent/10'
+                            ? 'border-accent bg-accent/20'
                             : isCurrent
-                              ? 'border-line bg-elevated/40 opacity-60'
-                              : 'border-line bg-elevated/40 hover:border-fg/30'
+                              ? 'border-transparent bg-elevated opacity-60'
+                              : 'border-transparent bg-elevated hover:bg-elevated-2'
                         }`}
                       >
-                        <span className="block text-sm font-extrabold text-fg">{o.label}</span>
+                        <span className="block text-sm font-bold text-fg">{o.label}</span>
                         <span className="block mt-0.5 text-[11px] font-semibold text-muted">
                           {isCurrent ? 'Current day' : shortDate(o.value)}
                         </span>
@@ -264,7 +248,7 @@ export function MealDetailsModal({
                 </div>
 
                 <div>
-                  <label htmlFor="move-meal-date" className="block text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+                  <label htmlFor="move-meal-date" className="block text-xs font-semibold text-muted">
                     Or pick a date
                   </label>
                   <input
@@ -273,7 +257,7 @@ export function MealDetailsModal({
                     value={moveDate}
                     max={todayStr}
                     onChange={(e) => setMoveDate(e.target.value)}
-                    className="mt-1.5 w-full h-11 px-3 rounded-[var(--radius-control)] bg-elevated/40 border border-line text-sm font-semibold text-fg [color-scheme:inherit] focus:outline-none focus:border-accent"
+                    className="mt-1.5 w-full h-12 px-3 rounded-[var(--radius-control)] bg-elevated border border-transparent text-sm font-semibold text-fg [color-scheme:inherit] focus:outline-none focus:border-accent"
                   />
                 </div>
 
@@ -281,7 +265,7 @@ export function MealDetailsModal({
                   type="button"
                   disabled={moving || !isValidTarget}
                   onClick={() => handleMove(moveDate)}
-                  className="w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-extrabold hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                  className="w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-bold hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition active:scale-[0.98]"
                 >
                   {moving
                     ? 'Moving…'
@@ -301,224 +285,159 @@ export function MealDetailsModal({
             );
           })()}
 
-          {/* Meal Photo or Aesthetic Hero Header */}
+          {/* Meal photo, or a plain title card */}
           {meal.image_url ? (
-            <div className="relative w-full h-52 rounded-2xl overflow-hidden border border-fg/10 shadow-lg group">
+            <div className="relative w-full h-60 rounded-[var(--radius-card)] overflow-hidden bg-elevated">
               <img
                 src={meal.image_url}
                 alt={meal.description || 'Meal photo'}
                 className="w-full h-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-              <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
-                <div>
-                  <h3 className="text-base font-bold text-white leading-tight drop-shadow-md">
-                    {meal.description || 'Logged Meal'}
-                  </h3>
-                  <div className="flex items-center gap-1.5 mt-1 text-[11px] text-zinc-300">
-                    <Calendar className="w-3 h-3 text-green-ink" />
-                    <span>{formattedDate}</span>
-                  </div>
-                </div>
-                <div className="bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-full border border-fg/10 flex items-center gap-1.5 text-[11px] text-zinc-200">
-                  {sourceIcon}
-                  <span>{sourceLabel}</span>
-                </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+              <div className="absolute top-3 left-3 h-7 px-2.5 rounded-full bg-black/50 backdrop-blur-sm flex items-center gap-1.5 text-[11px] font-semibold text-white">
+                <SourceIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{sourceLabel}</span>
+              </div>
+              <div className="absolute bottom-3.5 left-4 right-4 text-white">
+                <h3 className="text-xl font-bold leading-tight line-clamp-3 break-words">
+                  {meal.description || 'Logged Meal'}
+                </h3>
+                <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-white/90">
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{formattedDate}</span>
+                </p>
               </div>
             </div>
           ) : (
-            <div className="ios-card p-4 space-y-2 border border-fg/10 bg-gradient-to-br from-fg/[0.05] to-transparent">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-fg/10 flex items-center justify-center text-orange-ink">
-                    <Utensils className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-fg leading-tight">
-                      {meal.description || 'Logged Meal'}
-                    </h3>
-                    <div className="flex items-center gap-1 text-[11px] text-muted mt-0.5">
-                      <Calendar className="w-3 h-3 text-green-ink" />
-                      <span>{formattedDate}</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="bg-fg/5 px-2.5 py-1 rounded-full border border-fg/10 flex items-center gap-1.5 text-[10px] text-zinc-300">
-                  {sourceIcon}
-                  <span>{sourceLabel}</span>
+            <Card className="p-4 flex items-start gap-3">
+              <div className="w-12 h-12 shrink-0 rounded-2xl bg-calories/20 flex items-center justify-center text-calories-ink">
+                <Utensils className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-lg font-bold text-fg leading-tight break-words">
+                  {meal.description || 'Logged Meal'}
+                </h3>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                    {formattedDate}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <SourceIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                    {sourceLabel}
+                  </span>
                 </div>
               </div>
-            </div>
+            </Card>
           )}
 
-          {/* Quick Nutrition Cards */}
-          <div className="grid grid-cols-4 gap-2 text-center">
-            <div className="ios-card p-3 border border-fg/10">
-              <span className="text-[10px] font-semibold text-muted uppercase tracking-wider block">
-                Calories
+          {/* Calories and macros */}
+          <Card className="p-4">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className="w-2 h-2 rounded-full bg-calories" aria-hidden="true" />
+              Calories
+            </p>
+            <p className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-[34px] leading-none font-extrabold tracking-tight text-fg tabular-nums">
+                {calories.toLocaleString()}
               </span>
-              <span className="text-lg font-bold text-fg mt-0.5 block">
-                {calories}
-              </span>
-              <span className="text-[9px] text-muted">kcal</span>
+              <span className="text-sm font-semibold text-muted">kcal</span>
+            </p>
+
+            <div className="mt-4 flex h-2 gap-0.5 rounded-full overflow-hidden bg-elevated" aria-hidden="true">
+              {hasMacros &&
+                macros.map((m) => (
+                  <div key={m.key} style={{ width: `${m.pct}%` }} className={`h-full ${m.dot}`} title={`${m.label} ${m.pct}%`} />
+                ))}
             </div>
 
-            <div className="ios-card p-3 border border-fg/10">
-              <span className="text-[10px] font-semibold text-green-ink uppercase tracking-wider block">
-                Protein
-              </span>
-              <span className="text-lg font-bold text-green-ink mt-0.5 block">
-                {protein}
-              </span>
-              <span className="text-[9px] text-muted">g ({proteinPct}%)</span>
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {macros.map((m) => (
+                <div key={m.key} className={`rounded-2xl p-3 min-w-0 ${m.tint}`}>
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
+                    {m.label}
+                  </p>
+                  <p className="mt-1 text-lg leading-tight font-extrabold text-fg tabular-nums">
+                    {m.grams}
+                    <span className="ml-0.5 text-xs font-semibold text-muted">g</span>
+                  </p>
+                  {hasMacros && <p className="text-[11px] font-medium text-muted tabular-nums">{m.pct}%</p>}
+                </div>
+              ))}
             </div>
+          </Card>
 
-            <div className="ios-card p-3 border border-fg/10">
-              <span className="text-[10px] font-semibold text-orange-ink uppercase tracking-wider block">
-                Carbs
-              </span>
-              <span className="text-lg font-bold text-orange-ink mt-0.5 block">
-                {carbs}
-              </span>
-              <span className="text-[9px] text-muted">g ({carbsPct}%)</span>
-            </div>
-
-            <div className="ios-card p-3 border border-fg/10">
-              <span className="text-[10px] font-semibold text-pink-ink uppercase tracking-wider block">
-                Fat
-              </span>
-              <span className="text-lg font-bold text-pink-ink mt-0.5 block">
-                {fat}
-              </span>
-              <span className="text-[9px] text-muted">g ({fatPct}%)</span>
-            </div>
-          </div>
-
-          {/* Macro Calorie Distribution Progress Bar */}
-          <div className="ios-card p-3.5 space-y-2 border border-fg/10">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted flex items-center gap-1.5 font-medium">
-                <PieChart className="w-3.5 h-3.5 text-green-ink" />
-                Macro Calorie Split
-              </span>
-              <span className="text-[11px] text-zinc-400 font-mono">
-                {calories} total kcal
-              </span>
-            </div>
-
-            <div className="w-full h-2.5 rounded-full overflow-hidden bg-fg/10 flex gap-0.5">
-              <div
-                style={{ width: `${proteinPct}%` }}
-                className="bg-accent h-full transition-all duration-300"
-                title={`Protein ${proteinPct}%`}
-              />
-              <div
-                style={{ width: `${carbsPct}%` }}
-                className="bg-warn h-full transition-all duration-300"
-                title={`Carbs ${carbsPct}%`}
-              />
-              <div
-                style={{ width: `${fatPct}%` }}
-                className="bg-[#FF375F] h-full transition-all duration-300"
-                title={`Fat ${fatPct}%`}
-              />
-            </div>
-
-            <div className="flex items-center justify-between text-[11px] text-zinc-400 pt-0.5">
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-accent" />
-                Protein {proteinPct}%
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-warn" />
-                Carbs {carbsPct}%
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-[#FF375F]" />
-                Fat {fatPct}%
-              </span>
-            </div>
-          </div>
-
-          {/* Food Items & Ingredients Breakdown */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted uppercase tracking-wider">
-                Foods & Portions ({meal.items?.length || 1})
-              </span>
+          {/* Foods and portions */}
+          <section className="space-y-2" aria-label="Foods and portions">
+            <div className="flex items-baseline justify-between gap-3 px-1">
+              <h4 className="text-sm font-bold text-fg">
+                Foods and portions <span className="font-semibold text-muted">{meal.items?.length || 1}</span>
+              </h4>
               {meal.confidence && (
-                <span className="flex items-center gap-1 text-[10px] text-zinc-400">
-                  <CheckCircle2 className="w-3 h-3 text-green-ink" />
-                  AI Confidence: <span className="capitalize font-semibold text-fg">{meal.confidence}</span>
+                <span className="text-xs text-muted shrink-0">
+                  <span className="capitalize font-semibold text-fg-soft">{meal.confidence}</span> confidence
                 </span>
               )}
             </div>
 
-            {meal.items && meal.items.length > 0 ? (
-              <div className="ios-card divide-y divide-fg/[0.06] overflow-hidden border border-fg/10">
-                {meal.items.map((it, idx) => (
-                  <div
-                    key={it.id || idx}
-                    className="p-3.5 flex items-center justify-between gap-2 hover:bg-fg/[0.02] transition-colors"
-                  >
-                    <div>
-                      <h4 className="text-xs font-semibold text-fg">
-                        {it.name}
-                      </h4>
-                      <p className="text-[11px] text-muted mt-0.5">
+            <Card as="div" className="divide-y divide-line/60 overflow-hidden">
+              {meal.items && meal.items.length > 0 ? (
+                meal.items.map((it, idx) => (
+                  <div key={it.id || idx} className="px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h5 className="text-sm font-semibold text-fg break-words">{it.name}</h5>
+                      <p className="mt-0.5 text-xs text-muted tabular-nums">
                         {it.estimated_quantity
                           ? `${it.estimated_quantity} ${it.estimated_unit || ''}`
                           : 'Portion recorded'}
                         {(it.protein_g !== null || it.carbs_g !== null || it.fat_g !== null) && (
-                          <span className="ml-1 text-zinc-400">
-                            · {it.protein_g || 0}g P · {it.carbs_g || 0}g C · {it.fat_g || 0}g F
+                          <span>
+                            {' '}· P {it.protein_g || 0}g · C {it.carbs_g || 0}g · F {it.fat_g || 0}g
                           </span>
                         )}
                       </p>
                     </div>
-
-                    <div className="text-right whitespace-nowrap">
-                      <span className="text-xs font-bold text-fg">
-                        {it.calories || 0}
-                      </span>
-                      <span className="text-[10px] text-muted ml-1">kcal</span>
-                    </div>
+                    <p className="text-right whitespace-nowrap shrink-0">
+                      <span className="text-sm font-bold text-fg tabular-nums">{it.calories || 0}</span>
+                      <span className="text-xs text-muted ml-1">kcal</span>
+                    </p>
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="ios-card p-3.5 border border-fg/10 flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-semibold text-fg">
-                    {meal.description || 'Logged Food Item'}
-                  </h4>
-                  <p className="text-[11px] text-muted mt-0.5">
-                    {protein}g protein · {carbs}g carbs · {fat}g fat
+                ))
+              ) : (
+                <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h5 className="text-sm font-semibold text-fg break-words">
+                      {meal.description || 'Logged Food Item'}
+                    </h5>
+                    <p className="mt-0.5 text-xs text-muted tabular-nums">
+                      {protein}g protein · {carbs}g carbs · {fat}g fat
+                    </p>
+                  </div>
+                  <p className="text-right whitespace-nowrap shrink-0">
+                    <span className="text-sm font-bold text-fg tabular-nums">{calories}</span>
+                    <span className="text-xs text-muted ml-1">kcal</span>
                   </p>
                 </div>
-                <div className="text-right">
-                  <span className="text-xs font-bold text-fg">{calories}</span>
-                  <span className="text-[10px] text-muted ml-1">kcal</span>
-                </div>
-              </div>
-            )}
-          </div>
+              )}
+            </Card>
+          </section>
 
-          {/* AI Nutritional Insights / Notes (if available) */}
+          {/* Nuvia's note on the meal (if available) */}
           {meal.ai_analysis && (
-            <div className="ios-card p-3.5 space-y-1.5 border border-fg/10 bg-fg/[0.02]">
-              <span className="text-[11px] font-semibold text-green-ink flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                AI Health & Nutrition Summary
-              </span>
-              <p className="text-xs text-zinc-300 leading-relaxed">
+            <section className="rounded-[var(--radius-card)] bg-info/15 p-4">
+              <h4 className="text-sm font-bold text-blue-ink flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4" aria-hidden="true" />
+                Nuvia&apos;s notes
+              </h4>
+              <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">
                 {typeof meal.ai_analysis === 'string'
                   ? meal.ai_analysis
                   : meal.ai_analysis?.notes ||
                     meal.ai_analysis?.summary ||
                     `Balanced ${meal.meal_type} with ${protein}g protein supporting lean muscle preservation and recovery.`}
               </p>
-            </div>
+            </section>
           )}
     </NuviaBottomSheet>
   );

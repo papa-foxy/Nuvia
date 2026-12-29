@@ -64,14 +64,14 @@ export function PwaInstallBanner() {
 
   return (
     <div className="w-full px-4 pt-3 pb-1">
-      <div className="bg-gradient-to-r from-slate-900/95 via-slate-900/80 to-slate-950 p-3 rounded-2xl border border-emerald-500/30 shadow-lg flex items-center justify-between gap-3 text-xs text-fg">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+      <div className="bg-card border border-line/60 soft-card rounded-2xl p-3 flex items-center justify-between gap-2 text-fg">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-accent/20 text-green-ink flex items-center justify-center shrink-0">
             {isIOS ? <Share className="w-4 h-4" /> : <Download className="w-4 h-4" />}
           </div>
-          <div>
-            <p className="font-bold tracking-tight">Install Nuvia App</p>
-            <p className="text-[10px] text-slate-400">
+          <div className="min-w-0">
+            <p className="text-sm font-bold tracking-tight">Install Nuvia App</p>
+            <p className="text-xs text-muted leading-snug mt-0.5">
               {isIOS
                 ? 'Tap Share, then "Add to Home Screen"'
                 : 'Add to your home screen for quick access'}
@@ -79,18 +79,19 @@ export function PwaInstallBanner() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           {!isIOS && deferredPrompt && (
             <button
               onClick={handleInstallClick}
-              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition-colors shadow-sm"
+              className="h-10 px-4 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs transition active:scale-[0.98] cursor-pointer"
             >
               Install
             </button>
           )}
           <button
             onClick={handleDismiss}
-            className="p-1 rounded-lg text-slate-400 hover:text-fg hover:bg-slate-800"
+            aria-label="Dismiss"
+            className="w-10 h-10 flex items-center justify-center rounded-full text-muted hover:text-fg hover:bg-elevated transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

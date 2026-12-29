@@ -9,15 +9,14 @@ import {
   Heart,
   Zap,
   ChevronDown,
-  ChevronUp,
   Plus,
-  Sparkles,
   Calendar,
   Moon,
   Droplets,
 } from 'lucide-react';
 import { Meal, ExerciseLog, DailySummary } from '@/types/database';
 import { WorkoutRoutine } from '@/types/routine';
+import { Card, EmptyState } from '@/components/ui';
 import { DayMuscleMap } from './workout/DayMuscleMap';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 
@@ -194,7 +193,7 @@ export function DayDetailsModal({
       {/* Backdrop: bounded above bottom navigation */}
       <div
         onClick={triggerClose}
-        className={`fixed md:absolute top-0 left-0 right-0 z-40 bg-black/75 backdrop-blur-sm transition-opacity duration-200 cursor-pointer ${
+        className={`fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity duration-200 cursor-pointer ${
           isClosing ? 'opacity-0' : 'opacity-100'
         }`}
         style={{
@@ -220,7 +219,7 @@ export function DayDetailsModal({
               : `translateY(${dragY}px)`,
             transition: isDragging ? 'none' : 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
-          className="pointer-events-auto relative z-10 w-full max-w-md bg-card border-t border-x border-b-0 border-fg/10 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col shadow-2xl overflow-hidden will-change-transform"
+          className="pointer-events-auto relative z-10 w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col shadow-2xl overflow-hidden will-change-transform"
         >
         {/* iOS Drag Handle */}
         <div
@@ -228,9 +227,9 @@ export function DayDetailsModal({
           onTouchMove={(e) => handleTouchMove(e, true)}
           onTouchEnd={handleTouchEnd}
           onMouseDown={handleMouseDown}
-          className="flex flex-col items-center justify-center pt-3 pb-1 cursor-grab active:cursor-grabbing w-full touch-none select-none hover:bg-fg/[0.02] transition-colors"
+          className="flex flex-col items-center justify-center pt-2.5 pb-1 cursor-grab active:cursor-grabbing w-full touch-none select-none"
         >
-          <div className="w-12 h-1.5 rounded-full bg-fg/30 hover:bg-fg/50 transition-colors" />
+          <div className="w-10 h-1.5 rounded-full bg-elevated-2" />
         </div>
 
         {/* Modal Top Header */}
@@ -239,20 +238,20 @@ export function DayDetailsModal({
           onTouchMove={(e) => handleTouchMove(e, true)}
           onTouchEnd={handleTouchEnd}
           onMouseDown={handleMouseDown}
-          className="flex items-center justify-between px-5 py-2.5 border-b border-fg/5 cursor-grab active:cursor-grabbing touch-none select-none"
+          className="flex items-center justify-between px-5 py-2.5 border-b border-line/60 cursor-grab active:cursor-grabbing touch-none select-none"
         >
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-fg/10 flex items-center justify-center text-fg">
-              <Calendar className="w-4 h-4 text-green-ink" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 shrink-0 rounded-full bg-accent/20 flex items-center justify-center text-green-ink">
+              <Calendar className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-fg tracking-tight">Day Details</h2>
-              <p className="text-[11px] text-muted">{formattedDate}</p>
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-fg tracking-tight leading-snug">Day details</h2>
+              <p className="text-xs text-muted truncate">{formattedDate}</p>
             </div>
           </div>
           <button
             onClick={triggerClose}
-            className="w-8 h-8 rounded-full bg-fg/10 hover:bg-fg/15 flex items-center justify-center text-zinc-300 hover:text-fg transition-colors cursor-pointer"
+            className="w-10 h-10 shrink-0 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -267,292 +266,242 @@ export function DayDetailsModal({
           onTouchEnd={handleTouchEnd}
           className="flex-1 overflow-y-auto px-5 py-4 pb-6 sm:pb-8 space-y-4 overscroll-contain"
         >
-          {/* Status Banner */}
-          <div className="ios-card p-4 space-y-3 border border-fg/10 bg-gradient-to-br from-fg/[0.05] to-transparent">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                    hasExercises
-                      ? 'bg-accent/20 text-green-ink'
-                      : routine
-                      ? 'bg-warn/20 text-orange-ink'
-                      : 'bg-info/20 text-blue-ink'
-                  }`}
-                >
-                  {hasExercises ? (
-                    <Dumbbell className="w-5 h-5" />
-                  ) : routine ? (
-                    <Zap className="w-5 h-5" />
-                  ) : (
-                    <Heart className="w-5 h-5" />
-                  )}
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-fg">
-                    {hasExercises
-                      ? `Workout Logged (${exercises.length} ${exercises.length === 1 ? 'Exercise' : 'Exercises'})`
-                      : routine
-                      ? `Scheduled: ${routine.title}`
-                      : 'Active Recovery & Rest Day'}
-                  </h3>
-                  <p className="text-[11px] text-zinc-400">
-                    {isToday ? 'Today' : formattedDate}
-                  </p>
-                </div>
-              </div>
-
-              <span
-                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+          {/* Status and the day's numbers */}
+          <Card className="p-4">
+            <div className="flex items-start gap-3">
+              <div
+                className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center ${
                   hasExercises
-                    ? 'bg-accent/20 text-green-ink border border-accent/30'
+                    ? 'bg-activity/20 text-activity-ink'
                     : routine
-                    ? 'bg-warn/20 text-orange-ink border border-warn/30'
-                    : 'bg-info/20 text-blue-ink border border-info/30'
+                    ? 'bg-accent/20 text-green-ink'
+                    : 'bg-info/20 text-blue-ink'
+                }`}
+                aria-hidden="true"
+              >
+                {hasExercises ? (
+                  <Dumbbell className="w-5 h-5" />
+                ) : routine ? (
+                  <Zap className="w-5 h-5" />
+                ) : (
+                  <Heart className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-bold text-fg leading-snug break-words">
+                  {hasExercises ? 'Workout logged' : routine ? routine.title : 'Rest and recovery day'}
+                </h3>
+                <p className="mt-0.5 text-xs text-muted">
+                  {isToday ? 'Today' : formattedDate}
+                  {hasExercises && ` · ${exercises.length} ${exercises.length === 1 ? 'exercise' : 'exercises'}`}
+                </p>
+              </div>
+              <span
+                className={`shrink-0 h-7 px-2.5 rounded-full text-xs font-bold flex items-center ${
+                  hasExercises
+                    ? 'bg-success/20 text-activity-ink'
+                    : routine
+                    ? 'bg-accent/20 text-green-ink'
+                    : 'bg-info/20 text-blue-ink'
                 }`}
               >
-                {hasExercises ? 'Completed' : routine ? 'Prescribed' : 'Rest Day'}
+                {hasExercises ? 'Completed' : routine ? 'Scheduled' : 'Rest day'}
               </span>
             </div>
 
             {/* Quick Metrics */}
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              <div className="bg-app/30 rounded-xl p-2 text-center border border-fg/5">
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Intake</span>
-                <span className="text-sm font-bold text-fg mt-0.5 block">
-                  {summary?.calories_consumed || 0} <span className="text-[9px] font-normal text-zinc-400">kcal</span>
-                </span>
-              </div>
-              <div className="bg-app/30 rounded-xl p-2 text-center border border-fg/5">
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Burned</span>
-                <span className="text-sm font-bold text-orange-ink mt-0.5 block">
-                  {summary?.calories_burned || 0} <span className="text-[9px] font-normal text-zinc-400">kcal</span>
-                </span>
-              </div>
-              <div className="bg-app/30 rounded-xl p-2 text-center border border-fg/5">
-                <span className="text-[10px] text-zinc-400 uppercase tracking-wider block">Protein</span>
-                <span className="text-sm font-bold text-green-ink mt-0.5 block">
-                  {summary?.protein_consumed || 0} <span className="text-[9px] font-normal text-zinc-400">g</span>
-                </span>
-              </div>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              {[
+                { label: 'Eaten', value: summary?.calories_consumed || 0, unit: 'kcal', dot: 'bg-calories', tint: 'bg-calories/15' },
+                { label: 'Burned', value: summary?.calories_burned || 0, unit: 'kcal', dot: 'bg-activity', tint: 'bg-activity/15' },
+                { label: 'Protein', value: summary?.protein_consumed || 0, unit: 'g', dot: 'bg-protein', tint: 'bg-protein/15' },
+              ].map((s) => (
+                <div key={s.label} className={`rounded-2xl p-3 min-w-0 ${s.tint}`}>
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
+                    {s.label}
+                  </p>
+                  <p className="mt-1 text-base leading-tight font-extrabold text-fg tabular-nums">
+                    {s.value.toLocaleString()}
+                    <span className="ml-0.5 text-[11px] font-semibold text-muted">{s.unit}</span>
+                  </p>
+                </div>
+              ))}
             </div>
-          </div>
+          </Card>
 
           {/* SCHEDULED ROUTINE MOVEMENTS (If day has routine prescribed & not completed yet) */}
           {routine && !hasExercises && (
-            <div className="ios-card p-4 space-y-3 border border-accent/25 bg-gradient-to-br from-accent/10 via-card to-surface">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-accent/20 text-green-ink flex items-center justify-center">
-                    <Dumbbell className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-fg">{routine.title}</h4>
-                    <p className="text-[11px] text-green-ink">
-                      {routine.focus || 'Training'} · {routine.exercises.length} movements
-                    </p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-accent text-on-accent">
-                  Scheduled
-                </span>
+            <Card className="overflow-hidden">
+              <div className="p-4 pb-3">
+                <h4 className="text-sm font-bold text-fg">Planned workout</h4>
+                <p className="mt-0.5 text-xs text-muted">
+                  {routine.focus || 'Training'} · {routine.exercises.length} movements
+                </p>
+                <p className="mt-2 text-[13px] text-fg-soft leading-relaxed">
+                  This day is programmed for strength training. Complete your movements with controlled tempo and rest 60–90 seconds between sets.
+                </p>
               </div>
 
-              <p className="text-xs text-zinc-300 leading-relaxed">
-                <strong className="text-fg">Guideline:</strong> This day is programmed for strength training. Complete your movements with controlled tempo and rest 60–90 seconds between sets.
-              </p>
-
               {/* Exercises List */}
-              <div className="space-y-1.5 pt-1">
+              <div className="divide-y divide-line/60 border-t border-line/60">
                 {routine.exercises.map((ex, idx) => (
-                  <div
-                    key={ex.id || idx}
-                    className="flex items-center justify-between p-2 rounded-xl bg-app/40 border border-fg/5 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-lg overflow-hidden bg-app/60 shrink-0 border border-fg/10">
+                  <div key={ex.id || idx} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-xl overflow-hidden bg-elevated shrink-0">
                         <ExerciseThumbnail exercise={ex} aspectRatio="1/1" className="w-full h-full" />
                       </div>
                       <div className="min-w-0">
-                        <p className="font-semibold text-fg truncate text-xs">{ex.name}</p>
-                        <p className="text-[10px] text-muted truncate">{ex.target_muscle}</p>
+                        <p className="text-sm font-semibold text-fg truncate">{ex.name}</p>
+                        <p className="text-xs text-muted truncate">{ex.target_muscle}</p>
                       </div>
                     </div>
-                    <span className="text-xs font-mono font-bold text-green-ink shrink-0 ml-2">
+                    <span className="text-[13px] font-bold text-fg tabular-nums shrink-0">
                       {ex.sets} × {ex.reps}
                     </span>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           )}
 
           {/* REST DAY GUIDELINE (If no workout routine scheduled & no workout logged) */}
           {!routine && !hasExercises && (
-            <div className="ios-card p-4 space-y-2.5 border border-info/25 bg-gradient-to-br from-info/10 via-card to-surface">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-blue-ink">
-                  <Heart className="w-4 h-4" />
-                  <span className="text-xs font-bold uppercase tracking-wider">Rest & Recovery Guideline</span>
-                </div>
-                <span className="text-[10px] font-semibold text-sky-400 px-2 py-0.5 rounded-full bg-info/15 border border-info/20">
-                  Active Recovery
-                </span>
-              </div>
-              <p className="text-xs text-zinc-300 leading-relaxed">
+            <section className="rounded-[var(--radius-card)] bg-info/15 p-4">
+              <h4 className="text-sm font-bold text-blue-ink">Make the most of a rest day</h4>
+              <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">
                 No workout routine is scheduled for this day. Muscles rebuild and strengthen during recovery. Prioritize hydration, adequate protein intake, light walking, and 7–8 hours of restorative sleep.
               </p>
-              <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-zinc-300">
-                <div className="p-2 rounded-xl bg-app/30 border border-fg/5 flex items-center gap-2">
-                  <Droplets className="w-3.5 h-3.5 text-blue-ink shrink-0" />
-                  <span>2.5L+ Hydration</span>
-                </div>
-                <div className="p-2 rounded-xl bg-app/30 border border-fg/5 flex items-center gap-2">
-                  <Flame className="w-3.5 h-3.5 text-orange-ink shrink-0" />
-                  <span>Protein synthesis</span>
-                </div>
-                <div className="p-2 rounded-xl bg-app/30 border border-fg/5 flex items-center gap-2">
-                  <Heart className="w-3.5 h-3.5 text-pink-400 shrink-0" />
-                  <span>Light 15m walk</span>
-                </div>
-                <div className="p-2 rounded-xl bg-app/30 border border-fg/5 flex items-center gap-2">
-                  <Moon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                  <span>7–8h Deep sleep</span>
-                </div>
-              </div>
-            </div>
+              <ul className="mt-3 grid grid-cols-2 gap-2 text-xs font-semibold text-fg">
+                {[
+                  { icon: Droplets, label: '2.5L+ hydration' },
+                  { icon: Flame, label: 'Enough protein' },
+                  { icon: Heart, label: 'Light 15m walk' },
+                  { icon: Moon, label: '7–8h deep sleep' },
+                ].map(({ icon: Icon, label }) => (
+                  <li key={label} className="px-3 py-2.5 rounded-2xl bg-card flex items-center gap-2 min-w-0">
+                    <Icon className="w-4 h-4 text-blue-ink shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">{label}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {/* Muscles worked this day (same anatomy map as the Workout tab) */}
           <DayMuscleMap key={dateStr} exercises={exercises} routine={routine} />
 
           {/* LOGGED MEALS ON THIS SPECIFIC DAY */}
-          <div className="space-y-2.5 pt-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted uppercase tracking-wider">
-                Meals Logged ({meals.length})
-              </span>
+          <section className="space-y-2" aria-label="Meals">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <h4 className="text-sm font-bold text-fg">
+                Meals <span className="font-semibold text-muted">{meals.length}</span>
+              </h4>
               {isToday && onOpenAddMeal && (
                 <button
                   onClick={() => {
                     onClose();
                     onOpenAddMeal();
                   }}
-                  className="text-xs text-green-ink hover:underline font-semibold flex items-center gap-1"
+                  className="h-10 px-2 -mr-2 text-xs text-green-ink font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  Log Meal
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  Log meal
                 </button>
               )}
             </div>
 
             {meals.length === 0 ? (
-              <div className="ios-card p-4 text-center space-y-1.5 border border-fg/5">
-                <Utensils className="w-5 h-5 text-zinc-500 mx-auto" />
-                <p className="text-xs text-zinc-400">
-                  {isToday ? 'No meals logged yet today.' : 'No meal records logged for this day.'}
-                </p>
-              </div>
+              <Card as="div">
+                <EmptyState
+                  compact
+                  icon={Utensils}
+                  title="No meals logged"
+                  body={isToday ? 'Meals you log today will show up here.' : 'There are no meals for this day.'}
+                />
+              </Card>
             ) : (
-              <div className="space-y-2">
+              <Card as="div" className="divide-y divide-line/60 overflow-hidden">
                 {meals.map((m) => {
                   const isExpanded = expandedMealId === m.id;
 
                   return (
-                    <div
-                      key={m.id}
-                      className="ios-card overflow-hidden border border-fg/5"
-                    >
+                    <div key={m.id}>
                       <div
                         onClick={() => setExpandedMealId(isExpanded ? null : m.id)}
-                        className="p-3 flex items-center justify-between cursor-pointer hover:bg-fg/[0.02]"
+                        className="p-3 flex items-center gap-3 cursor-pointer hover:bg-elevated/40 transition-colors"
                       >
-                        <div className="flex items-center gap-2.5">
-                          {m.image_url ? (
-                            <img
-                              src={m.image_url}
-                              alt={m.description || 'Meal'}
-                              className="w-9 h-9 rounded-xl object-cover border border-fg/10"
-                            />
-                          ) : (
-                            <div className="w-9 h-9 rounded-xl bg-fg/5 flex items-center justify-center text-zinc-400">
-                              <Utensils className="w-3.5 h-3.5 text-zinc-400" />
-                            </div>
-                          )}
-
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-xs font-bold text-fg capitalize">
-                                {m.meal_type}
-                              </span>
-                              <span className="text-[9px] text-zinc-500 font-mono">
-                                {new Date(m.meal_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                            </div>
-                            <p className="text-xs text-zinc-300 line-clamp-1 max-w-[170px]">
-                              {m.description}
-                            </p>
+                        {m.image_url ? (
+                          <img
+                            src={m.image_url}
+                            alt={m.description || 'Meal'}
+                            className="w-14 h-14 shrink-0 rounded-2xl object-cover"
+                          />
+                        ) : (
+                          <div className="w-14 h-14 shrink-0 rounded-2xl bg-calories/15 flex items-center justify-center text-calories-ink">
+                            <Utensils className="w-5 h-5" aria-hidden="true" />
                           </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-semibold text-muted">
+                            <span className="capitalize">{m.meal_type}</span> ·{' '}
+                            {new Date(m.meal_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                          <p className="text-sm font-semibold text-fg truncate">{m.description}</p>
+                          <p className="text-xs text-fg-soft tabular-nums">
+                            <span className="font-bold text-fg">{(Number(m.calories) || 0).toLocaleString()}</span> kcal
+                          </p>
                         </div>
 
-                        <div className="flex items-center gap-2 text-right">
-                          <div>
-                            <span className="text-xs font-bold text-fg block">
-                              {m.calories} <span className="text-[9px] text-zinc-400 font-normal">kcal</span>
-                            </span>
-                          </div>
-                          {isExpanded ? (
-                            <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
-                          )}
-                        </div>
+                        <ChevronDown
+                          className={`w-5 h-5 shrink-0 text-subtle transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                          aria-hidden="true"
+                        />
                       </div>
 
                       {/* Expanded details */}
                       {isExpanded && (
-                        <div className="px-3 pb-3 pt-2 border-t border-fg/5 space-y-2 bg-app/20 text-xs">
-                          <div className="grid grid-cols-3 gap-1 text-center">
-                            <div className="bg-fg/5 p-1 rounded-lg">
-                              <span className="text-[9px] text-zinc-400 block">Carbs</span>
-                              <span className="text-xs font-semibold text-fg">{m.carbs_g}g</span>
-                            </div>
-                            <div className="bg-fg/5 p-1 rounded-lg">
-                              <span className="text-[9px] text-zinc-400 block">Protein</span>
-                              <span className="text-xs font-semibold text-fg">{m.protein_g}g</span>
-                            </div>
-                            <div className="bg-fg/5 p-1 rounded-lg">
-                              <span className="text-[9px] text-zinc-400 block">Fat</span>
-                              <span className="text-xs font-semibold text-fg">{m.fat_g}g</span>
-                            </div>
+                        <div className="px-3 pb-3 space-y-2.5">
+                          <div className="grid grid-cols-3 gap-2">
+                            {[
+                              { label: 'Protein', grams: m.protein_g, dot: 'bg-protein', tint: 'bg-protein/15' },
+                              { label: 'Carbs', grams: m.carbs_g, dot: 'bg-carbs', tint: 'bg-carbs/15' },
+                              { label: 'Fat', grams: m.fat_g, dot: 'bg-fat', tint: 'bg-fat/15' },
+                            ].map((x) => (
+                              <div key={x.label} className={`rounded-2xl px-3 py-2 min-w-0 ${x.tint}`}>
+                                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
+                                  <span className={`w-2 h-2 rounded-full shrink-0 ${x.dot}`} aria-hidden="true" />
+                                  {x.label}
+                                </p>
+                                <p className="text-sm font-bold text-fg tabular-nums">{x.grams}g</p>
+                              </div>
+                            ))}
                           </div>
 
                           {m.items && m.items.length > 0 && (
-                            <div className="space-y-0.5 pt-1">
+                            <ul className="px-3 py-2.5 rounded-2xl bg-elevated/60 space-y-1.5">
                               {m.items.map((it) => (
-                                <div
-                                  key={it.id}
-                                  className="flex items-center justify-between py-0.5 text-[11px]"
-                                >
-                                  <span className="text-zinc-300">
+                                <li key={it.id} className="flex items-baseline justify-between gap-3 text-xs">
+                                  <span className="min-w-0 text-fg-soft break-words">
                                     {it.name} {it.estimated_quantity ? `(${it.estimated_quantity} ${it.estimated_unit || ''})` : ''}
                                   </span>
-                                  <span className="font-mono text-fg">{it.calories} kcal</span>
-                                </div>
+                                  <span className="shrink-0 font-semibold text-fg tabular-nums">{it.calories} kcal</span>
+                                </li>
                               ))}
-                            </div>
+                            </ul>
                           )}
                         </div>
                       )}
                     </div>
                   );
                 })}
-              </div>
+              </Card>
             )}
-          </div>
+          </section>
+        </div>
         </div>
       </div>
-    </div>
     </>
   );
 }

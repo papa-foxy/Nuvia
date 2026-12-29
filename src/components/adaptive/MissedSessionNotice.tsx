@@ -8,10 +8,10 @@ import type { RescheduleProposal } from '@/types/adaptive-training';
 const READY_AT = 90;
 
 function readinessTone(pct: number) {
-  if (pct >= READY_AT) return { label: 'Recovered', className: 'bg-accent/15 text-green-ink' };
-  if (pct >= 70) return { label: `${pct}% recovered`, className: 'bg-accent/10 text-green-ink' };
-  if (pct >= 40) return { label: `${pct}% recovered`, className: 'bg-warn/15 text-orange-ink' };
-  return { label: `${pct}% recovered`, className: 'bg-danger/15 text-red-ink' };
+  if (pct >= READY_AT) return { label: 'Recovered', className: 'bg-success/25 text-activity-ink' };
+  if (pct >= 70) return { label: `${pct}% recovered`, className: 'bg-success/15 text-activity-ink' };
+  if (pct >= 40) return { label: `${pct}% recovered`, className: 'bg-warn/25 text-orange-ink' };
+  return { label: `${pct}% recovered`, className: 'bg-danger/20 text-red-ink' };
 }
 
 function weekdayOf(dateStr: string) {
@@ -56,16 +56,16 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
           setPicked(recommended);
           setOpen(true);
         }}
-        className="w-full flex items-center gap-3 px-3.5 py-3 rounded-[var(--radius-card)] bg-card border border-line/60 text-left hover:border-fg/25 transition-colors"
+        className="w-full flex items-center gap-3 px-3.5 py-3 ios-card text-left active:scale-[0.99] transition-transform cursor-pointer"
       >
-        <span className="w-9 h-9 rounded-full bg-warn/15 text-orange-ink flex items-center justify-center shrink-0" aria-hidden="true">
-          <CalendarClock className="w-4 h-4" />
+        <span className="w-10 h-10 rounded-xl bg-warn/25 text-orange-ink flex items-center justify-center shrink-0" aria-hidden="true">
+          <CalendarClock className="w-5 h-5" />
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block text-[13px] font-semibold text-fg truncate">
+          <span className="block text-sm font-semibold text-fg truncate">
             Missed {weekdayOf(proposal.from_date)}: {proposal.routine_title}
           </span>
-          <span className="block text-[11px] text-muted truncate">Pick a day to make it up, or skip it</span>
+          <span className="block text-xs text-muted truncate">Pick a day to make it up, or skip it</span>
         </span>
         <span className="text-xs font-semibold text-green-ink shrink-0 flex items-center gap-0.5">
           Reschedule
@@ -98,12 +98,12 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
                       aria-checked={isPicked}
                       onClick={() => setPicked(d.date)}
                       className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl border text-left transition-colors ${
-                        isPicked ? 'border-accent bg-accent/10' : 'border-line/60 bg-card hover:border-fg/25'
+                        isPicked ? 'border-accent bg-accent/15' : 'border-line/60 bg-card'
                       }`}
                     >
                       <span
                         className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                          isPicked ? 'border-accent bg-accent text-on-accent' : 'border-fg/25'
+                          isPicked ? 'border-accent bg-accent text-on-accent' : 'border-elevated-2'
                         }`}
                         aria-hidden="true"
                       >
@@ -113,7 +113,7 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
                         <span className="flex items-center gap-2">
                           <span className="text-sm font-semibold text-fg">{d.label}</span>
                           {d.recommended && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-accent text-on-accent">Suggested</span>
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent text-on-accent">Suggested</span>
                           )}
                         </span>
                         <span className="block text-[11px] text-subtle truncate">
@@ -127,7 +127,7 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
               </div>
 
               {pickedDay && pickedDay.readiness < READY_AT && (
-                <p className="text-xs text-muted bg-surface border border-line/60 rounded-xl px-3 py-2" role="status">
+                <p className="text-xs text-muted bg-warn/15 rounded-xl px-3 py-2.5 leading-relaxed" role="status">
                   These muscles are still recovering on {pickedDay.label.toLowerCase() === 'today' ? 'today' : pickedDay.label}. If you feel good, go
                   ahead, and keep the weights a little lighter.
                 </p>
@@ -137,7 +137,7 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
                 type="button"
                 disabled={saving || !pickedDay}
                 onClick={() => choose({ to_date: picked, action: 'move' })}
-                className="w-full h-12 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors disabled:opacity-50"
+                className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors disabled:opacity-50"
               >
                 {pickedDay ? `Move to ${pickedDay.label}` : 'Move'}
               </button>
@@ -147,7 +147,7 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
               type="button"
               disabled={saving}
               onClick={() => choose({ to_date: proposal.suggested_date, action: 'move' })}
-              className="w-full h-12 rounded-2xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors disabled:opacity-50"
+              className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors disabled:opacity-50"
             >
               Move to {proposal.options.find((o) => o.action === 'move')?.label.replace(/^Move to /, '') || 'suggested day'}
             </button>
@@ -157,7 +157,7 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
             type="button"
             disabled={saving}
             onClick={() => choose({ to_date: proposal.from_date, action: 'skip' })}
-            className="w-full h-11 rounded-2xl bg-card border border-line/60 text-fg font-semibold text-sm transition-colors disabled:opacity-50"
+            className="w-full h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition-colors disabled:opacity-50"
           >
             Skip it and keep my plan
           </button>

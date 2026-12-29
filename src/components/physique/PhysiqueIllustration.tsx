@@ -56,9 +56,10 @@ const LABELS: Record<string, string> = {
 
 const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, var(--theme-card))`;
 
-// Same palette as the Workout muscle map (AnatomyFigure).
-const NON_MUSCLE = mix('var(--theme-fg)', 13);
-const ACCENT_MUSCLE = 'var(--theme-accent)';
+// Neutral greys strong enough to read on a white card; the selected figure
+// leans towards the accent ink so it stands out on a white card.
+const NON_MUSCLE = mix('var(--theme-fg)', 18);
+const ACCENT_MUSCLE = 'color-mix(in srgb, var(--theme-green-ink) 30%, var(--theme-accent))';
 const ACCENT_NON_MUSCLE = mix('var(--theme-accent)', 45);
 const GLYPH = mix('var(--theme-fg)', 60);
 
@@ -91,7 +92,7 @@ export function PhysiqueIllustration({
   const shape = PHYSIQUE_SHAPES[shapeKey];
   const parts = figureFor(shapeKey, sex === 'female');
 
-  const muscleFill = selected ? ACCENT_MUSCLE : mix('var(--theme-fg)', shape.tone);
+  const muscleFill = selected ? ACCENT_MUSCLE : mix('var(--theme-fg)', shape.tone * 1.5);
   const otherFill = selected ? ACCENT_NON_MUSCLE : NON_MUSCLE;
   // Gaps between muscles: card colour for crisp definition, blended toward
   // the muscle colour for softer types.
@@ -144,7 +145,7 @@ export function PhysiqueIllustration({
             cy="560"
             r="150"
             fill="var(--theme-card)"
-            stroke={selected ? 'var(--theme-accent)' : GLYPH}
+            stroke={selected ? ACCENT_MUSCLE : GLYPH}
             strokeWidth="14"
             strokeDasharray="34 26"
           />
