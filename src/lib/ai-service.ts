@@ -1,4 +1,5 @@
 import { createClient, isSupabaseConfigured } from './supabase/client';
+import type { ScreenshotActivity } from './activity-screenshot';
 import type {
   NaturalLanguageLoggingContext,
   NaturalLanguageParseResult,
@@ -41,7 +42,7 @@ export interface ExerciseAnalysisResult {
 export interface CoachAdviceResult {
   headline: string;
   priorities: {
-    category: 'Nutrition' | 'Protein' | 'Exercise';
+    category: 'Nutrition' | 'Protein' | 'Exercise' | 'Weight';
     priority: number;
     message: string;
   }[];
@@ -118,6 +119,23 @@ export const AiService = {
     }
   },
 
+  /** Reads the workouts in a screenshot. Throws with a message meant for the user. */
+  async readActivityScreenshot(params: { image: string; today: string; weightKg: number }): Promise<ScreenshotActivity[]> {
+    let json: { success?: boolean; activities?: ScreenshotActivity[]; error?: string } | null = null;
+    try {
+      const res = await fetch('/api/ai/parse-activity-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        body: JSON.stringify(params),
+      });
+      json = await res.json();
+    } catch {
+      throw new Error('Nuvia could not read the screenshot. Check your connection and try again.');
+    }
+    if (!json?.success || !json.activities) throw new Error(json?.error || 'Nuvia could not read the screenshot. Try again.');
+    return json.activities;
+  },
+
   async getCoachAdvice(params: {
     todaySummary: any;
     goals: any;
@@ -126,6 +144,8 @@ export const AiService = {
     recentExercises?: string[];
     chatMessage?: string;
     fitnessContext?: any;
+    /** Weekly weigh-ins and trend, from weight-coach.ts. */
+    weightContext?: string | null;
   }): Promise<{
     reply?: string;
     advice?: CoachAdviceResult;

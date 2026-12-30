@@ -41,7 +41,19 @@ const OVERLAP_MS = 3 * 60_000;
 interface ExistingLog {
   exercise_type: string | null;
   created_at: string;
-  ai_analysis: { external_id?: string } | null;
+  duration_minutes: number | null;
+  distance_km: number | null;
+  ai_analysis: { external_id?: string; import_source?: string } | null;
+}
+
+/** The user already logged this workout from a screenshot, whose start time may be missing. */
+function sameAsScreenshot(r: ExistingLog, w: IngestWorkout): boolean {
+  if (r.ai_analysis?.import_source !== 'screenshot') return false;
+  if ((r.exercise_type || '').toLowerCase() !== w.type.toLowerCase()) return false;
+  if (Math.abs(new Date(r.created_at).getTime() - new Date(w.startIso).getTime()) > 18 * 3_600_000) return false;
+  if (Math.abs((Number(r.duration_minutes) || 0) - w.durationMin) > 2) return false;
+  const km = Number(r.distance_km) || 0;
+  return !km || !w.distanceKm || Math.abs(km - w.distanceKm) <= Math.max(0.1, w.distanceKm * 0.03);
 }
 
 export async function ingestWorkouts(
@@ -61,7 +73,7 @@ export async function ingestWorkouts(
   const to = new Date(Math.max(...times) + 86_400_000).toISOString();
   const { data: existingRows } = await supabase
     .from('exercise_logs')
-    .select('exercise_type, created_at, ai_analysis')
+    .select('exercise_type, created_at, duration_minutes, distance_km, ai_analysis')
     .eq('user_id', userId)
     .gte('created_at', from)
     .lte('created_at', to);
@@ -88,7 +100,7 @@ export async function ingestWorkouts(
       (type || '').toLowerCase() === w.type.toLowerCase() && Math.abs(new Date(startIso).getTime() - t) <= OVERLAP_MS;
     // Same session already in Nuvia, or earlier in this batch from another source
     const overlaps =
-      existing.some((r) => sameSession(r.exercise_type, r.created_at)) ||
+      existing.some((r) => sameSession(r.exercise_type, r.created_at) || sameAsScreenshot(r, w)) ||
       accepted.some((a) => sameSession(a.type, a.startIso));
     if (overlaps) {
       otherSource++;

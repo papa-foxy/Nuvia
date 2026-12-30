@@ -14,7 +14,7 @@ import {
 } from '@/types/natural-language';
 import { AdaptiveTrainingEngine } from './adaptive-training-engine';
 import { cleanActivityTitle } from './activity-utils';
-import { referenceMealFromText } from './malaysian-food-reference';
+import { matchMalaysianFoods, portionScaleFromText, referenceMealFromText } from './malaysian-food-reference';
 
 /**
  * Normalizes input by removing generic prefixes and excessive whitespace
@@ -24,6 +24,121 @@ export function cleanNaturalLanguageInput(rawText: string): string {
   // Strip common generic prefixes that users may have typed or copied
   cleaned = cleaned.replace(/^(meal|activity|exercise|food|workout):\s*/i, '');
   return cleaned.trim();
+}
+
+type HistoryMeal = FrequentMealSummary | RecentMealSummary;
+type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+
+/** Lower case, no punctuation, and one name for chicken rice / nasi ayam. */
+function normalizeDish(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\bnasi ayam\b/g, 'chicken rice')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** The dish itself: "Had nasi ayam again, today was a smaller portion" gives "nasi ayam". */
+function dishFromText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\b(?:half|smaller|small|little|larger|large|bigger|big|extra|double)(?: (?:a|the|of|my))* (?:portion|plate|serving|bowl)\b/g, ' ')
+    .replace(/\b(?:less rice|kurang nasi|porsi kecil|porsi besar|separuh|setengah|double)\b/g, ' ')
+    .replace(/\b(?:for|at) (?:breakfast|lunch|dinner|supper|snack)\b/g, ' ')
+    .replace(/\b(?:i|had|ate|eat|having|makan|again|today|just|was|a|an|the|my|usual|one|of|it|this|time|but|only)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function hasDish(name: string, dish: string): boolean {
+  return ` ${normalizeDish(name)} `.includes(` ${normalizeDish(dish)} `);
+}
+
+/** The meal the user named in the text ("for dinner"), if any. */
+function mealSlotFromText(lower: string): MealSlot | undefined {
+  return /breakfast|sarapan|pagi/.test(lower) ? 'breakfast'
+    : /lunch|tengah hari|makan tengah/.test(lower) ? 'lunch'
+    : /dinner|makan malam|supper/.test(lower) ? 'dinner'
+    : /snack|minum petang|tea time/.test(lower) ? 'snack'
+    : undefined;
+}
+
+/**
+ * Regular meals that are all versions of the dish the user typed, such as
+ * steamed and roasted chicken rice. Empty when the dish is clear.
+ */
+function dishVariants(dish: string, frequentMeals: FrequentMealSummary[]): FrequentMealSummary[] {
+  if (dish.length < 3) return [];
+  const matches = frequentMeals.filter((m) => m.count >= 2 && hasDish(m.name, dish) && matchMalaysianFoods(m.name).length <= 1);
+  if (matches.some((m) => normalizeDish(m.name) === normalizeDish(dish))) return [];
+  const distinct = matches.filter(
+    (m, i) => matches.findIndex((o) => normalizeDish(o.name) === normalizeDish(m.name)) === i
+  );
+  return distinct.length > 1 ? distinct : [];
+}
+
+function askWhichVariant(dish: string, variants: FrequentMealSummary[]): NaturalLanguageParseResult {
+  const names = variants.slice(0, 3).map((m) => m.name);
+  return {
+    intent: 'meal',
+    confidence: 'medium',
+    requires_clarification: true,
+    clarification_prompt: `Which ${dish} did you have: ${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}?`,
+  };
+}
+
+/** Past meals with a real calorie value, most regular first. */
+function usableHistory(ctx: NaturalLanguageLoggingContext): HistoryMeal[] {
+  return [
+    ...ctx.frequent_meals.filter((m) => m.recent_average_calories > 0),
+    ...ctx.recent_meals.filter((m) => m.calories > 0),
+  ];
+}
+
+/** A meal the user logs, at their own usual calories, scaled to today's portion. */
+function mealFromHistory(meal: HistoryMeal, portionScale: number, slot?: MealSlot): NaturalLanguageParseResult {
+  const baseCals = 'recent_average_calories' in meal ? meal.recent_average_calories : meal.calories;
+  const baseProt = 'recent_average_protein_g' in meal ? meal.recent_average_protein_g : meal.protein_g;
+  // Recent entries carry no carbs or fat, so estimate those from the calories.
+  const baseCarbs = ('recent_average_carbs_g' in meal && meal.recent_average_carbs_g) || baseCals * 0.1;
+  const baseFat = ('recent_average_fat_g' in meal && meal.recent_average_fat_g) || baseCals * 0.04;
+  const calories = Math.round(baseCals * portionScale);
+  const total = {
+    calories,
+    protein_g: Math.round(baseProt * portionScale * 10) / 10,
+    carbs_g: Math.round(baseCarbs * portionScale * 10) / 10,
+    fat_g: Math.round(baseFat * portionScale * 10) / 10,
+  };
+  const note =
+    portionScale === 1
+      ? `Your recent entries were around ${baseCals} kcal.`
+      : `Adjusted ${portionScale < 1 ? 'down' : 'up'} from your usual ${baseCals} kcal (~${calories} kcal).`;
+
+  return {
+    intent: 'meal',
+    confidence: 'high',
+    requires_clarification: false,
+    context_match: {
+      matched_history: true,
+      matched_name: meal.name,
+      confidence: 0.9,
+      badge_label: 'Using your recent meals',
+      note,
+    },
+    meal_data: {
+      meal_type:
+        slot ||
+        ('common_meal_type' in meal && meal.common_meal_type) ||
+        ('meal_type' in meal && (meal.meal_type as MealSlot)) ||
+        'lunch',
+      meal_name: meal.name,
+      foods: [{ name: meal.name, estimated_quantity: 1, unit: 'plate', ...total, confidence: 'high' }],
+      total,
+      notes: note,
+    },
+  };
 }
 
 /**
@@ -144,13 +259,30 @@ export function parseNaturalLanguageLocally(
   // ──────────────────────────────────────────────────────────────────────────
   const referenceMeal = referenceMealFromText(text);
   if (referenceMeal && !/\b(\d+(\.\d+)?\s?(km|min|mins|minutes)|ran|run|jog|walk|gym|workout|swim|cycle)\b/.test(lower)) {
+    // One dish the user already logs: ask which version they mean if they have
+    // several, otherwise use their own numbers over the standard serving.
+    const typedFoods = matchMalaysianFoods(text);
+    if (typedFoods.length === 1 && typedFoods[0].quantity === 1) {
+      const dish = dishFromText(text);
+      const variants = dishVariants(dish, ctx.frequent_meals);
+      if (variants.length > 0) return askWhichVariant(dish, variants);
+
+      const history = usableHistory(ctx);
+      const usual =
+        history.find((m) => normalizeDish(m.name) === normalizeDish(dish)) ||
+        (dish.length >= 3
+          ? history.find((m) => {
+              const foods = matchMalaysianFoods(m.name);
+              return hasDish(m.name, dish) && foods.length === 1 && foods[0].food === typedFoods[0].food;
+            })
+          : undefined);
+      if (usual) return mealFromHistory(usual, portionScaleFromText(text), mealSlotFromText(lower));
+    }
+
     const hour = new Date().getHours();
-    const mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack' =
-      /breakfast|sarapan|pagi/.test(lower) ? 'breakfast'
-      : /lunch|tengah hari|makan tengah/.test(lower) ? 'lunch'
-      : /dinner|makan malam|supper/.test(lower) ? 'dinner'
-      : /snack|minum petang|tea time/.test(lower) ? 'snack'
-      : hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : hour < 22 ? 'dinner' : 'snack';
+    const mealType: MealSlot =
+      mealSlotFromText(lower) ||
+      (hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : hour < 22 ? 'dinner' : 'snack');
     return {
       intent: 'meal',
       confidence: 'medium',
@@ -438,115 +570,18 @@ export function parseNaturalLanguageLocally(
     }
   }
 
-  // Check for portion modifiers ("smaller portion", "half plate", "large portion")
-  const isSmallerPortion =
-    lower.includes('smaller portion') ||
-    lower.includes('small portion') ||
-    lower.includes('half portion') ||
-    lower.includes('half plate') ||
-    lower.includes('less rice');
+  const portionScale = portionScaleFromText(text);
+  const dish = dishFromText(text);
 
-  const isLargerPortion =
-    lower.includes('larger portion') ||
-    lower.includes('big portion') ||
-    lower.includes('extra portion') ||
-    lower.includes('double');
-
-  const portionScale = isSmallerPortion ? 0.65 : isLargerPortion ? 1.35 : 1.0;
+  // Several regular meals fit what was typed (steamed or roasted chicken rice)
+  const variants = dishVariants(dish, ctx.frequent_meals);
+  if (variants.length > 0) return askWhichVariant(dish, variants);
 
   // Search frequent meals and recent meals for recurring foods
-  let matchedMeal: FrequentMealSummary | RecentMealSummary | undefined;
-  for (const fMeal of ctx.frequent_meals) {
-    const fLower = fMeal.name.toLowerCase();
-    if (lower.includes(fLower) || fLower.includes(lower.replace(/^(had|ate|i had|i ate)\s*/i, '').trim())) {
-      matchedMeal = fMeal;
-      break;
-    }
-  }
-  if (!matchedMeal) {
-    for (const rMeal of ctx.recent_meals) {
-      const rLower = rMeal.name.toLowerCase();
-      if (lower.includes(rLower) || rLower.includes(lower.replace(/^(had|ate|i had|i ate)\s*/i, '').trim())) {
-        matchedMeal = rMeal;
-        break;
-      }
-    }
-  }
-
-  // Ambiguous check: if user says "chicken rice" and there are multiple variants (e.g. steamed vs roasted vs ayam penyet)
-  if (lower === 'had chicken rice' || lower === 'chicken rice' || lower === 'i had chicken rice') {
-    const chickenVariants = ctx.frequent_meals.filter((m) =>
-      m.name.toLowerCase().includes('chicken') || m.name.toLowerCase().includes('ayam')
-    );
-    if (chickenVariants.length > 1) {
-      return {
-        intent: 'meal',
-        confidence: 'medium',
-        requires_clarification: true,
-        clarification_prompt: `Which chicken rice did you have — ${chickenVariants[0].name} or ${chickenVariants[1].name}?`,
-      };
-    }
-  }
-
-  if (matchedMeal) {
-    const baseCals =
-      'recent_average_calories' in matchedMeal
-        ? matchedMeal.recent_average_calories
-        : matchedMeal.calories;
-    const baseProt =
-      'recent_average_protein_g' in matchedMeal
-        ? matchedMeal.recent_average_protein_g
-        : matchedMeal.protein_g;
-
-    const scaledCals = Math.round(baseCals * portionScale);
-    const scaledProt = Math.round(baseProt * portionScale * 10) / 10;
-
-    let note = `Your recent entries were around ${baseCals} kcal.`;
-    if (isSmallerPortion) {
-      note = `Adjusted portion downward from your usual ${baseCals} kcal baseline (~${scaledCals} kcal).`;
-    } else if (isLargerPortion) {
-      note = `Adjusted portion upward from your usual ${baseCals} kcal baseline (~${scaledCals} kcal).`;
-    }
-
-    return {
-      intent: 'meal',
-      confidence: 'high',
-      requires_clarification: false,
-      context_match: {
-        matched_history: true,
-        matched_name: matchedMeal.name,
-        confidence: 0.9,
-        badge_label: 'Using your recent meals',
-        note,
-      },
-      meal_data: {
-        meal_type:
-          ('common_meal_type' in matchedMeal && matchedMeal.common_meal_type) ||
-          ('meal_type' in matchedMeal && (matchedMeal.meal_type as any)) ||
-          'lunch',
-        meal_name: matchedMeal.name,
-        foods: [
-          {
-            name: matchedMeal.name,
-            estimated_quantity: 1,
-            unit: 'plate',
-            calories: scaledCals,
-            protein_g: scaledProt,
-            carbs_g: Math.round(scaledCals * 0.1),
-            fat_g: Math.round(scaledCals * 0.04),
-            confidence: 'high',
-          },
-        ],
-        total: {
-          calories: scaledCals,
-          protein_g: scaledProt,
-          carbs_g: Math.round(scaledCals * 0.1),
-          fat_g: Math.round(scaledCals * 0.04),
-        },
-        notes: note,
-      },
-    };
-  }
+  const matchedMeal = usableHistory(ctx).find(
+    (m) => lower.includes(m.name.toLowerCase()) || (dish.length >= 3 && m.name.toLowerCase().includes(dish))
+  );
+  if (matchedMeal) return mealFromHistory(matchedMeal, portionScale, mealSlotFromText(lower));
 
   // Fallback: General meal parsing (e.g. fresh food name like "burger", "nasi ayam", "eggs")
   const cleanedDish = text
@@ -606,8 +641,8 @@ export function parseNaturalLanguageLocally(
         carbs_g: Math.round(finalCals * 0.1),
         fat_g: Math.round(finalCals * 0.04),
       },
-      notes: isSmallerPortion
-        ? 'Estimated with smaller portion adjustment.'
+      notes: portionScale !== 1
+        ? 'Adjusted for the portion you described.'
         : undefined,
     },
   };

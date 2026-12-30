@@ -1,5 +1,6 @@
 /**
  * Test Suite: Nuvia Natural Language Logging Experience (Section 32 Verification)
+ * Run: node --import ./scripts/ts-loader.mjs scripts/test-natural-language-logging.mjs
  */
 
 import { parseNaturalLanguageLocally } from '../src/lib/natural-language-parser.ts';
@@ -295,4 +296,53 @@ runScenario("Scenario 9: Strips legacy prefixes seamlessly", () => {
   assert(actResult.intent === 'activity', 'Expected intent activity');
 });
 
-console.log('\n=== ALL SCENARIOS PASSED SUCCESSFULLY ===\n');
+// ─────────────────────────────────────────────────────────────────────────────
+// SCENARIO 10+: Portions and dish versions
+// ─────────────────────────────────────────────────────────────────────────────
+const usual = (name, kcal, protein = 30) => ({
+  name, count: 4, recent_average_calories: kcal, recent_average_protein_g: protein, common_meal_type: 'lunch', last_logged_at: '2026-09-20',
+});
+const parse = (text, frequent = [], recent = []) =>
+  parseNaturalLanguageLocally(text, {
+    today_date: '2026-09-21', day_of_week: 'Monday', frequent_meals: frequent, recent_meals: recent,
+    recent_activities: [], habitual_cardio: null, today_routine: null, upcoming_routine: null,
+  });
+const kcal = (r) => r.meal_data?.total.calories;
+const equal = (got, want) => assert(got === want, `Expected ${want}, got ${got}`);
+const chicken = [usual('Hainanese Chicken Rice (Steamed)', 620), usual('Roasted Chicken Rice (Ayam Panggang)', 680)];
+
+runScenario('Portion words scale a dish with no history', () => {
+  equal(kcal(parse('nasi ayam')), 778);
+  equal(kcal(parse('nasi ayam, smaller portion')), Math.round(778 * 0.65));
+  equal(kcal(parse('half portion nasi ayam')), 389);
+  equal(kcal(parse('large portion of nasi ayam')), Math.round(778 * 1.35));
+});
+runScenario('A smaller plate leaves the drink full size', () => {
+  const full = parse('nasi lemak and teh tarik').meal_data.foods;
+  const small = parse('small portion nasi lemak and teh tarik').meal_data.foods;
+  const drink = (foods) => foods.find((f) => /teh tarik/i.test(f.name)).calories;
+  const plate = (foods) => foods.find((f) => /nasi lemak/i.test(f.name)).calories;
+  equal(drink(small), drink(full));
+  assert(plate(small) < plate(full), 'Expected a smaller plate');
+});
+runScenario('Answering the chicken rice question works', () => {
+  for (const answer of ['Roasted chicken rice', 'roasted', 'the roasted one', chicken[1].name]) equal(kcal(parse(answer, chicken)), 680);
+  equal(kcal(parse('hainanese', chicken)), 620);
+});
+runScenario('Asks for nasi ayam too, and with a meal or portion added', () => {
+  for (const text of ['nasi ayam', 'Had chicken rice for lunch', 'small portion chicken rice']) equal(parse(text, chicken).requires_clarification, true);
+});
+runScenario('Does not ask when the dish is clear', () => {
+  equal(kcal(parse('chicken rice', [usual('Chicken Rice', 600), ...chicken])), 600);
+  equal(kcal(parse('nasi ayam', [usual('Nasi ayam', 640), usual('Nasi ayam + Teh tarik', 790)])), 640);
+});
+runScenario('Other foods and extra items are not swapped for a usual meal', () => {
+  equal(parse('nasi lemak and teh tarik', [usual('Nasi lemak', 500)]).meal_data.foods.length, 2);
+  equal(parse('2 roti canai', [usual('Roti canai', 250)]).meal_data.foods[0].estimated_quantity, 2);
+  assert(/burger/i.test(parse('smash burger', chicken).meal_data.meal_name), 'Expected a burger');
+});
+runScenario('Keeps the meal the user names', () => {
+  equal(parse('nasi ayam for dinner', [usual('Nasi ayam', 640)]).meal_data.meal_type, 'dinner');
+});
+
+console.log(process.exitCode ? '\n=== SOME SCENARIOS FAILED ===\n' : '\n=== ALL SCENARIOS PASSED ===\n');

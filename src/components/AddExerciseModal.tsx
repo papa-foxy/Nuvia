@@ -24,6 +24,7 @@ import {
 } from '@/types/natural-language';
 
 import { SegmentedControl } from '@/components/ui';
+import { ActivityScreenshotTab } from './ActivityScreenshotTab';
 
 const ACTIVITIES: { type: string; icon: LucideIcon }[] = [
   { type: 'Running', icon: Timer },
@@ -56,7 +57,7 @@ export function AddExerciseModal({
   initialContextNote,
 }: AddExerciseModalProps) {
   const { user, profile } = useAuth();
-  const [activeTab, setActiveTab] = useState<'manual' | 'ai'>(
+  const [activeTab, setActiveTab] = useState<'manual' | 'ai' | 'screenshot'>(
     prefilledExercisePrompt || initialParsedResult ? 'ai' : 'manual'
   );
 
@@ -254,7 +255,9 @@ export function AddExerciseModal({
         <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 className="text-lg font-bold text-fg tracking-tight leading-snug">Log activity</h3>
-            <p className="text-xs text-muted">Nuvia estimates the calories burned</p>
+            <p className="text-xs text-muted">
+              {activeTab === 'screenshot' ? 'Nuvia reads the details for you' : 'Nuvia estimates the calories burned'}
+            </p>
           </div>
           <button
             onClick={onClose}
@@ -272,15 +275,26 @@ export function AddExerciseModal({
             options={[
               { value: 'manual', label: 'Pick activity' },
               { value: 'ai', label: 'Describe it' },
+              { value: 'screenshot', label: 'Screenshot' },
             ]}
             value={activeTab}
             onChange={(tab) => {
               setActiveTab(tab);
               setParsedResult(null);
+              setErrorMsg('');
             }}
           />
         </div>
 
+        {activeTab === 'screenshot' ? (
+          <ActivityScreenshotTab
+            userId={user?.id}
+            weightKg={Number(profile?.weight_kg) || 70}
+            onSaveExercise={onSaveExercise}
+            onDone={onClose}
+          />
+        ) : (
+        <>
         {/* Content */}
         <div className="px-5 py-4 overflow-y-auto overscroll-contain space-y-5">
           {activeTab === 'manual' && (
@@ -477,6 +491,8 @@ export function AddExerciseModal({
             </div>
           )}
         </div>
+        </>
+        )}
         </div>
       </div>
     </>

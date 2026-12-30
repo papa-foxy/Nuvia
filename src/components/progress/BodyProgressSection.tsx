@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Check, ChevronRight, Plus, Scale, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { Card, SectionHeader } from '@/components/ui';
+import { CheckinSheet } from './CheckinSheet';
 import { NuviaBottomSheet } from '@/components/NuviaBottomSheet';
-import { DataService, getLocalDateString } from '@/lib/data-service';
+import { CHECKINS_CHANGED_EVENT, DataService, getLocalDateString } from '@/lib/data-service';
 import { NuviaCache } from '@/lib/nuvia-cache';
 import {
   calculateTargets,
@@ -12,8 +13,8 @@ import {
   getUserCalculationContext,
   storeCalorieCorrection,
 } from '@/lib/calculator';
-import { assessProgress, trendWeights, type ProgressRecommendation, type ProgressReport } from '@/lib/progress-tracker';
-import { weeklyWorkoutGoal } from '@/lib/training-stats';
+import { buildProgressReport } from '@/lib/progress-report';
+import { trendWeights, type ProgressRecommendation, type ProgressReport } from '@/lib/progress-tracker';
 import type { BodyCheckin, ExerciseLog, Goal, Profile } from '@/types/database';
 import type { WorkoutRoutine } from '@/types/routine';
 
@@ -32,7 +33,7 @@ const STATUS_STYLE: Record<ProgressReport['status'], { label: string; className:
   faster: { label: 'Faster than planned', className: 'text-orange-ink' },
   wrong_way: { label: 'Off track', className: 'text-red-ink' },
   drifting: { label: 'Drifting', className: 'text-orange-ink' },
-  not_enough_data: { label: 'Building trend', className: 'bg-elevated text-muted' },
+  not_enough_data: { label: 'Building trend', className: 'text-muted' },
 };
 
 const shortDate = (d: string) => {
@@ -96,42 +97,27 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
 
   useEffect(() => {
     let cancelled = false;
-    fetchData().then(({ c, byDay }) => {
-      if (cancelled) return;
-      setCheckins(c);
-      setIntakeByDay(byDay);
-    });
+    const refresh = () =>
+      fetchData().then(({ c, byDay }) => {
+        if (cancelled) return;
+        setCheckins(c);
+        setIntakeByDay(byDay);
+      });
+    void refresh();
+    window.addEventListener(CHECKINS_CHANGED_EVENT, refresh);
     return () => {
       cancelled = true;
+      window.removeEventListener(CHECKINS_CHANGED_EVENT, refresh);
     };
   }, [fetchData]);
 
   const calc = useMemo(() => calculateTargets(getUserCalculationContext(profile, goals)), [profile, goals]);
-  const calorieTarget = Number(goals?.calorie_target) || calc.calorie_target;
   const latestCheckin = checkins?.[checkins.length - 1] ?? null;
 
   const report = useMemo<ProgressReport | null>(() => {
     if (!checkins) return null;
-    const now = new Date();
-    const since = now.getTime() - 14 * 86_400_000;
-    const workoutsLast14Days = (logs || []).filter((l) => l.created_at && new Date(l.created_at).getTime() >= since).length;
-    const pace = calc.expected_pace_kg;
-    const goal = profile?.goal || 'maintain_weight';
-    const sign = calc.adjustment - getCalorieCorrection(userId) < 0 ? -1 : 1;
-    return assessProgress({
-      checkins,
-      goal,
-      targetWeightKg: Number(goals?.target_weight_kg) || Number(profile?.target_weight_kg) || null,
-      calorieTarget,
-      formulaTdee: calc.tdee,
-      expectedKgPerWeek: pace ? sign * pace : 0,
-      minCalories: calc.min_calories,
-      intakeByDay,
-      workoutsLast14Days,
-      plannedWorkoutsPerWeek: weeklyWorkoutGoal(routines),
-      now,
-    });
-  }, [checkins, logs, calc, profile, goals, calorieTarget, intakeByDay, routines, userId]);
+    return buildProgressReport({ userId, profile, goals, checkins, intakeByDay, logs: logs || [], routines });
+  }, [checkins, logs, profile, goals, intakeByDay, routines, userId]);
 
   const reviewId = report && latestCheckin ? `${latestCheckin.date}:${report.status}:${report.recommendations.map((r) => r.id).join(',')}` : null;
 
@@ -460,123 +446,5 @@ function WeightChart({ series, target }: { series: { date: string; weight: numbe
         )}
       </div>
     </div>
-  );
-}
-
-function CheckinSheet({
-  open,
-  onClose,
-  userId,
-  lastWeight,
-  onSaved,
-}: {
-  open: boolean;
-  onClose: () => void;
-  userId?: string;
-  lastWeight: number | null;
-  onSaved: () => Promise<void>;
-}) {
-  const [date, setDate] = useState(() => getLocalDateString());
-  const [weight, setWeight] = useState('');
-  const [waist, setWaist] = useState('');
-  const [energy, setEnergy] = useState<number | null>(null);
-  const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [prevOpen, setPrevOpen] = useState(open);
-  if (open !== prevOpen) {
-    setPrevOpen(open);
-    if (open) {
-      setDate(getLocalDateString());
-      setWeight(lastWeight ? String(lastWeight) : '');
-      setWaist('');
-      setEnergy(null);
-      setNote('');
-    }
-  }
-  const w = Number(weight);
-  const valid = w >= 25 && w <= 350;
-  const field = 'w-full h-12 px-4 rounded-[var(--radius-control)] bg-elevated border border-transparent text-base text-fg font-semibold placeholder:text-subtle placeholder:font-normal focus:outline-none focus:border-accent';
-
-  return (
-    <NuviaBottomSheet isOpen={open} onClose={onClose} title="Log weight" subtitle="Best: mornings, before eating" variant="standard">
-      <form
-        className="space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (!valid || !userId) return;
-          setSaving(true);
-          try {
-            await DataService.saveCheckin({
-              user_id: userId,
-              date,
-              weight_kg: Math.round(w * 10) / 10,
-              waist_cm: Number(waist) > 0 ? Math.round(Number(waist) * 10) / 10 : null,
-              energy,
-              note: note.trim() || null,
-            });
-            await onSaved();
-          } finally {
-            setSaving(false);
-          }
-        }}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">Weight</span>
-            <span className="relative block">
-              <input type="number" inputMode="decimal" step="0.1" min={25} max={350} required value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="e.g. 72.4" className={field} />
-              <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted pointer-events-none">kg</span>
-            </span>
-          </label>
-          <label className="block">
-            <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">Date</span>
-            <input type="date" max={getLocalDateString()} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
-          </label>
-        </div>
-        <label className="block">
-          <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">
-            Waist <span className="font-normal text-subtle">(optional)</span>
-          </span>
-          <span className="relative block">
-            <input type="number" inputMode="decimal" step="0.5" min={40} max={250} value={waist} onChange={(e) => setWaist(e.target.value)} placeholder="At the belly button" className={field} />
-            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted pointer-events-none">cm</span>
-          </span>
-        </label>
-        <div>
-          <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">
-            How do you feel? <span className="font-normal text-subtle">(optional)</span>
-          </span>
-          <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="How do you feel">
-            {['😫', '😕', '😐', '🙂', '💪'].map((emoji, i) => (
-              <button
-                key={i}
-                type="button"
-                role="radio"
-                aria-checked={energy === i + 1}
-                aria-label={['Drained', 'Tired', 'Okay', 'Good', 'Great'][i]}
-                onClick={() => setEnergy(energy === i + 1 ? null : i + 1)}
-                className={`h-12 rounded-[var(--radius-control)] border text-xl transition-colors cursor-pointer ${energy === i + 1 ? 'border-accent bg-accent/20' : 'border-transparent bg-elevated'}`}
-              >
-                {emoji}
-              </button>
-            ))}
-          </div>
-        </div>
-        <label className="block">
-          <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">
-            Note <span className="font-normal text-subtle">(optional)</span>
-          </span>
-          <input type="text" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. busy week, slept badly" className={field} />
-        </label>
-        <button
-          type="submit"
-          disabled={!valid || saving}
-          className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm active:scale-[0.98] transition-[transform,background-color] cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
-        >
-          <Scale className="w-4 h-4" />
-          {saving ? 'Saving…' : 'Save check-in'}
-        </button>
-      </form>
-    </NuviaBottomSheet>
   );
 }

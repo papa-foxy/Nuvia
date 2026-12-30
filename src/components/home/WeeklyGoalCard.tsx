@@ -6,6 +6,7 @@ import { DataService } from '@/lib/data-service';
 import { buildWeeklyGoal, goalDate, todayMessage, weekStartString, type WeekDay } from '@/lib/weekly-goal';
 import type { ActivePlan } from '@/lib/calculator';
 import { Card, ProgressBar } from '../ui';
+import { WeighInRow } from '../progress/WeighInRow';
 import { formatReachDate } from '../goals/WeeklyPacePicker';
 
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -33,6 +34,7 @@ export function WeeklyGoalCard({
   targetKg,
   refreshKey,
   onOpenGoals,
+  onWeightLogged,
 }: {
   userId: string | undefined;
   /** Calories eaten today, from the same source as the calorie ring. */
@@ -44,6 +46,7 @@ export function WeeklyGoalCard({
   targetKg: number | null;
   refreshKey?: number;
   onOpenGoals: () => void;
+  onWeightLogged?: () => Promise<void> | void;
 }) {
   const [intake, setIntake] = useState<Record<string, number>>({});
 
@@ -143,6 +146,10 @@ export function WeeklyGoalCard({
             Your target can be updated to {chosenPaceKg} kg a week
           </button>
         )}
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-line">
+        <WeighInRow userId={userId} refreshKey={refreshKey} onSaved={onWeightLogged} />
       </div>
     </Card>
   );

@@ -204,6 +204,12 @@ function saveLocalState(state: LocalState) {
 const MEAL_HISTORY_COLUMNS =
   'id, user_id, meal_type, meal_time, source, description, calories, protein_g, carbs_g, fat_g, confidence, ai_analysis, created_at, meal_items(*)';
 
+/** Fired after a weigh-in is saved or deleted: screens stay mounted, so each one showing weight reloads. */
+export const CHECKINS_CHANGED_EVENT = 'nuvia:checkins-changed';
+const announceCheckins = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHECKINS_CHANGED_EVENT));
+};
+
 const sortCheckins = (list: BodyCheckin[]) => [...list].sort((a, b) => a.date.localeCompare(b.date));
 
 export const DataService = {
@@ -228,9 +234,13 @@ export const DataService = {
             weight_kg: Number(c.weight_kg),
             waist_cm: c.waist_cm === null ? null : Number(c.waist_cm),
           }));
-          // Keep any check-ins saved on this device while offline.
+          // Keep check-ins saved on this device while offline, and upload the
+          // ones that never reached the server (their id is still local).
           const byDate = new Map(local.map((c) => [c.date, c]));
           for (const c of remote) byDate.set(c.date, c);
+          const remoteDates = new Set(remote.map((c) => c.date));
+          const unsent = local.filter((c) => c.id.startsWith('checkin-') && !remoteDates.has(c.date));
+          if (unsent.length > 0) await this.uploadCheckins(unsent);
           return sortCheckins([...byDate.values()]);
         }
       } catch (err) {
@@ -238,6 +248,29 @@ export const DataService = {
       }
     }
     return sortCheckins(local);
+  },
+
+  /** Sends check-ins that were only on this device; they stay local if it fails. */
+  async uploadCheckins(unsent: BodyCheckin[]): Promise<void> {
+    try {
+      const { data, error } = await createClient()
+        .from('body_checkins')
+        .upsert(
+          unsent.map(({ user_id, date, weight_kg, waist_cm, energy, note }) => ({ user_id, date, weight_kg, waist_cm, energy, note })),
+          { onConflict: 'user_id,date' }
+        )
+        .select('id, date');
+      if (error || !data) return;
+      const ids = new Map((data as { id: string; date: string }[]).map((r) => [r.date, r.id]));
+      const state = getLocalState();
+      const userId = unsent[0].user_id;
+      state.bodyCheckins = (state.bodyCheckins || []).map((c) =>
+        c.user_id === userId && c.id.startsWith('checkin-') && ids.has(c.date) ? { ...c, id: ids.get(c.date)! } : c
+      );
+      saveLocalState(state);
+    } catch (err) {
+      console.warn('Supabase uploadCheckins error:', err);
+    }
   },
 
   /** Saves a check-in (replacing one on the same day) and updates the profile weight. */
@@ -269,6 +302,7 @@ export const DataService = {
         await this.saveProfile({ ...profile, weight_kg: input.weight_kg });
       }
     }
+    announceCheckins();
     return saved;
   },
 
@@ -283,6 +317,7 @@ export const DataService = {
     const state = getLocalState();
     state.bodyCheckins = (state.bodyCheckins || []).filter((c) => !(c.user_id === userId && c.date === date));
     saveLocalState(state);
+    announceCheckins();
   },
 
   // =========================================================================
@@ -800,6 +835,8 @@ export const DataService = {
             description: log.description || '',
             confidence: safeConfidence,
             ai_analysis: log.ai_analysis || null,
+            // Only set for activities that happened earlier (e.g. from a screenshot).
+            ...(log.created_at ? { created_at: log.created_at } : {}),
           })
           .select()
           .single();
@@ -821,8 +858,8 @@ export const DataService = {
 
     const newLog: ExerciseLog = {
       ...log,
-      id: `ex-${Date.now()}`,
-      created_at: new Date().toISOString(),
+      id: `ex-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      created_at: log.created_at || new Date().toISOString(),
     };
     const state = getLocalState();
     state.exerciseLogs.unshift(newLog);
@@ -836,12 +873,13 @@ export const DataService = {
     if (isRemoteUser) {
       try {
         const supabase = createClient();
-        const { error } = await supabase.from('exercise_logs').delete().eq('id', logId);
+        const { data, error } = await supabase.from('exercise_logs').delete().eq('id', logId).select('created_at');
         if (error) {
           console.error('Supabase deleteExerciseLog error:', error);
         } else {
-          const todayLocal = getLocalDateString();
-          await this.syncDailySummaryToSupabase(userId, todayLocal);
+          // Update the day the activity was on, which may not be today.
+          const createdAt = (data?.[0] as { created_at?: string } | undefined)?.created_at;
+          await this.syncDailySummaryToSupabase(userId, getLocalDateString(createdAt ? new Date(createdAt) : undefined));
         }
       } catch (err) {
         console.error('Supabase deleteExerciseLog exception:', err);

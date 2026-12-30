@@ -92,7 +92,9 @@ WORKOUT GENERATION & MODIFICATION RULES:
 
 export async function POST(req: NextRequest) {
   try {
-    const { todaySummary, goals, profile, recentMeals, recentExercises, chatMessage, fitnessContext } = await req.json();
+    const { todaySummary, goals, profile, recentMeals, recentExercises, chatMessage, fitnessContext, weightContext: rawWeight } = await req.json();
+    // Weekly weigh-ins and the assessed trend (built by weightContextForCoach).
+    const weightContext = typeof rawWeight === 'string' ? rawWeight.trim().slice(0, 1500) : '';
     const apiKey = process.env.GEMINI_API_KEY;
 
     // Authoritative calculation context
@@ -143,6 +145,9 @@ USER CONTEXT:
 - Dietary Preference: ${cleanDietaryPreference(profile?.dietary_preference) || 'None'}
 ${exerciseContext}
 - Recent meals: ${(recentMeals || []).map((m: any) => `${m.meal_type}: ${m.description}`).join('; ')}
+WEIGHT PROGRESS (from the user's own weigh-ins; the assessment is authoritative):
+${weightContext || 'No weigh-ins logged yet. If asked about weight progress, say so and suggest one weigh-in a week.'}
+Weight rules: judge progress by the trend, not one weigh-in, because water and food move it by a kilogram or more. Never contradict the assessment, invent weights, or suggest eating below the daily target.
 ${fitnessContextBlock}
 `;
 
@@ -175,7 +180,7 @@ STRICT RULE: Explain this recommendation directly and concisely in 2-3 sentences
         const systemPrompt = `You are Nuvia's intelligent AI Coach, specialized in progressive resistance training, practical macro tracking, and Malaysian/Southeast Asian lifestyles (e.g. eating out at mamak stalls, hawker centers, Ayam Gepuk, Nasi Kandar, ordering 'kurang manis' or 'kosong' drinks, finding high-protein options locally).
 IMPORTANT NUTRITION RULE: Nuvia tracks calorie INTAKE against the daily target (dailyTarget: ${authoritativeCalorieTarget} kcal, eaten: ${foodCalories} kcal, left: ${remainingCalories} kcal). Exercise calories are NOT added back to the budget: never tell the user they can eat more because they exercised, and never subtract exercise from what they ate.
 IMPORTANT WORKOUT RULE: Never generate a generic workout. Always check the user's Weekly Training Structure, Available Equipment, Recovery Status, and Previous Performance. Follow the WORKOUT GENERATION & MODIFICATION RULES strictly.
-Respond warmly, directly, concisely, and practically in 2-4 focused sentences or bullet points.`;
+Respond warmly, directly, concisely, and practically in 2-4 focused sentences or bullet points. Write plain text without Markdown (no ** or #).`;
 
         const reply = await geminiGenerate({
           contents: [
@@ -206,12 +211,12 @@ Generate prioritized, highly actionable guidance in strictly valid JSON format:
   "headline": "Here's your daily summary and advice for better results:",
   "priorities": [
     {
-      "category": "Nutrition" | "Protein" | "Exercise",
-      "priority": 1 | 2 | 3,
+      "category": "Nutrition" | "Protein" | "Exercise"${weightContext ? ' | "Weight"' : ''},
+      "priority": 1 | 2 | 3${weightContext ? ' | 4' : ''},
       "message": "Specific actionable message"
     }
   ]
-}`;
+}${weightContext ? '\nInclude exactly one "Weight" item: how their weight is moving against the plan, and what to do this week.' : ''}`;
 
         const text = await geminiGenerate({
           contents: [{ parts: [{ text: systemPrompt }, { text: userContext }] }],
@@ -236,7 +241,11 @@ Generate prioritized, highly actionable guidance in strictly valid JSON format:
           ? `You have ${remainingCalories} kcal left today (${foodCalories} of ${authoritativeCalorieTarget} kcal eaten) and are ${remainingProtein}g short of your protein goal.`
           : `You have reached your daily calorie target (${foodCalories} of ${authoritativeCalorieTarget} kcal eaten) and are ${remainingProtein}g short of your protein goal.`;
 
-      if (q.includes('dinner') || q.includes('eat') || q.includes('food')) {
+      if (/\bweigh|\bweight\b.*(track|progress|trend|going|los|gain|down|up)|(track|progress).*\bweight\b/.test(q)) {
+        reply = weightContext
+          ? weightContext.split('\n')[0]
+          : 'You have no weigh-ins yet. Log your weight once a week and I can tell you whether your plan is working.';
+      } else if (q.includes('dinner') || q.includes('eat') || q.includes('food')) {
         if (remainingProtein > 25) {
           reply = `Yes! You have around ${remainingCalories} kcal left today and still need ${remainingProtein}g of protein. A high-protein dinner like grilled chicken or salmon with vegetables and quinoa (around 500–600 kcal) would fit your target perfectly.`;
         } else {
@@ -280,6 +289,10 @@ Generate prioritized, highly actionable guidance in strictly valid JSON format:
             : `Goal achieved! You've logged ${todaySummary?.exercise_minutes || 0} minutes of exercise today.`,
       },
     ];
+
+    if (weightContext) {
+      priorities.push({ category: 'Weight', priority: 4, message: weightContext.split('\n')[0] });
+    }
 
     return NextResponse.json({
       success: true,

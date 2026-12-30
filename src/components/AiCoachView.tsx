@@ -1,13 +1,17 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Beef, Dumbbell, Lightbulb, Send, Utensils } from 'lucide-react';
+import { Beef, Dumbbell, Lightbulb, Scale, Send, Utensils } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
-import { DataService, getLocalDateString } from '@/lib/data-service';
+import { CHECKINS_CHANGED_EVENT, DataService, getLocalDateString } from '@/lib/data-service';
 import { AiService, CoachAdviceResult } from '@/lib/ai-service';
 import { FitnessContextService } from '@/lib/fitness-context-service';
 import { IntentProposalCard } from '@/components/adaptive/IntentProposalCard';
 import { RescheduleProposal, AdaptiveScheduleChange } from '@/types/adaptive-training';
+import { buildProgressReport } from '@/lib/progress-report';
+import { weightContextForCoach } from '@/lib/weight-coach';
+import type { Meal } from '@/types/database';
+import { WeighInRow } from './progress/WeighInRow';
 import { ScreenHeader } from './ScreenHeader';
 import { Card, EmptyState, Skeleton } from '@/components/ui';
 
@@ -15,11 +19,47 @@ const CATEGORY_STYLE = {
   Nutrition: { icon: Utensils, tone: 'text-muted' },
   Protein: { icon: Beef, tone: 'text-muted' },
   Exercise: { icon: Dumbbell, tone: 'text-muted' },
+  Weight: { icon: Scale, tone: 'text-muted' },
 };
 const OTHER_CATEGORY = { icon: Lightbulb, tone: 'text-muted' };
 
+/** Weekly weigh-ins and trend for the coach, or null when none are logged. */
+async function loadWeightContext(userId: string | undefined, meals: Meal[]): Promise<string | null> {
+  try {
+    const checkins = await DataService.getCheckins(userId);
+    if (checkins.length === 0) return null;
+    const [profile, goals, logs, routines] = await Promise.all([
+      DataService.getProfile(userId),
+      DataService.getGoals(userId),
+      DataService.getExerciseLogs(userId),
+      DataService.getWorkoutRoutines(userId),
+    ]);
+    const intakeByDay: Record<string, number> = {};
+    for (const m of meals) {
+      const d = getLocalDateString(new Date(m.meal_time));
+      intakeByDay[d] = (intakeByDay[d] || 0) + (Number(m.calories) || 0);
+    }
+    return weightContextForCoach({
+      checkins,
+      report: buildProgressReport({ userId, profile, goals, checkins, intakeByDay, logs, routines }),
+      targetKg: Number(goals?.target_weight_kg) || Number(profile?.target_weight_kg) || null,
+      today: getLocalDateString(),
+    });
+  } catch (e) {
+    console.warn('[Coach] weight progress load failed:', e);
+    return null;
+  }
+}
+
 export function AiCoachView() {
-  const { user, profile, goals } = useAuth();
+  const { user, profile, goals, refreshProfileAndGoals } = useAuth();
+  // Goes up when a weight is logged on any screen, so today's advice is redone with it.
+  const [weighInCount, setWeighInCount] = useState(0);
+  useEffect(() => {
+    const bump = () => setWeighInCount((n) => n + 1);
+    window.addEventListener(CHECKINS_CHANGED_EVENT, bump);
+    return () => window.removeEventListener(CHECKINS_CHANGED_EVENT, bump);
+  }, []);
   const [advice, setAdvice] = useState<CoachAdviceResult | null>(null);
   const [loadingAdvice, setLoadingAdvice] = useState(true);
 
@@ -36,13 +76,18 @@ export function AiCoachView() {
       // Advice already generated today is reused: asking the AI on every
       // launch used up the free daily AI limit that photo analysis needs.
       try {
-        const storedRecs = await DataService.getRecommendations(user?.id);
+        const [storedRecs, checkins] = await Promise.all([
+          DataService.getRecommendations(user?.id),
+          DataService.getCheckins(user?.id),
+        ]);
+        const newestCheckin = checkins.reduce((t, c) => Math.max(t, Date.parse(c.created_at || '') || 0), 0);
         if (storedRecs && storedRecs.length > 0 && storedRecs[0].recommendation) {
           try {
             const parsed = JSON.parse(storedRecs[0].recommendation);
             if (parsed.headline && Array.isArray(parsed.priorities)) {
               setAdvice(parsed);
-              if (storedRecs[0].date === getLocalDateString()) {
+              const writtenAt = Date.parse(storedRecs[0].created_at || '') || Infinity;
+              if (weighInCount === 0 && storedRecs[0].date === getLocalDateString() && writtenAt >= newestCheckin) {
                 setLoadingAdvice(false);
                 return;
               }
@@ -69,6 +114,7 @@ export function AiCoachView() {
           profile,
           recentMeals: meals,
           fitnessContext: fitnessCtx,
+          weightContext: await loadWeightContext(user?.id, meals),
         });
         if (res.advice) {
           setAdvice(res.advice);
@@ -90,8 +136,8 @@ export function AiCoachView() {
 
     loadInsights();
     // Once per user: profile/goals arriving again (e.g. a background refresh)
-    // must not trigger another AI request.
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    // must not trigger another AI request. Logging a weight does.
+  }, [user?.id, weighInCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleAsk = async (e?: React.FormEvent, customQuery?: string) => {
     if (e) e.preventDefault();
@@ -116,9 +162,10 @@ export function AiCoachView() {
         recentMeals: meals,
         chatMessage: q,
         fitnessContext: fitnessCtx,
+        weightContext: await loadWeightContext(user?.id, meals),
       });
 
-      setAnswer(res.reply || "You're making steady progress today! Keep staying consistent with your protein and movement.");
+      setAnswer(res.reply?.replace(/\*\*/g, '') || "You're making steady progress today! Keep staying consistent with your protein and movement.");
       if (res.proposal) {
         setActiveProposal(res.proposal);
       }
@@ -171,6 +218,14 @@ export function AiCoachView() {
       <div className="-mx-5">
         <ScreenHeader title="Coach" />
       </div>
+
+      {/* Weekly weigh-in: what the coach judges progress by */}
+      <Card as="section" aria-label="Weekly weight" className="p-4">
+        <WeighInRow
+          userId={user?.id}
+          onSaved={refreshProfileAndGoals}
+        />
+      </Card>
 
       {/* Today's insights */}
       <section className="space-y-2.5" aria-labelledby="coach-today">
@@ -251,6 +306,7 @@ export function AiCoachView() {
         {/* Quick Suggestion Pills */}
         <div className="-mx-5 px-5 flex gap-2 overflow-x-auto no-scrollbar">
           {[
+            'Is my weight on track?',
             'I want to run today',
             'What workout should I do today?',
             'I missed yesterday’s workout',

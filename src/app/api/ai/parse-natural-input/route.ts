@@ -92,8 +92,9 @@ CRITICAL INTERPRETATION RULES:
    - "question": Inquiries (e.g. "How many calories do I have left?").
 3. USER MEMORY & PORTION REASONING:
    - If user refers to "usual walk" or "usual Saturday walk", match habitual cardio (~4.5 km brisk walk).
-   - If user says "usual chicken rice" or "had nasi ayam again", match previous frequent meals (~640 kcal, ~32g protein). Add badge_label="Using your recent meals".
-   - If user says "smaller portion", adjust calories downward from their usual baseline (~400-450 kcal).
+   - If user says "usual chicken rice" or "had nasi ayam again", match it in Frequent Food Memory or Recent Meals and use the calories and protein listed there. Add badge_label="Using your recent meals".
+   - Portions scale the whole dish (calories and all macros) from the user's usual values, or from the reference serving if they have none: "smaller portion" about 65%, "half portion" 50%, "less rice" about 85%, "large portion" about 135%.
+   - If user names a dish and Frequent Food Memory has two or more different versions of it (e.g. "chicken rice" when they log both steamed and roasted) and none is exactly what they typed, set requires_clarification=true and ask which one, naming the versions. If they name the version, do not ask.
    - If user says "same breakfast" and multiple distinct breakfasts exist in history, set requires_clarification=true with a clarifying question.
    - If user says something completely vague like "Had something nice", do NOT guess; set requires_clarification=true.
 4. OVERRIDE RULE: Explicit user text ALWAYS overrides historical patterns. (If user usually eats chicken rice but says "I had a burger today", the food is burger!).

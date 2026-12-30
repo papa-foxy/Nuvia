@@ -263,6 +263,7 @@ export default function HomePage() {
       description: exerciseData.description,
       confidence: exerciseData.confidence || 'medium',
       ai_analysis: exerciseData.ai_analysis || null,
+      created_at: exerciseData.created_at,
     });
 
     // Targeted invalidation — clear keys that an exercise log affects

@@ -156,6 +156,17 @@ export function matchMalaysianFoods(text: string): { food: FoodReference; quanti
   return found;
 }
 
+/** How much of a normal serving the text describes: "half portion" is 0.5, no mention is 1. */
+export function portionScaleFromText(text: string): number {
+  const lower = text.toLowerCase();
+  if (/\bhalf (?:a |the |of (?:a |the |my )?)?(?:portion|plate|serving|bowl)\b|\b(?:separuh|setengah)\b/.test(lower)) return 0.5;
+  if (/\b(?:smaller|small|little) (?:portion|plate|serving|bowl)\b|\bporsi kecil\b/.test(lower)) return 0.65;
+  if (/\bless rice\b|\bkurang nasi\b/.test(lower)) return 0.85;
+  if (/\bdouble portion\b/.test(lower)) return 2;
+  if (/\b(?:larger|large|bigger|big|extra) (?:portion|plate|serving|bowl)\b|\bporsi besar\b|\bdouble\b/.test(lower)) return 1.35;
+  return 1;
+}
+
 export interface ReferenceMeal {
   meal_name: string;
   foods: {
@@ -184,8 +195,13 @@ export function referenceMealFromText(text: string): ReferenceMeal | null {
   const noSugar = /\bkosong\b|no sugar|tanpa gula/.test(lower);
   const lessSweet = /kurang manis|less sugar|less sweet/.test(lower);
   const assumptions = ['Typical Malaysian hawker serving (MyFCD / HPB / lab-analysed values).'];
+  const portion = portionScaleFromText(text);
+  // "Small portion of nasi lemak and a teh tarik": the drink stays full size.
+  const hasFood = matches.some(({ food }) => food.kind !== 'drink');
+  if (portion !== 1) assumptions.push(`Portion you described: about ${Math.round(portion * 100)}% of a normal serving.`);
 
-  const foods = matches.map(({ food, quantity }) => {
+  const foods = matches.map(({ food, quantity: count }) => {
+    const quantity = food.kind === 'drink' && hasFood ? count : Math.round(count * portion * 100) / 100;
     let { kcal, carbs_g } = food;
     let name = food.name;
     if (food.kind === 'drink' && noSugar && /^(teh|kopi)/i.test(food.name)) {

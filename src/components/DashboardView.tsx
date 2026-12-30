@@ -48,7 +48,7 @@ export function DashboardView({
   onWorkoutLogged,
   refreshKey,
 }: DashboardViewProps) {
-  const { user, profile, goals } = useAuth();
+  const { user, profile, goals, refreshProfileAndGoals } = useAuth();
 
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [recentMeals, setRecentMeals] = useState<Meal[]>([]);
@@ -511,6 +511,7 @@ export function DashboardView({
         targetKg={Number(goals?.target_weight_kg) || Number(profile?.target_weight_kg) || null}
         refreshKey={refreshKey}
         onOpenGoals={() => onNavigateTab('goals')}
+        onWeightLogged={refreshProfileAndGoals}
       />
 
       {/* TARGET RECALCULATION NOTIFICATION (When authoritative calorie target changes) */}

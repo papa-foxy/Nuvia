@@ -144,7 +144,9 @@ export function getActivityDisplayData(log: ExerciseLog): ActivityDisplayData {
   });
 
   const sourceLabel =
-    log.source === 'routine'
+    log.ai_analysis?.import_source === 'screenshot'
+      ? 'From a screenshot'
+      : log.source === 'routine'
       ? 'Routine Session'
       : log.source === 'photo'
       ? 'Camera AI Scan'
