@@ -36,7 +36,7 @@ export function ProfileSettingsSection({
         {/* Appearance */}
         <div className="px-4 py-3 space-y-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-info/20 text-blue-ink">
+            <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <SunMoon className="w-5 h-5" />
             </span>
             <span className="text-[15px] font-semibold text-fg">Appearance</span>
@@ -62,7 +62,7 @@ export function ProfileSettingsSection({
         {/* Units */}
         <div className="px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-accent/20 text-green-ink">
+            <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <Sliders className="w-5 h-5" />
             </span>
             <span className="text-[15px] font-semibold text-fg">Units</span>
@@ -73,7 +73,7 @@ export function ProfileSettingsSection({
         {/* Privacy & Stored Data */}
         <button type="button" onClick={() => setIsPrivacyModalOpen(true)} className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer">
           <span className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-success/25 text-activity-ink">
+            <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <Shield className="w-5 h-5" />
             </span>
             <span className="text-[15px] font-semibold text-fg">Privacy and data</span>
@@ -84,7 +84,7 @@ export function ProfileSettingsSection({
         {/* Sign Out (Red Destructive Row) */}
         <button type="button" onClick={onSignOut} className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer">
           <span className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-danger/25 text-red-ink">
+            <span className="w-6 h-6 shrink-0 flex items-center justify-center text-red-ink">
               <LogOut className="w-5 h-5" />
             </span>
             <span className="text-[15px] font-semibold text-red-ink">Sign out</span>
@@ -101,7 +101,7 @@ export function ProfileSettingsSection({
         contentClassName="space-y-4"
         title={
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-success/25 text-activity-ink">
+            <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <Lock className="w-5 h-5" />
             </div>
             <div>

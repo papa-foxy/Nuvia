@@ -96,7 +96,7 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
       <div className="ios-card overflow-hidden divide-y divide-line/60">
         <button type="button" onClick={() => setIsMemoryModalOpen(true)} className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer">
           <span className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-info/20 text-blue-ink">
+            <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <Brain className="w-5 h-5" />
             </span>
             <span className="min-w-0">
@@ -145,7 +145,7 @@ export function AIPersonalizationSection({ userId, profile }: AIPersonalizationS
         contentClassName="space-y-4"
         title={
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-info/20 text-blue-ink">
+            <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <Brain className="w-5 h-5" />
             </div>
             <div>

@@ -10,7 +10,6 @@ import {
   Dumbbell,
   Search,
   Check,
-  Sparkles,
   ArrowLeft,
 } from 'lucide-react';
 import { WorkoutRoutine, RoutineExercise } from '@/types/routine';
@@ -161,7 +160,7 @@ export function RoutineEditView({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity animate-fadeIn"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity animate-fadeIn"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -178,7 +177,7 @@ export function RoutineEditView({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-lg bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none p-5 shadow-2xl animate-slideUp max-h-[var(--sheet-max-h)] flex flex-col"
+          className="pointer-events-auto w-full max-w-lg bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none p-5 animate-slideUp max-h-[var(--sheet-max-h)] flex flex-col"
         >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-2 shrink-0">
@@ -413,7 +412,7 @@ export function RoutineEditView({
         {/* EXERCISE CATALOG PICKER OVERLAY                              */}
         {/* ============================================================ */}
         {showPicker && (
-          <div className="fixed inset-0 z-60 bg-card rounded-t-[28px] p-5 flex flex-col gap-3 overflow-hidden animate-fadeIn">
+          <div className="fixed inset-0 z-60 bg-card rounded-t-[20px] p-5 flex flex-col gap-3 overflow-hidden animate-fadeIn">
             <div className="flex items-center gap-3 shrink-0">
               <button type="button" onClick={() => setShowPicker(false)} aria-label="Back to routine" className="w-10 h-10 rounded-full bg-elevated hover:bg-elevated-2 flex items-center justify-center text-muted hover:text-fg shrink-0 transition-colors cursor-pointer">
                 <ArrowLeft className="w-4 h-4" />
@@ -465,7 +464,7 @@ export function RoutineEditView({
                       <span className="block text-sm font-semibold text-fg leading-snug line-clamp-2">{ex.name}</span>
                       <span className="block text-xs text-muted mt-0.5">{ex.target_muscle}</span>
                     </span>
-                    <span className="w-9 h-9 rounded-full bg-accent/20 text-green-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                    <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted" aria-hidden="true">
                       <Plus className="w-4 h-4" />
                     </span>
                   </button>

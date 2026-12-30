@@ -95,7 +95,7 @@ export function DateFilterBar({
     <>
       {/* Date Filter Bar Pill */}
       <div
-        className={`w-full flex items-center justify-between gap-1 bg-card p-1 rounded-full border border-line/60 soft-card ${className}`}
+        className={`w-full flex items-center justify-between gap-1 bg-card p-1 rounded-full border border-line/60 ${className}`}
       >
         {/* Previous Day */}
         <button
@@ -141,7 +141,7 @@ export function DateFilterBar({
         ariaLabel="Select date"
         title={
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center text-green-ink shrink-0">
+            <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <CalendarIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0">

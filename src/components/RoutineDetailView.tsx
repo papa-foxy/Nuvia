@@ -625,7 +625,7 @@ export function RoutineDetailView({
 
         {/* Title, focus and training days */}
         <div>
-          <span className="inline-flex items-center h-7 px-3 rounded-full bg-activity/25 text-activity-ink text-xs font-semibold">
+          <span className="inline-flex items-center text-activity-ink text-xs font-semibold">
             {currentRoutine.focus || 'Workout'}
           </span>
 
@@ -643,7 +643,7 @@ export function RoutineDetailView({
           {currentRoutine.days.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Scheduled days">
               {currentRoutine.days.map((day) => (
-                <span key={day} className="h-7 inline-flex items-center px-3 rounded-full bg-elevated text-fg-soft text-xs font-semibold">
+                <span key={day} className="inline-flex items-center text-fg-soft text-xs font-semibold">
                   {day}
                 </span>
               ))}
@@ -695,7 +695,7 @@ export function RoutineDetailView({
           ) : stats && stats.completedCount > 0 ? (
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: 'Workouts', value: String(stats.completedCount), dot: 'bg-activity', tint: 'bg-activity/20' },
+                { label: 'Workouts', value: String(stats.completedCount), dot: 'bg-activity' },
                 {
                   label: 'Time',
                   value:
@@ -703,11 +703,10 @@ export function RoutineDetailView({
                       ? `${Math.floor(stats.totalDurationMinutes / 60)}h ${stats.totalDurationMinutes % 60}m`
                       : `${stats.totalDurationMinutes}m`,
                   dot: 'bg-activity',
-                  tint: 'bg-activity/20',
                 },
-                { label: 'kcal', value: String(stats.totalCaloriesBurned), dot: 'bg-calories', tint: 'bg-calories/20' },
+                { label: 'kcal', value: String(stats.totalCaloriesBurned), dot: 'bg-calories' },
               ].map((s) => (
-                <div key={s.label} className={`rounded-2xl p-3 ${s.tint}`}>
+                <div key={s.label}>
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
                     {s.label}
@@ -760,7 +759,7 @@ export function RoutineDetailView({
                 </div>
 
                 <span
-                  className="w-9 h-9 rounded-full bg-accent/20 text-green-ink flex items-center justify-center shrink-0"
+                  className="w-6 h-6 shrink-0 flex items-center justify-center text-muted"
                   aria-hidden="true"
                 >
                   <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
@@ -811,9 +810,9 @@ export function RoutineDetailView({
             </p>
           </div>
 
-          <div className="rounded-2xl bg-calories/20 px-3.5 py-3 text-right">
+          <div className="text-right">
             <p className="flex items-center justify-end gap-1.5 text-[11px] font-semibold text-muted">
-              <Flame className="w-3.5 h-3.5 text-calories-ink" />
+              <Flame className="w-3.5 h-3.5 text-muted" />
               Burned
             </p>
             <p className="mt-1.5 text-lg leading-none font-extrabold text-fg tabular-nums">
@@ -930,7 +929,7 @@ export function RoutineDetailView({
                   className="relative shrink-0 cursor-pointer"
                 >
                   <ExerciseThumbnail exercise={ex} aspectRatio="1/1" className="w-14 h-14" />
-                  <span className="absolute -right-1 -bottom-1 w-6 h-6 rounded-full bg-card text-green-ink flex items-center justify-center soft-card">
+                  <span className="absolute -right-1 -bottom-1 w-6 h-6 rounded-full bg-card text-green-ink flex items-center justify-center">
                     <Play className="w-3 h-3 fill-current ml-px" />
                   </span>
                 </button>
@@ -1127,7 +1126,7 @@ export function RoutineDetailView({
         <div
           role="timer"
           aria-label="Rest timer"
-          className="sticky z-30 glass rounded-[26px] p-3 pl-5 flex items-center justify-between gap-3 animate-fadeIn"
+          className="sticky z-30 floating rounded-[26px] p-3 pl-5 flex items-center justify-between gap-3 animate-fadeIn"
           style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 12px)' }}
         >
           <div>
@@ -1167,12 +1166,12 @@ export function RoutineDetailView({
 
       {/* Completion Dialog */}
       {showCompletionModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-5 animate-fadeIn">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-5 animate-fadeIn">
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Workout complete"
-            className="w-full max-w-sm bg-card border border-line/60 rounded-[28px] p-6 soft-card text-center"
+            className="w-full max-w-sm bg-card border border-line/60 rounded-[28px] p-6 text-center"
           >
             <div className="w-16 h-16 rounded-full bg-success/30 text-activity-ink flex items-center justify-center mx-auto">
               <Award className="w-8 h-8" />
@@ -1184,7 +1183,7 @@ export function RoutineDetailView({
             </p>
 
             <div className="mt-5 grid grid-cols-2 gap-2 text-left">
-              <div className="p-3.5 rounded-2xl bg-activity/20">
+              <div>
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <span className="w-2 h-2 rounded-full bg-activity" aria-hidden="true" />
                   Duration
@@ -1193,7 +1192,7 @@ export function RoutineDetailView({
                   {durationMinutes} <span className="text-xs font-semibold text-muted">min</span>
                 </p>
               </div>
-              <div className="p-3.5 rounded-2xl bg-calories/20">
+              <div>
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <span className="w-2 h-2 rounded-full bg-calories" aria-hidden="true" />
                   Burned

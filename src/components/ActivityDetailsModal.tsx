@@ -9,7 +9,6 @@ import {
   AlertCircle,
   Trash2,
   Calendar,
-  Sparkles,
 } from 'lucide-react';
 import { ExerciseLog } from '@/types/database';
 import { NuviaBottomSheet } from './NuviaBottomSheet';
@@ -105,8 +104,8 @@ export function ActivityDetailsModal({
         </div>
 
         {/* Primary metrics */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="p-3.5 rounded-2xl bg-activity/15 min-w-0">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4 px-1">
+          <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-fg-soft">
               <Flame className="w-4 h-4 text-activity-ink" aria-hidden="true" />
               Burned
@@ -117,7 +116,7 @@ export function ActivityDetailsModal({
             </p>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-elevated min-w-0">
+          <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-fg-soft">
               <Clock className="w-4 h-4 text-muted" aria-hidden="true" />
               Duration
@@ -129,7 +128,7 @@ export function ActivityDetailsModal({
           </div>
 
           {data.movementsSummary && (
-            <div className="col-span-2 p-3.5 rounded-2xl bg-elevated flex items-center justify-between gap-3">
+            <div className="col-span-2 pt-3 border-t border-line flex items-center justify-between gap-3">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-fg-soft">
                 <Dumbbell className="w-4 h-4 text-muted" aria-hidden="true" />
                 Completed
@@ -211,8 +210,7 @@ export function ActivityDetailsModal({
 
         {/* AI Tip / Feedback if present */}
         {log.ai_analysis?.ai_tip && (
-          <div className="p-4 rounded-[var(--radius-card)] bg-info/15 flex items-start gap-2.5">
-            <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-blue-ink" aria-hidden="true" />
+          <div className="p-4 rounded-[var(--radius-card)] bg-elevated flex items-start gap-2.5">
             <p className="text-[13px] text-fg-soft leading-relaxed">{log.ai_analysis.ai_tip}</p>
           </div>
         )}

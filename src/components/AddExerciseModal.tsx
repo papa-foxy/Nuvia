@@ -9,7 +9,6 @@ import {
   Flame,
   Flower2,
   Footprints,
-  Sparkles,
   Timer,
   Waves,
   X,
@@ -232,7 +231,7 @@ export function AddExerciseModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -249,7 +248,7 @@ export function AddExerciseModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden animate-slideUp"
         >
         {/* Header */}
         <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 shrink-0">
@@ -393,7 +392,7 @@ export function AddExerciseModal({
                       className="min-h-10 max-w-full px-3.5 py-2 rounded-2xl bg-surface hover:bg-elevated/60 text-xs font-semibold text-fg-soft border border-line transition-colors flex items-center gap-2 text-left cursor-pointer"
                     >
                       {preset.badge && (
-                        <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-info/20 text-blue-ink font-bold">
+                        <span className="shrink-0 text-xs text-blue-ink font-semibold">
                           {preset.badge}
                         </span>
                       )}
@@ -414,10 +413,9 @@ export function AddExerciseModal({
 
           {/* Parsed result */}
           {parsedResult && (
-            <div className="rounded-[var(--radius-card)] bg-activity/15 p-4 space-y-3">
+            <div className="rounded-[var(--radius-card)] bg-elevated p-4 space-y-3">
               {contextBadge && (
                 <p className="flex items-start gap-1.5 text-xs text-blue-ink">
-                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span className="min-w-0">
                     <span className="font-bold">{contextBadge}</span>
                     {contextNote && <span className="text-fg-soft"> · {contextNote}</span>}

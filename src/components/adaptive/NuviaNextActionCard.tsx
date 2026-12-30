@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import {
   Play,
-  Sparkles,
   ArrowRight,
   Clock,
   Heart,
@@ -107,7 +106,7 @@ export function NuviaNextActionCard({
     <div className="space-y-2">
       {/* ── UNDO BANNER ─────────────────────────────────────────────────── */}
       {undoAdaptationId && (
-        <div className="p-3 pl-4 rounded-2xl bg-info/20 flex items-center justify-between gap-2 text-[13px] font-medium text-fg animate-fadeIn">
+        <div className="p-3 pl-4 rounded-2xl bg-elevated flex items-center justify-between gap-2 text-[13px] font-medium text-fg animate-fadeIn">
           <div className="flex items-center gap-2">
             <Check className="w-4 h-4 text-blue-ink" />
             <span>Plan updated successfully.</span>
@@ -130,8 +129,7 @@ export function NuviaNextActionCard({
       {action.type === 'start_workout' && (
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-info/20 text-blue-ink">
-              <Sparkles className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-ink">
               Up now
             </span>
             <span className="text-xs font-semibold text-muted flex items-center gap-1 tabular-nums">
@@ -165,7 +163,7 @@ export function NuviaNextActionCard({
       {action.type === 'continue_workout' && (
         <Card className="p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-warn/25 text-orange-ink">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-ink">
               <Clock className="w-3.5 h-3.5" />
               Unfinished
             </span>
@@ -200,7 +198,7 @@ export function NuviaNextActionCard({
       {/* 3. RECOVERY DAY */}
       {action.type === 'recovery' && (
         <Card className="p-5 space-y-3">
-          <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-info/20 text-blue-ink">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-ink">
               <Heart className="w-3.5 h-3.5" />
               Recovery day
             </span>
@@ -211,16 +209,7 @@ export function NuviaNextActionCard({
           </div>
 
           {action.suggestedActivities && action.suggestedActivities.length > 0 && (
-            <div className="pt-1 flex flex-wrap gap-2">
-              {action.suggestedActivities.map((act, i) => (
-                <span
-                  key={i}
-                  className="px-3 py-2 rounded-full bg-elevated text-xs text-fg-soft font-medium"
-                >
-                  {act}
-                </span>
-              ))}
-            </div>
+            <p className="text-[13px] text-muted">Good options: {action.suggestedActivities.join(', ')}</p>
           )}
         </Card>
       )}
@@ -229,7 +218,7 @@ export function NuviaNextActionCard({
       {action.type === 'optional_activity' && (
         <Card className="p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-activity/25 text-activity-ink">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-activity-ink">
               <Footprints className="w-3.5 h-3.5" />
               Optional movement
             </span>
@@ -248,7 +237,7 @@ export function NuviaNextActionCard({
       {/* 5. RESCHEDULE PROPOSAL (MISSED WORKOUT REVIEW) */}
       {action.type === 'reschedule' && (
         <Card className="p-5 space-y-4 animate-fadeIn">
-          <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-warn/25 text-orange-ink">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-ink">
               <AlertCircle className="w-3.5 h-3.5" />
               Missed session
             </span>

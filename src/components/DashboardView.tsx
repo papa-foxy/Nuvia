@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { ChevronRight, Sparkles, Send, Dumbbell, CheckCircle2, Camera, Moon, X, Loader2 } from 'lucide-react';
+import { ChevronRight, Send, Dumbbell, CheckCircle2, Camera, Moon, X, Loader2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { DataService, getLocalDateString } from '@/lib/data-service';
 import { DailySummary, Meal, ExerciseLog } from '@/types/database';
@@ -13,7 +13,7 @@ import {
   workoutRoutinesKey,
 } from '@/lib/nuvia-cache';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
-import { calculateTargets, getUserCalculationContext } from '@/lib/calculator';
+import { calculateTargets, getActivePlan, getUserCalculationContext } from '@/lib/calculator';
 import { cleanActivityTitle } from '@/lib/activity-utils';
 import { FitnessContextService } from '@/lib/fitness-context-service';
 import { NuviaFitnessContext } from '@/types/fitness-context';
@@ -22,6 +22,7 @@ import { AiService } from '@/lib/ai-service';
 import { ScreenHeader } from './ScreenHeader';
 import { Card, ProgressBar, ProgressRing } from './ui';
 import { useTrainingOverview } from './home/TrainingOverview';
+import { WeeklyGoalCard } from './home/WeeklyGoalCard';
 import {
   NaturalLanguageLoggingContext,
   NaturalLanguageParseResult,
@@ -190,7 +191,10 @@ export function DashboardView({
     return calculateTargets(ctx);
   }, [profile, goals]);
 
-  const maintenanceCalories = userCalc.tdee;
+  const plan = useMemo(
+    () => getActivePlan(goals, userCalc, getUserCalculationContext(profile, goals).calorie_adjustment_kcal),
+    [profile, goals, userCalc]
+  );
   const calorieTarget   = goals?.calorie_target       || userCalc.calorie_target;
   const proteinTarget   = goals?.protein_target        || userCalc.protein_target;
   const carbsTarget     = goals?.carbohydrate_target   || userCalc.carbohydrate_target;
@@ -403,7 +407,7 @@ export function DashboardView({
       {/* Header: date, greeting, avatar (Profile lives behind the avatar) */}
       <div className="-mx-5">
         <ScreenHeader
-          eyebrow={today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
+          subtitle={today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
           title={`${greeting}${firstName ? `, ${firstName}` : ''}`}
           streak={overview.streak?.currentStreak ?? null}
           onOpenProfile={() => onNavigateTab('profile')}
@@ -431,8 +435,7 @@ export function DashboardView({
             size={148}
             stroke={15}
             label="Calories eaten"
-            from="var(--theme-calories)"
-            to="var(--theme-calories-2)"
+            color="var(--theme-calories)"
           >
             <span
               className={`text-[32px] leading-none font-extrabold tabular-nums tracking-tight ${
@@ -463,73 +466,60 @@ export function DashboardView({
                 {calorieTarget.toLocaleString()}
               </dd>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigateTab('goals')}
-              className="!mt-1 py-1 text-xs font-semibold text-green-ink cursor-pointer"
-            >
-              Why this target?
-            </button>
           </dl>
         </div>
 
         {/* Macros: one colour each, the same across the app */}
-        <div className="mt-5 grid grid-cols-3 gap-2">
+        <button
+          type="button"
+          onClick={() => onNavigateTab('goals')}
+          aria-label="Macros, open daily targets"
+          className="mt-5 w-full grid grid-cols-3 gap-4 text-left cursor-pointer"
+        >
           {[
-            { label: 'Protein', value: proteinConsumed, target: proteinTarget, tone: 'protein' as const, tint: 'bg-protein/15' },
-            { label: 'Carbs', value: carbsConsumed, target: carbsTarget, tone: 'carbs' as const, tint: 'bg-carbs/15' },
-            { label: 'Fat', value: fatConsumed, target: fatTarget, tone: 'fat' as const, tint: 'bg-fat/20' },
+            { label: 'Protein', value: proteinConsumed, target: proteinTarget, tone: 'protein' as const },
+            { label: 'Carbs', value: carbsConsumed, target: carbsTarget, tone: 'carbs' as const },
+            { label: 'Fat', value: fatConsumed, target: fatTarget, tone: 'fat' as const },
           ].map((m) => (
-            <button
-              key={m.label}
-              type="button"
-              onClick={() => onNavigateTab('goals')}
-              className={`rounded-2xl p-3 text-left cursor-pointer active:scale-[0.98] transition-transform ${m.tint}`}
-            >
-              <p className="text-xs font-semibold text-fg-soft">{m.label}</p>
-              <p className="mt-1 text-lg leading-tight font-extrabold tabular-nums text-fg tracking-tight">
+            <span key={m.label} className="block min-w-0">
+              <span className="block text-xs text-muted">{m.label}</span>
+              <span className="mt-0.5 block text-[15px] font-bold tabular-nums text-fg whitespace-nowrap">
                 {Math.round(m.value)}
-                <span className="text-xs font-semibold text-muted">g</span>
-              </p>
-              <p className="text-[11px] font-medium text-muted tabular-nums">of {Math.round(m.target)}g</p>
-              <ProgressBar value={m.value} max={m.target} tone={m.tone} label={`${m.label} eaten`} className="mt-2 !bg-card/80" />
-            </button>
+                <span className="text-xs font-medium text-muted"> / {Math.round(m.target)} g</span>
+              </span>
+              <ProgressBar value={m.value} max={m.target} tone={m.tone} label={`${m.label} eaten`} className="mt-1.5" />
+            </span>
           ))}
-        </div>
+        </button>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={onOpenAddMeal}
-            className="h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-bold flex items-center justify-center gap-2 hover:bg-accent-hover active:scale-[0.98] transition cursor-pointer"
-          >
-            <Camera className="w-4 h-4 stroke-[2.25]" />
-            Log a meal
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('meals')}
-            className="h-12 rounded-[var(--radius-control)] bg-elevated text-fg text-sm font-semibold hover:bg-elevated-2 active:scale-[0.98] transition cursor-pointer"
-          >
-            Today&apos;s meals
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenAddMeal}
+          className="mt-5 w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-bold flex items-center justify-center gap-2 hover:bg-accent-hover active:scale-[0.98] transition cursor-pointer"
+        >
+          <Camera className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
+          Log a meal
+        </button>
       </Card>
 
+      <WeeklyGoalCard
+        userId={userId}
+        todayKcal={foodCalories}
+        plan={plan}
+        chosenPaceKg={userCalc.expected_pace_kg}
+        currentKg={Number(profile?.weight_kg) || null}
+        targetKg={Number(goals?.target_weight_kg) || Number(profile?.target_weight_kg) || null}
+        refreshKey={refreshKey}
+        onOpenGoals={() => onNavigateTab('goals')}
+      />
 
       {/* TARGET RECALCULATION NOTIFICATION (When authoritative calorie target changes) */}
       {targetUpdateNotice && (
-        <div className="p-4 soft-card rounded-[var(--radius-card)] bg-info-soft flex items-start justify-between gap-3 animate-in fade-in duration-300">
+        <div className="ios-card p-5 flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
-              <Sparkles className="w-3.5 h-3.5 text-blue-ink" />
-              <span>Calorie target updated</span>
-            </div>
-            <p className="text-sm text-fg font-bold tracking-tight">
+            <p className="text-sm font-bold text-fg">Calorie target updated</p>
+            <p className="text-sm text-fg-soft tabular-nums">
               {targetUpdateNotice.prev.toLocaleString()} → {targetUpdateNotice.current.toLocaleString()} kcal/day
-            </p>
-            <p className="text-[11px] text-muted">
-              Based on your latest goal and profile information.
             </p>
             <button
               type="button"
@@ -537,9 +527,9 @@ export function DashboardView({
                 handleDismissTargetNotice();
                 onNavigateTab('goals');
               }}
-              className="text-[11px] text-green-ink hover:underline font-medium pt-0.5 block cursor-pointer"
+              className="-mb-2 py-2 text-[13px] text-green-ink font-semibold block cursor-pointer"
             >
-              Why this changed →
+              See your plan
             </button>
           </div>
           <button
@@ -605,7 +595,7 @@ export function DashboardView({
                 onClick={() => onNavigateTab('exercise')}
                 className="mt-3 w-full flex items-center gap-3 text-left cursor-pointer group"
               >
-                <div className="w-14 h-14 rounded-2xl overflow-hidden bg-elevated shrink-0">
+                <div className="w-14 h-14 rounded-[var(--radius-control)] overflow-hidden bg-elevated shrink-0">
                   {routine.exercises?.[0] ? (
                     <ExerciseThumbnail exercise={routine.exercises[0]} aspectRatio="1/1" className="w-full h-full" />
                   ) : (
@@ -622,19 +612,19 @@ export function DashboardView({
                   </p>
                 </div>
                 {isDone(routine) ? (
-                  <span className="shrink-0 inline-flex items-center gap-1 h-9 px-3 rounded-full bg-activity/25 text-activity-ink text-xs font-bold">
+                  <span className="shrink-0 inline-flex items-center gap-1 text-activity-ink text-sm font-semibold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Done
                   </span>
                 ) : (
-                  <span className="shrink-0 h-10 px-4 rounded-full bg-activity text-on-accent text-sm font-bold flex items-center transition-colors">
+                  <span className="shrink-0 h-10 px-4 rounded-[var(--radius-control)] bg-activity text-on-accent text-sm font-bold flex items-center transition-colors">
                     Start
                   </span>
                 )}
               </button>
             ) : (
               <div className="mt-3 flex items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-info/20 flex items-center justify-center text-blue-ink shrink-0">
+                <div className="w-14 h-14 rounded-[var(--radius-control)] bg-elevated flex items-center justify-center text-muted shrink-0">
                   <Moon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -652,17 +642,12 @@ export function DashboardView({
       {/* SECTION 4: NUVIA QUICK INSIGHT & NATURAL LOGGER */}
       <div className="ios-card p-5 space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold text-fg">
-            <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-accent to-info text-on-accent flex items-center justify-center" aria-hidden="true">
-              <Sparkles className="w-4 h-4" />
-            </span>
-            <span>Nuvia</span>
-          </div>
+          <h2 className="text-sm font-bold text-fg">Ask Nuvia</h2>
           <button
             onClick={() => onNavigateTab('coach')}
             className="inline-flex items-center gap-0.5 -my-3 py-3 text-xs font-semibold text-muted hover:text-fg transition-colors cursor-pointer"
           >
-            Insights &amp; chat
+            Coach
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -670,8 +655,8 @@ export function DashboardView({
         <p className="text-sm text-fg-soft leading-relaxed">
           {nuviaReply ||
             (proteinGap > 20
-              ? `You're ${proteinGap}g short of your protein target. For your next meal: grilled chicken, fish, tofu, or Greek yogurt (≈40g protein) will keep you on track.`
-              : `You've maintained your calorie and macronutrient balance well today. Stay hydrated and prioritize recovery.`)}
+              ? `${Math.round(proteinGap)} g of protein to go. Chicken, fish, tofu, eggs or Greek yogurt in your next meal will get you most of the way.`
+              : 'Protein is covered for today. Tell me what you ate or did and I will log it.')}
         </p>
 
         {/* Dynamic Contextual Suggestion Chips */}
@@ -686,7 +671,7 @@ export function DashboardView({
                 className="shrink-0 h-9 px-3.5 text-xs font-medium rounded-full bg-elevated hover:bg-elevated-2 text-fg-soft transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer"
               >
                 {s.badge && (
-                  <span className="text-[11px] px-1.5 rounded-full bg-accent/25 text-green-ink font-semibold">
+                  <span className="text-green-ink font-semibold">
                     {s.badge}
                   </span>
                 )}
@@ -698,14 +683,11 @@ export function DashboardView({
 
         {/* Pending Workout Review Card */}
         {pendingWorkoutReview && (
-          <div className="p-4 rounded-2xl bg-activity/15 border border-activity/40 space-y-2">
+          <div className="p-4 rounded-[var(--radius-control)] border border-line space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-activity-ink flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Today's Workout</span>
-              </span>
+              <span className="text-xs font-semibold text-muted">Today&apos;s workout</span>
               {pendingWorkoutReview.is_partial && (
-                <span className="text-[11px] px-2 py-0.5 rounded-full bg-warn/30 text-orange-ink font-semibold">
+                <span className="text-xs text-orange-ink font-semibold">
                   Partial ~{pendingWorkoutReview.completion_percentage}%
                 </span>
               )}
@@ -721,7 +703,7 @@ export function DashboardView({
                 onClick={() => handleConfirmWorkoutReview(pendingWorkoutReview)}
                 className="flex-1 h-11 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-colors cursor-pointer"
               >
-                Confirm &amp; Log Workout
+                Log workout
               </button>
               <button
                 type="button"

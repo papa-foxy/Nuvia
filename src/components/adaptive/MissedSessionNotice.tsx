@@ -8,10 +8,10 @@ import type { RescheduleProposal } from '@/types/adaptive-training';
 const READY_AT = 90;
 
 function readinessTone(pct: number) {
-  if (pct >= READY_AT) return { label: 'Recovered', className: 'bg-success/25 text-activity-ink' };
-  if (pct >= 70) return { label: `${pct}% recovered`, className: 'bg-success/15 text-activity-ink' };
-  if (pct >= 40) return { label: `${pct}% recovered`, className: 'bg-warn/25 text-orange-ink' };
-  return { label: `${pct}% recovered`, className: 'bg-danger/20 text-red-ink' };
+  if (pct >= READY_AT) return { label: 'Recovered', className: 'text-activity-ink' };
+  if (pct >= 70) return { label: `${pct}% recovered`, className: 'text-activity-ink' };
+  if (pct >= 40) return { label: `${pct}% recovered`, className: 'text-orange-ink' };
+  return { label: `${pct}% recovered`, className: 'text-red-ink' };
 }
 
 function weekdayOf(dateStr: string) {
@@ -58,7 +58,7 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
         }}
         className="w-full flex items-center gap-3 px-3.5 py-3 ios-card text-left active:scale-[0.99] transition-transform cursor-pointer"
       >
-        <span className="w-10 h-10 rounded-xl bg-warn/25 text-orange-ink flex items-center justify-center shrink-0" aria-hidden="true">
+        <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted" aria-hidden="true">
           <CalendarClock className="w-5 h-5" />
         </span>
         <span className="flex-1 min-w-0">
@@ -113,7 +113,7 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
                         <span className="flex items-center gap-2">
                           <span className="text-sm font-semibold text-fg">{d.label}</span>
                           {d.recommended && (
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-accent text-on-accent">Suggested</span>
+                            <span className="text-xs font-semibold text-green-ink">Suggested</span>
                           )}
                         </span>
                         <span className="block text-[11px] text-subtle truncate">

@@ -33,10 +33,10 @@ export function ExerciseVideoModal({
   return (
     // Same placement as the shared bottom sheet: above the nav, below the status bar.
     <div
-      className="fixed inset-x-0 top-0 z-[45] bg-black/40 backdrop-blur-sm flex items-end justify-center animate-fadeIn"
+      className="fixed inset-x-0 top-0 z-[45] bg-black/40 flex items-end justify-center animate-fadeIn"
       style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
     >
-      <div className="w-full max-w-lg bg-card border-t border-x border-line/60 rounded-t-[28px] overflow-hidden shadow-2xl animate-slideUp flex flex-col max-h-[var(--sheet-max-h)]">
+      <div className="w-full max-w-lg bg-card border-t border-x border-line/60 rounded-t-[20px] overflow-hidden animate-slideUp flex flex-col max-h-[var(--sheet-max-h)]">
         {/* Modal Header */}
         <div className="p-5 pb-4 flex items-center gap-3 shrink-0">
           <ExerciseThumbnail exercise={exercise} aspectRatio="1/1" className="w-12 h-12 shrink-0" />
@@ -114,7 +114,7 @@ export function ExerciseVideoModal({
               rel="noopener noreferrer"
               className="flex items-center gap-3 p-3 rounded-2xl bg-elevated hover:bg-elevated-2 transition-colors"
             >
-              <span className="w-10 h-10 rounded-xl bg-danger/25 text-red-ink flex items-center justify-center shrink-0" aria-hidden="true">
+              <span className="w-6 h-6 shrink-0 flex items-center justify-center text-red-ink" aria-hidden="true">
                 <Play className="w-4 h-4 fill-current" />
               </span>
               <span className="min-w-0 flex-1">

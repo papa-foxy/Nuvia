@@ -118,7 +118,7 @@ export function StreakCalendarModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -135,7 +135,7 @@ export function StreakCalendarModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto relative w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl z-10 animate-slideUp"
+          className="pointer-events-auto relative w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden z-10 animate-slideUp"
         >
         {/* Grab Handle */}
         <div className="flex justify-center pt-2.5 pb-1 shrink-0">
@@ -160,11 +160,9 @@ export function StreakCalendarModal({
         {/* Scrollable Modal Content */}
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 pb-6 space-y-4">
           {/* Current streak */}
-          <section className="rounded-[var(--radius-card)] bg-warn/25 p-4" aria-label="Current streak">
+          <section className="px-1" aria-label="Current streak">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 shrink-0 rounded-full bg-warn flex items-center justify-center text-on-accent" aria-hidden="true">
-                <Flame className="w-8 h-8" />
-              </div>
+              <Flame className="w-9 h-9 shrink-0 text-orange-ink" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="flex items-baseline gap-1.5">
                   <span className="text-[40px] leading-none font-extrabold tracking-tight text-fg tabular-nums">
@@ -204,7 +202,7 @@ export function StreakCalendarModal({
               { label: 'Total', value: `${totalActiveDays}d` },
               { label: 'Month', value: `${monthlyConsistencyPct}%` },
             ].map((s) => (
-              <div key={s.label} className="bg-elevated rounded-2xl px-2 py-3 text-center min-w-0">
+              <div key={s.label} className="py-1 min-w-0">
                 <span className="block text-lg leading-tight font-extrabold text-fg tabular-nums">{s.value}</span>
                 <span className="block mt-0.5 text-[11px] font-semibold text-muted">{s.label}</span>
               </div>
@@ -346,7 +344,7 @@ export function StreakCalendarModal({
                           {b.title}
                         </h4>
                         {b.unlocked ? (
-                          <span className="shrink-0 inline-flex items-center gap-1 h-6 px-2 rounded-full bg-success/20 text-activity-ink text-[11px] font-bold">
+                          <span className="shrink-0 inline-flex items-center gap-1 text-activity-ink text-xs font-semibold">
                             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                             Unlocked
                           </span>

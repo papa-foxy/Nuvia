@@ -16,7 +16,7 @@ export interface CalculationInput {
   activity_level: ActivityLevel;
   goal: UserGoal;
   target_weight_kg?: number | null;
-  weekly_pace_kg?: number; // 0.25 | 0.5 | 0.75 | 1.0 kg/week (default 0.5)
+  weekly_pace_kg?: number; // chosen by the user, 0.1-1.0 kg/week (default 0.5)
   /**
    * Correction from progress check-ins (kcal/day, + or -): the user's real
    * energy burn differs from the formula. Applied on top of the goal, so the
@@ -55,11 +55,18 @@ export interface CalculationResult {
 export const KCAL_PER_KG = 7700;
 export const DEFAULT_WEEKLY_PACE_KG = 0.5;
 export const WEEKLY_PACE_OPTIONS = [0.25, 0.5, 0.75, 1.0] as const;
+/** Range and step the user can choose from. */
+export const MIN_WEEKLY_PACE_KG = 0.1;
+export const MAX_WEEKLY_PACE_KG = 1.0;
+export const WEEKLY_PACE_STEP_KG = 0.05;
+/** Goals where the user decides how fast their weight changes. */
+export function goalUsesPace(goal?: UserGoal | null): boolean {
+  return goal === 'lose_weight' || goal === 'recomposition' || goal === 'gain_weight';
+}
 /** A deficit or surplus is never more than this share of maintenance calories. */
 export const MAX_ADJUSTMENT_SHARE = 0.25;
 export const MIN_CALORIES = { male: 1500, female: 1200 } as const;
-/** Fixed adjustments for goals that do not use a weekly pace. */
-export const RECOMPOSITION_DEFICIT_KCAL = 200;
+/** Fixed adjustment for the goal that does not use a weekly pace. */
 export const BUILD_MUSCLE_SURPLUS_KCAL = 250;
 /** Protein in grams per kg of reference weight (evidence range 1.6-2.2 g/kg). */
 export const PROTEIN_G_PER_KG: Record<UserGoal, number> = {
@@ -171,8 +178,6 @@ export function calculateTargets(input: CalculationInput): CalculationResult {
 
   switch (goal) {
     case 'recomposition':
-      applyDeficit(RECOMPOSITION_DEFICIT_KCAL);
-      break;
     case 'lose_weight':
       applyDeficit(paceToDailyKcal(pace));
       break;
@@ -202,7 +207,7 @@ export function calculateTargets(input: CalculationInput): CalculationResult {
   if (correction) calorieTarget = Math.max(minCalories, calorieTarget + correction);
   const adjustment = calorieTarget - tdee;
   // A limit that only trims a few kcal does not change the pace, so do not report it.
-  if ((goal === 'lose_weight' || goal === 'gain_weight') && expectedPace >= pace) {
+  if (goalUsesPace(goal) && expectedPace >= pace) {
     limitedBy = 'none';
   }
 
@@ -402,6 +407,30 @@ export function getUserCalculationContext(
     calorie_adjustment_kcal: getCalorieCorrection(profile?.id),
     missing_fields: getMissingProfileFields(profile),
   };
+}
+
+export interface ActivePlan {
+  calorieTarget: number;
+  /** -1 losing, 1 gaining, 0 holding steady. */
+  direction: -1 | 0 | 1;
+  /** kg/week the saved calorie target is planned to deliver; 0 when holding steady. */
+  paceKg: number;
+  /** The saved target was made from older details or another pace. */
+  outOfDate: boolean;
+}
+
+/** What the target the user follows today means, whether or not it is up to date. */
+export function getActivePlan(
+  goals: Goal | null | undefined,
+  calc: CalculationResult,
+  correctionKcal = 0
+): ActivePlan {
+  const calorieTarget = Number(goals?.calorie_target) || calc.calorie_target;
+  const outOfDate = isSavedTargetOutOfDate(goals, calc);
+  const plannedGap = calorieTarget - correctionKcal - calc.tdee;
+  const paceKg = outOfDate ? dailyKcalToPace(plannedGap) : calc.expected_pace_kg;
+  if (paceKg < 0.03) return { calorieTarget, direction: 0, paceKg: 0, outOfDate };
+  return { calorieTarget, direction: plannedGap < 0 ? -1 : 1, paceKg, outOfDate };
 }
 
 /** True when the saved goals row no longer matches what the profile now gives. */

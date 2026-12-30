@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import {
   X,
-  Sparkles,
   Wand2,
   Check,
   ArrowRight,
@@ -234,7 +233,6 @@ export function PasteAiRoutineModal({
       ariaLabel="Import routine from AI"
       title={
         <h3 className="text-lg font-bold text-fg tracking-tight flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-blue-ink" aria-hidden="true" />
           Import from AI
         </h3>
       }
@@ -293,7 +291,7 @@ export function PasteAiRoutineModal({
               />
             </div>
 
-            <div className="p-4 rounded-2xl bg-info/15 space-y-2.5 text-[13px] text-fg-soft leading-snug">
+            <div className="p-4 rounded-2xl bg-elevated space-y-2.5 text-[13px] text-fg-soft leading-snug">
               <p className="text-sm font-bold text-fg">What Nuvia does with it</p>
               {[
                 'Finds each routine, its days and its exercises',
@@ -320,7 +318,6 @@ export function PasteAiRoutineModal({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" />
                   <span>Read my routine</span>
                 </>
               )}
@@ -567,7 +564,7 @@ export function PasteAiRoutineModal({
                   <span className="block text-sm font-semibold text-fg leading-snug line-clamp-2">{catEx.name}</span>
                   <span className="block text-xs text-muted mt-0.5">{catEx.target_muscle}</span>
                 </span>
-                <span className="w-9 h-9 rounded-full bg-accent/20 text-green-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted" aria-hidden="true">
                   <Check className="w-4 h-4" />
                 </span>
               </button>

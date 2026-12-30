@@ -268,8 +268,8 @@ export function NuviaBottomSheet({
 
   // Compute border and corner rounding based on variant
   const cardShapeStyle = isCompact
-    ? 'rounded-[28px] border border-line/60 bg-card shadow-2xl overflow-hidden'
-    : 'rounded-t-[28px] rounded-b-none border-t border-x border-b-0 border-line/60 bg-surface shadow-2xl overflow-hidden';
+    ? 'rounded-[28px] border border-line/60 bg-card overflow-hidden'
+    : 'rounded-t-[20px] rounded-b-none border-t border-x border-b-0 border-line/60 bg-surface overflow-hidden';
 
   const containerPadding = isCompact ? 'px-3 sm:px-0' : 'px-0';
 
@@ -289,7 +289,7 @@ export function NuviaBottomSheet({
         aria-hidden="true"
       >
         <div
-          className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
+          className="absolute inset-0 bg-black/40 transition-opacity"
           style={{
             opacity: isClosing ? 0 : Math.max(0.1, 1 - dragY / 300),
             transitionDuration: isDragging ? '0ms' : '200ms',

@@ -5,27 +5,18 @@ import {
   ArrowLeft,
   ArrowRight,
   Flame,
-  Sparkles,
-  Zap,
   Beef,
   Wheat,
   Droplets,
-  Target,
   Scale,
-  Activity,
-  Dumbbell,
-  Clock,
   Heart,
   Camera,
   Check,
   CheckCircle2,
   Info,
   Calendar,
-  ShieldCheck,
   Pencil,
-  Compass,
   TrendingUp,
-  User,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -35,8 +26,12 @@ import {
   calculateAge,
   getUserCalculationContext,
   cleanDietaryPreference,
+  getStoredWeeklyPace,
+  goalUsesPace,
+  storeWeeklyPace,
   CalculationResult,
 } from '@/lib/calculator';
+import { WeeklyPacePicker } from '@/components/goals/WeeklyPacePicker';
 import { DataService } from '@/lib/data-service';
 import { ActivityLevel, UserGoal, Profile, Goal } from '@/types/database';
 import {
@@ -93,6 +88,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
   const [targetWeightKg, setTargetWeightKg] = useState(
     profile?.target_weight_kg ? String(profile.target_weight_kg) : ''
   );
+  const [weeklyPace, setWeeklyPace] = useState(() => getStoredWeeklyPace(profile));
   const [dietaryPref, setDietaryPref] = useState(cleanDietaryPreference(profile?.dietary_preference) || 'Halal');
 
   // ── Step 3: Understand Your Body (Current Physique Self-Assessment) ─────────
@@ -192,9 +188,9 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
         activity_level: activityLevel,
         goal,
         target_weight_kg: savedTargetWeight,
-      })
+      }, null, weeklyPace)
     );
-  }, [bodyDetailsError, profile, dob, sex, heightNum, weightNum, activityLevel, goal, savedTargetWeight]);
+  }, [bodyDetailsError, profile, dob, sex, heightNum, weightNum, activityLevel, goal, savedTargetWeight, weeklyPace]);
 
   const currentPhysiqueOptions = [
     { id: 'lean', label: 'Lean', desc: 'Slender, minimal body fat' },
@@ -392,6 +388,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       userId
     );
 
+    storeWeeklyPace(userId, weeklyPace);
     await DataService.saveProfile(updatedProfile);
     await DataService.saveGoals(newGoals);
     await refreshProfileAndGoals();
@@ -399,25 +396,6 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
     onComplete();
   };
 
-  const getGoalStrategy = (g: UserGoal) => {
-    // The label shows the real gap between this user's target and their maintenance calories.
-    const adj = calculatedTargets?.adjustment ?? 0;
-    const label =
-      adj < 0 ? `${adj} kcal vs maintenance` : adj > 0 ? `+${adj} kcal vs maintenance` : 'At maintenance';
-    switch (g) {
-      case 'recomposition':
-        return { label, tag: 'Lose Fat & Build Muscle', color: 'text-activity-ink bg-success/20 border-success/50' };
-      case 'lose_weight':
-        return { label, tag: 'Fat Loss', color: 'text-orange-ink bg-warn/25 border-warn/60' };
-      case 'build_muscle':
-        return { label, tag: 'Muscle Growth', color: 'text-green-ink bg-accent/20 border-accent/50' };
-      case 'gain_weight':
-        return { label, tag: 'Weight Gain', color: 'text-blue-ink bg-info/20 border-info/50' };
-      case 'maintain_weight':
-      default:
-        return { label, tag: 'Maintenance', color: 'text-fg-soft bg-elevated border-line' };
-    }
-  };
 
   // Synthesize dynamic strategy bullet points for Step 7 confirmation
   const synthesizedStrategy = generateTrainingStrategy({
@@ -442,7 +420,6 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
         height: 'var(--sheet-viewport-h, 100dvh)',
       }}
     >
-      <div aria-hidden="true" className="ambient fixed inset-0 pointer-events-none z-0" />
 
       {/* ── TOP NAVIGATION & STEP PROGRESS ─────────────────────────────────── */}
       <div
@@ -501,11 +478,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
         {step === 1 && (
           <div className="space-y-6 py-1 animate-fadeIn">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
-              <Sparkles className="w-3 h-3" />
-              Biometrics
-            </span>
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight text-fg mt-1.5">About You</h2>
+            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-fg">About you</h2>
             <p className="text-sm text-muted mt-1.5 leading-relaxed">
               We use this to work out how many calories your body burns each day.
             </p>
@@ -594,13 +567,9 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       {step === 2 && (
         <div className="space-y-6 py-1 animate-fadeIn">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
-              <Target className="w-3 h-3" />
-              Metabolism &amp; Target
-            </span>
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight text-fg mt-1.5">Goals &amp; Energy</h2>
+            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-fg">Your goal</h2>
             <p className="text-sm text-muted mt-1.5 leading-relaxed">
-              Your daily activity and goal set your calorie target.
+              This sets how much you eat each day.
             </p>
           </div>
 
@@ -620,19 +589,12 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div
-                    className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${
-                      goal === 'recomposition' ? 'bg-accent text-on-accent' : 'bg-accent/20 text-green-ink'
-                    }`}
-                  >
-                    <Zap className="w-4 h-4 fill-current" />
-                  </div>
                   <div>
                     <p className={`text-sm font-bold ${goal === 'recomposition' ? 'text-green-ink' : 'text-fg'}`}>
                       Lose Fat &amp; Build Muscle
                     </p>
                     <p className={`text-[11px] leading-snug mt-0.5 font-medium ${goal === 'recomposition' ? 'text-fg-soft' : 'text-muted'}`}>
-                      Body Recomposition (simultaneous fat loss &amp; muscle gain)
+                      Lose fat slowly while you get stronger
                     </p>
                   </div>
                 </div>
@@ -683,6 +645,20 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
               </div>
             </div>
 
+            {goalUsesPace(goal) && (
+              <div>
+                <p className={LABEL}>
+                  {goal === 'gain_weight' ? 'How much do you want to gain each week?' : 'How much do you want to lose each week?'}
+                </p>
+                <WeeklyPacePicker value={weeklyPace} onChange={setWeeklyPace} gaining={goal === 'gain_weight'} />
+                {calculatedTargets && calculatedTargets.limited_by !== 'none' && (
+                  <p className="mt-2 text-[13px] text-orange-ink leading-relaxed">
+                    That is faster than Nuvia will plan for your body, so expect about {calculatedTargets.expected_pace_kg} kg a week.
+                  </p>
+                )}
+              </div>
+            )}
+
             <div>
               <label className={LABEL}>
                 Activity level
@@ -719,11 +695,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       {step === 3 && (
         <div className="space-y-6 py-1 animate-fadeIn">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
-              <User className="w-3 h-3" />
-              Understand Your Body
-            </span>
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight text-fg mt-1.5">Where You Are Starting</h2>
+            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-fg">Where you are starting</h2>
             <p className="text-sm text-muted mt-1.5 leading-relaxed">
               Pick the build closest to yours today. It shapes your training, and we never guess a body-fat number from it.
             </p>
@@ -768,7 +740,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             {/* Why we ask disclaimer */}
-            <div className="rounded-2xl bg-info/15 p-3 flex items-start gap-2.5">
+            <div className="rounded-2xl bg-elevated p-3 flex items-start gap-2.5">
               <Info className="w-4 h-4 text-blue-ink shrink-0 mt-0.5" />
               <div className="text-xs text-fg-soft leading-relaxed">
                 <span className="font-semibold text-blue-ink">Why we ask: </span>
@@ -811,11 +783,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       {step === 4 && (
         <div className="space-y-6 py-1 animate-fadeIn">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
-              <Compass className="w-3 h-3" />
-              Your Vision
-            </span>
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight text-fg mt-1.5">Desired Physique</h2>
+            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-fg">What you are working towards</h2>
             <p className="text-sm text-muted mt-1.5 leading-relaxed">
               Choose the look you are working towards. Your workouts are built around it.
             </p>
@@ -865,7 +833,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                 <span className="text-sm font-bold text-fg">
                   Your direction
                 </span>
-                <span className="text-[11px] font-semibold text-green-ink bg-accent/20 px-2.5 py-1 rounded-full">
+                <span className="text-xs font-semibold text-green-ink">
                   Personalized path
                 </span>
               </div>
@@ -917,7 +885,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             </div>
 
             {/* Why we ask disclaimer */}
-            <div className="rounded-2xl bg-info/15 p-3 flex items-start gap-2.5">
+            <div className="rounded-2xl bg-elevated p-3 flex items-start gap-2.5">
               <Info className="w-4 h-4 text-blue-ink shrink-0 mt-0.5" />
               <div className="text-xs text-fg-soft leading-relaxed">
                 <span className="font-semibold text-blue-ink">Why we ask: </span>
@@ -979,11 +947,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       {step === 5 && (
         <div className="space-y-6 py-1 animate-fadeIn">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
-              <Dumbbell className="w-3 h-3" />
-              Hard Constraints
-            </span>
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight text-fg mt-1.5">Equipment &amp; Split</h2>
+            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-fg">How you train</h2>
             <p className="text-sm text-muted mt-1.5 leading-relaxed">
               Tell us what you can use. Nuvia only plans exercises with this equipment.
             </p>
@@ -1101,11 +1065,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       {step === 6 && (
         <div className="space-y-6 py-1 animate-fadeIn">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
-              <Clock className="w-3 h-3" />
-              Lifestyle &amp; Habit
-            </span>
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight text-fg mt-1.5">Habits &amp; Obstacles</h2>
+            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-fg">Habits and obstacles</h2>
             <p className="text-sm text-muted mt-1.5 leading-relaxed">
               So your plan fits your week and you can keep it up.
             </p>
@@ -1203,21 +1163,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
       {step === 7 && (
         <div className="space-y-4 py-1 animate-fadeIn">
           <div>
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-ink">
-                <ShieldCheck className="w-3 h-3" />
-                Your plan
-              </span>
-              {(() => {
-                const strat = getGoalStrategy(goal);
-                return (
-                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border tabular-nums ${strat.color}`}>
-                    {strat.label}
-                  </span>
-                );
-              })()}
-            </div>
-            <h2 className="text-[28px] leading-tight font-extrabold tracking-tight text-fg mt-1.5">Ready to start</h2>
+            <h2 className="text-[28px] leading-tight font-bold tracking-tight text-fg">Ready to start</h2>
             <p className="text-sm text-muted mt-1.5 leading-relaxed">
               Check your targets and training plan before you start.
             </p>
@@ -1228,7 +1174,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
             <div className="p-4 ios-card space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold text-fg flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-xl bg-calories/20 text-calories-ink flex items-center justify-center">
+                  <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
                     <Flame className="w-4 h-4" />
                   </span>
                   Daily calorie target
@@ -1252,31 +1198,31 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
                   ? `An estimate from your age, sex, height, weight and activity. At this target, expect about ${calculatedTargets.expected_pace_kg} kg ${calculatedTargets.adjustment < 0 ? 'lost' : 'gained'} per week${calculatedTargets.weeks_to_goal != null ? `, roughly ${calculatedTargets.weeks_to_goal} weeks to ${savedTargetWeight} kg` : ''}.`
                   : 'An estimate from your age, sex, height, weight and activity.'}
                 {calculatedTargets.limited_by !== 'none' &&
-                  ' Nuvia kept the calorie change within a safe range, so the pace is gentler than the standard 0.5 kg per week.'}
+                  ` Nuvia kept the calorie change within a safe range, so this is gentler than the ${weeklyPace} kg a week you chose.`}
               </p>
 
               {/* Macros Row */}
               <div className="grid grid-cols-3 gap-2">
-                <div className="p-3 rounded-2xl bg-protein/15">
+                <div>
                   <p className="flex items-center gap-1.5 text-xs text-muted font-semibold">
                     <span aria-hidden="true" className="w-2 h-2 rounded-full bg-protein shrink-0" />
                     Protein
                   </p>
-                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.protein_target}g</p>
+                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.protein_target} g</p>
                 </div>
-                <div className="p-3 rounded-2xl bg-carbs/15">
+                <div>
                   <p className="flex items-center gap-1.5 text-xs text-muted font-semibold">
                     <span aria-hidden="true" className="w-2 h-2 rounded-full bg-carbs shrink-0" />
                     Carbs
                   </p>
-                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.carbohydrate_target}g</p>
+                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.carbohydrate_target} g</p>
                 </div>
-                <div className="p-3 rounded-2xl bg-fat/15">
+                <div>
                   <p className="flex items-center gap-1.5 text-xs text-muted font-semibold">
                     <span aria-hidden="true" className="w-2 h-2 rounded-full bg-fat shrink-0" />
                     Fats
                   </p>
-                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.fat_target}g</p>
+                  <p className="text-lg font-bold text-fg mt-0.5 tabular-nums">{calculatedTargets.fat_target} g</p>
                 </div>
               </div>
             </div>
@@ -1286,7 +1232,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
           <div className="p-4 ios-card space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-fg flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-xl bg-activity/20 text-activity-ink flex items-center justify-center">
+                <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
                   <TrendingUp className="w-4 h-4" />
                 </span>
                 <span>Your training plan</span>

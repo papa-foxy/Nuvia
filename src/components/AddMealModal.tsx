@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, ChevronRight, Image as ImageIcon, RefreshCw, X, AlertCircle, Sparkles } from 'lucide-react';
+import { Camera, ChevronRight, Image as ImageIcon, RefreshCw, X, AlertCircle } from 'lucide-react';
 import { AiService, MealAnalysisResult } from '@/lib/ai-service';
 import { MealAnalysisRunner, useMealAnalysis } from '@/lib/meal-analysis-runner';
 import { MealType } from '@/types/database';
@@ -228,7 +228,7 @@ export function AddMealModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -245,7 +245,7 @@ export function AddMealModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden animate-slideUp"
         >
           {/* Header */}
           <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 shrink-0">
@@ -332,7 +332,7 @@ export function AddMealModal({
                     {/* Progress over the photo while analyzing */}
                     {analyzing && (
                       <div className="absolute inset-0 bg-black/40 pointer-events-none flex flex-col justify-center items-center gap-2 px-4 text-center">
-                        <div className="h-10 px-4 rounded-full bg-black/60 backdrop-blur-sm text-sm font-semibold text-white flex items-center gap-2">
+                        <div className="h-10 px-4 rounded-full bg-black/60 text-sm font-semibold text-white flex items-center gap-2">
                           <RefreshCw className="w-4 h-4 animate-spin" aria-hidden="true" />
                           <span>Working out the calories…</span>
                         </div>
@@ -351,7 +351,7 @@ export function AddMealModal({
                         <button
                           type="button"
                           onClick={() => cameraInputRef.current?.click()}
-                          className="h-10 px-4 rounded-full bg-black/60 hover:bg-black/75 backdrop-blur-sm text-xs font-semibold text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="h-10 px-4 rounded-full bg-black/60 hover:bg-black/75 text-xs font-semibold text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Camera className="w-4 h-4" aria-hidden="true" />
                           <span>Retake</span>
@@ -362,7 +362,7 @@ export function AddMealModal({
                             setImagePreview(null);
                             MealAnalysisRunner.clear();
                           }}
-                          className="h-10 px-4 rounded-full bg-black/60 hover:bg-black/75 backdrop-blur-sm text-xs font-semibold text-white transition-colors cursor-pointer"
+                          className="h-10 px-4 rounded-full bg-black/60 hover:bg-black/75 text-xs font-semibold text-white transition-colors cursor-pointer"
                         >
                           Remove
                         </button>
@@ -391,7 +391,7 @@ export function AddMealModal({
                       onClick={() => libraryInputRef.current?.click()}
                       className="w-full text-left p-3 rounded-2xl bg-surface border border-line/60 hover:bg-elevated/60 transition flex items-center gap-3 active:scale-[0.98] cursor-pointer"
                     >
-                      <span className="w-11 h-11 rounded-full bg-info/20 text-blue-ink flex items-center justify-center shrink-0">
+                      <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
                         <ImageIcon className="w-5 h-5" aria-hidden="true" />
                       </span>
                       <span className="flex-1 min-w-0">
@@ -453,7 +453,7 @@ export function AddMealModal({
                         className="min-h-10 max-w-full px-3.5 py-2 rounded-2xl bg-surface hover:bg-elevated/60 text-xs font-semibold text-fg-soft border border-line transition-colors flex items-center gap-2 text-left cursor-pointer"
                       >
                         {preset.badge && (
-                          <span className="shrink-0 text-[11px] px-2 py-0.5 rounded-full bg-info/20 text-blue-ink font-bold">
+                          <span className="shrink-0 text-xs text-blue-ink font-semibold">
                             {preset.badge}
                           </span>
                         )}
@@ -487,7 +487,6 @@ export function AddMealModal({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4" aria-hidden="true" />
                   <span>Calculate calories</span>
                 </>
               )}

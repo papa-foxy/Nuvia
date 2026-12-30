@@ -204,7 +204,7 @@ export function ExerciseLibraryView() {
                 ['Equipment', selected.equipment],
                 ['Default', `${selected.default_sets} × ${selected.default_reps}`],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-2xl bg-elevated p-3 min-w-0">
+                <div key={k} className="min-w-0">
                   <dt className="text-[11px] font-semibold text-muted">{k}</dt>
                   <dd className="mt-1 text-[13px] font-bold text-fg leading-snug break-words">{v}</dd>
                 </div>

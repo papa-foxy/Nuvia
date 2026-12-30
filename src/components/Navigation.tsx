@@ -26,7 +26,7 @@ export function TopBar({
   const displayName = profile?.name || user?.full_name || 'U';
 
   return (
-    <header className="sticky top-0 z-40 w-full ios-blur border-b border-fg/[0.08] px-5 py-3 flex items-center justify-between">
+    <header className="sticky top-0 z-40 w-full bg-app border-b border-fg/[0.08] px-5 py-3 flex items-center justify-between">
       <div 
         className="flex items-center gap-2 cursor-pointer select-none"
         onClick={() => setActiveTab('home')}
@@ -87,8 +87,8 @@ function NavItem({
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`relative flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-[20px] transition-colors duration-200 cursor-pointer active:scale-95 ${
-        active ? 'bg-accent/25 text-green-ink' : 'text-muted hover:text-fg'
+      className={`relative flex flex-col items-center justify-center gap-0.5 h-[50px] rounded-[var(--radius-control)] transition-colors duration-200 cursor-pointer active:scale-95 ${
+        active ? 'text-green-ink' : 'text-muted hover:text-fg'
       }`}
     >
       <Icon className={`w-[22px] h-[22px] ${active ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
@@ -107,11 +107,11 @@ export function BottomNav({
 
   return (
     <>
-      {/* Floating glass bar. The strip around it lets taps through to the content. */}
+      {/* Floating bar. The strip around it lets taps through to the content. */}
       <div className="nav-zone absolute bottom-0 left-0 right-0 z-50 h-[calc(var(--bottom-nav-height,74px)+env(safe-area-inset-bottom,0px))] pointer-events-none">
       <nav
         aria-label="Primary"
-        className="glass absolute left-3 right-3 bottom-[max(8px,calc(env(safe-area-inset-bottom,0px)-8px))] h-[62px] rounded-[31px] px-1.5 grid grid-cols-5 items-center gap-0.5 pointer-events-auto"
+        className="floating absolute left-3 right-3 bottom-[max(8px,calc(env(safe-area-inset-bottom,0px)-8px))] h-[62px] rounded-[20px] px-1.5 grid grid-cols-5 items-center gap-0.5 pointer-events-auto"
       >
         <NavItem label="Home" icon={House} active={activeTab === 'home'} onClick={() => setActiveTab('home')} />
         <NavItem
@@ -126,10 +126,10 @@ export function BottomNav({
           <button
             type="button"
             onClick={() => setShowLogSheet((prev) => !prev)}
-            className={`w-[50px] h-[50px] rounded-full flex items-center justify-center active:scale-90 transition-all duration-300 cursor-pointer ${
+            className={`w-12 h-12 rounded-full flex items-center justify-center active:scale-90 transition-all duration-300 cursor-pointer ${
               showLogSheet
                 ? 'bg-elevated text-fg rotate-45'
-                : 'bg-gradient-to-br from-accent to-info text-on-accent rotate-0 shadow-lg shadow-accent/40'
+                : 'bg-accent text-on-accent rotate-0'
             }`}
             aria-label={showLogSheet ? 'Close log menu' : 'Log meal or activity'}
             aria-expanded={showLogSheet}
@@ -159,21 +159,18 @@ export function BottomNav({
         onClose={() => setShowLogSheet(false)}
         variant="standard"
         title="Add to today"
-        subtitle="What would you like to log?"
         maxWidth="max-w-md"
       >
-        <div className="space-y-2.5">
+        <div className="-mx-1 divide-y divide-line">
           <button
             type="button"
             onClick={() => {
               setShowLogSheet(false);
               onOpenAddMeal?.();
             }}
-            className="w-full p-4 rounded-[20px] bg-calories/15 text-left transition-transform flex items-center gap-4 cursor-pointer active:scale-[0.98]"
+            className="w-full px-1 py-4 text-left flex items-center gap-4 cursor-pointer active:opacity-70"
           >
-            <div className="w-12 h-12 rounded-2xl bg-calories text-on-accent flex items-center justify-center shrink-0">
-              <Camera className="w-5 h-5" />
-            </div>
+            <Camera className="w-6 h-6 text-fg-soft shrink-0" aria-hidden="true" />
             <div className="flex-1">
               <p className="text-base font-bold text-fg">Log a meal</p>
               <p className="text-[13px] text-fg-soft">Take a photo or type what you ate</p>
@@ -186,11 +183,9 @@ export function BottomNav({
               setShowLogSheet(false);
               onOpenAddExercise?.();
             }}
-            className="w-full p-4 rounded-[20px] bg-activity/15 text-left transition-transform flex items-center gap-4 cursor-pointer active:scale-[0.98]"
+            className="w-full px-1 py-4 text-left flex items-center gap-4 cursor-pointer active:opacity-70"
           >
-            <div className="w-12 h-12 rounded-2xl bg-activity text-on-accent flex items-center justify-center shrink-0">
-              <Activity className="w-5 h-5" />
-            </div>
+            <Activity className="w-6 h-6 text-fg-soft shrink-0" aria-hidden="true" />
             <div className="flex-1">
               <p className="text-base font-bold text-fg">Log an activity</p>
               <p className="text-[13px] text-fg-soft">Workout, run, walk or sport</p>

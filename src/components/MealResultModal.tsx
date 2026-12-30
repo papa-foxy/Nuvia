@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Minus, Plus, Trash2, X, Sparkles } from 'lucide-react';
+import { Check, Minus, Plus, Trash2, X } from 'lucide-react';
 import { MealAnalysisResult } from '@/lib/ai-service';
 import { MealType, EntrySource, ConfidenceLevel } from '@/types/database';
 import { Card } from '@/components/ui';
@@ -65,9 +65,9 @@ export function MealResultModal({
   const totalFat = foods.reduce((acc, f) => acc + (Number(f.fat_g) || 0), 0);
 
   const macros = [
-    { key: 'protein', label: 'Protein', grams: totalProtein, perGram: 4, dot: 'bg-protein', tint: 'bg-protein/15' },
-    { key: 'carbs', label: 'Carbs', grams: totalCarbs, perGram: 4, dot: 'bg-carbs', tint: 'bg-carbs/15' },
-    { key: 'fat', label: 'Fat', grams: totalFat, perGram: 9, dot: 'bg-fat', tint: 'bg-fat/15' },
+    { key: 'protein', label: 'Protein', grams: totalProtein, perGram: 4, dot: 'bg-protein' },
+    { key: 'carbs', label: 'Carbs', grams: totalCarbs, perGram: 4, dot: 'bg-carbs' },
+    { key: 'fat', label: 'Fat', grams: totalFat, perGram: 9, dot: 'bg-fat' },
   ];
 
   const removeItem = (idx: number) => {
@@ -142,7 +142,7 @@ export function MealResultModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -159,7 +159,7 @@ export function MealResultModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden shadow-2xl animate-slideUp"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden animate-slideUp"
         >
         {/* Header */}
         <div className="px-5 py-3 border-b border-line/60 flex items-center justify-between gap-3 shrink-0">
@@ -184,8 +184,7 @@ export function MealResultModal({
           {imagePreviewUrl && (
             <div className="relative rounded-[var(--radius-card)] overflow-hidden h-52 bg-elevated">
               <img src={imagePreviewUrl} alt="Analyzed Food" className="w-full h-full object-cover" />
-              <div className="absolute top-3 left-3 h-7 px-2.5 rounded-full bg-black/50 backdrop-blur-sm text-[11px] font-semibold text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <div className="absolute top-3 left-3 h-7 px-2.5 rounded-full bg-black/50 text-[11px] font-semibold text-white flex items-center gap-1.5">
                 <span>Photo analyzed</span>
               </div>
             </div>
@@ -193,8 +192,7 @@ export function MealResultModal({
 
           {/* Nuvia Food Memory Context Badge */}
           {contextBadge && (
-            <div className="flex items-start gap-2 px-3 py-2.5 rounded-2xl bg-info/15 text-xs text-blue-ink">
-              <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <div className="flex items-start gap-2 px-3 py-2.5 rounded-2xl bg-elevated text-xs text-blue-ink">
               <p className="min-w-0">
                 <span className="font-bold">{contextBadge}</span>
                 {contextNote && <span className="text-fg-soft"> · {contextNote}</span>}
@@ -205,8 +203,7 @@ export function MealResultModal({
           {/* Meal Title */}
           <div>
             {matchedUsual && (
-              <span className="inline-flex items-center gap-1 mb-2 h-6 px-2.5 rounded-full bg-info/20 text-blue-ink text-[11px] font-bold">
-                <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 mb-2 text-blue-ink text-xs font-semibold">
                 Your usual
               </span>
             )}
@@ -244,7 +241,7 @@ export function MealResultModal({
 
             <div className="mt-3 grid grid-cols-3 gap-2">
               {macros.map((m) => (
-                <div key={m.key} className={`rounded-2xl p-3 min-w-0 ${m.tint}`}>
+                <div key={m.key} className="min-w-0">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
                     {m.label}
@@ -259,9 +256,8 @@ export function MealResultModal({
           </Card>
 
           {/* Inline Nuvia Contextual Note */}
-          <div className="rounded-[var(--radius-card)] bg-info/15 p-4">
+          <div className="rounded-[var(--radius-card)] bg-elevated p-4">
             <p className="flex items-center gap-1.5 text-sm font-bold text-blue-ink">
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
               How Nuvia estimated this
             </p>
             <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">

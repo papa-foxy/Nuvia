@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sparkles, ArrowRight, Check, X, RotateCcw, AlertCircle } from 'lucide-react';
+import { ArrowRight, Check, X, RotateCcw, AlertCircle } from 'lucide-react';
 import { RescheduleProposal, AdaptiveScheduleChange } from '@/types/adaptive-training';
 import { DataService } from '@/lib/data-service';
 
@@ -78,7 +78,7 @@ export function IntentProposalCard({
 
   if (appliedAdaptationId) {
     return (
-      <div className="p-3 pl-4 rounded-2xl bg-info/20 text-[13px] font-medium text-fg flex items-center justify-between gap-3 animate-fadeIn">
+      <div className="p-3 pl-4 rounded-2xl bg-elevated text-[13px] font-medium text-fg flex items-center justify-between gap-3 animate-fadeIn">
         <div className="flex items-center gap-2">
           <Check className="w-4 h-4 text-blue-ink" />
           <span>Plan updated based on your intent.</span>
@@ -99,8 +99,7 @@ export function IntentProposalCard({
   return (
     <div className="ios-card p-4 text-[13px] space-y-3 animate-fadeIn">
       <div className="flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-xs font-semibold bg-info/20 text-blue-ink">
-          <Sparkles className="w-3.5 h-3.5" />
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-ink">
           Suggested plan change
         </span>
         {(onDismiss || onReject) && (

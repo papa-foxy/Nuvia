@@ -80,9 +80,9 @@ export function MacroDonutChart({
   const ring3Circumference = 2 * Math.PI * ring3Radius;
 
   const rings = [
-    { key: 'calories', label: 'Calories', detail: `${calories.toLocaleString()} / ${calorieTarget.toLocaleString()} kcal`, value: calCompletion, radius: ring1Radius, length: ring1Circumference, color: 'var(--theme-calories)', dot: 'bg-calories', tint: 'bg-calories/15', ink: 'text-calories-ink' },
-    { key: 'protein', label: 'Protein', detail: `${protein} / ${proteinTarget} g`, value: proteinCompletion, radius: ring2Radius, length: ring2Circumference, color: 'var(--theme-protein)', dot: 'bg-protein', tint: 'bg-protein/15', ink: 'text-protein-ink' },
-    { key: 'exercise', label: 'Exercise', detail: `${exerciseMinutes} / ${exerciseTarget} min`, value: exCompletion, radius: ring3Radius, length: ring3Circumference, color: 'var(--theme-activity)', dot: 'bg-activity', tint: 'bg-activity/15', ink: 'text-activity-ink' },
+    { key: 'calories', label: 'Calories', detail: `${calories.toLocaleString()} / ${calorieTarget.toLocaleString()} kcal`, value: calCompletion, radius: ring1Radius, length: ring1Circumference, color: 'var(--theme-calories)', dot: 'bg-calories', ink: 'text-calories-ink' },
+    { key: 'protein', label: 'Protein', detail: `${protein} / ${proteinTarget} g`, value: proteinCompletion, radius: ring2Radius, length: ring2Circumference, color: 'var(--theme-protein)', dot: 'bg-protein', ink: 'text-protein-ink' },
+    { key: 'exercise', label: 'Exercise', detail: `${exerciseMinutes} / ${exerciseTarget} min`, value: exCompletion, radius: ring3Radius, length: ring3Circumference, color: 'var(--theme-activity)', dot: 'bg-activity', ink: 'text-activity-ink' },
   ];
 
   return (
@@ -222,7 +222,7 @@ export function MacroDonutChart({
       ) : (
         <div className="mt-4 space-y-2">
           {rings.map((r) => (
-            <div key={r.key} className={`px-3 py-2.5 rounded-2xl flex items-center justify-between gap-3 ${r.tint}`}>
+            <div key={r.key} className="py-1 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${r.dot}`} aria-hidden="true" />
                 <div className="min-w-0">

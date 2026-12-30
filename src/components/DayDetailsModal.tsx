@@ -193,7 +193,7 @@ export function DayDetailsModal({
       {/* Backdrop: bounded above bottom navigation */}
       <div
         onClick={triggerClose}
-        className={`fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity duration-200 cursor-pointer ${
+        className={`fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity duration-200 cursor-pointer ${
           isClosing ? 'opacity-0' : 'opacity-100'
         }`}
         style={{
@@ -219,7 +219,7 @@ export function DayDetailsModal({
               : `translateY(${dragY}px)`,
             transition: isDragging ? 'none' : 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
           }}
-          className="pointer-events-auto relative z-10 w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col shadow-2xl overflow-hidden will-change-transform"
+          className="pointer-events-auto relative z-10 w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col overflow-hidden will-change-transform"
         >
         {/* iOS Drag Handle */}
         <div
@@ -241,7 +241,7 @@ export function DayDetailsModal({
           className="flex items-center justify-between px-5 py-2.5 border-b border-line/60 cursor-grab active:cursor-grabbing touch-none select-none"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 shrink-0 rounded-full bg-accent/20 flex items-center justify-center text-green-ink">
+            <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
               <Calendar className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
@@ -312,11 +312,11 @@ export function DayDetailsModal({
             {/* Quick Metrics */}
             <div className="mt-4 grid grid-cols-3 gap-2">
               {[
-                { label: 'Eaten', value: summary?.calories_consumed || 0, unit: 'kcal', dot: 'bg-calories', tint: 'bg-calories/15' },
-                { label: 'Burned', value: summary?.calories_burned || 0, unit: 'kcal', dot: 'bg-activity', tint: 'bg-activity/15' },
-                { label: 'Protein', value: summary?.protein_consumed || 0, unit: 'g', dot: 'bg-protein', tint: 'bg-protein/15' },
+                { label: 'Eaten', value: summary?.calories_consumed || 0, unit: 'kcal', dot: 'bg-calories' },
+                { label: 'Burned', value: summary?.calories_burned || 0, unit: 'kcal', dot: 'bg-activity' },
+                { label: 'Protein', value: summary?.protein_consumed || 0, unit: 'g', dot: 'bg-protein' },
               ].map((s) => (
-                <div key={s.label} className={`rounded-2xl p-3 min-w-0 ${s.tint}`}>
+                <div key={s.label} className="min-w-0">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
                     {s.label}
@@ -367,7 +367,7 @@ export function DayDetailsModal({
 
           {/* REST DAY GUIDELINE (If no workout routine scheduled & no workout logged) */}
           {!routine && !hasExercises && (
-            <section className="rounded-[var(--radius-card)] bg-info/15 p-4">
+            <section className="rounded-[var(--radius-card)] bg-elevated p-4">
               <h4 className="text-sm font-bold text-blue-ink">Make the most of a rest day</h4>
               <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">
                 No workout routine is scheduled for this day. Muscles rebuild and strengthen during recovery. Prioritize hydration, adequate protein intake, light walking, and 7–8 hours of restorative sleep.
@@ -465,11 +465,11 @@ export function DayDetailsModal({
                         <div className="px-3 pb-3 space-y-2.5">
                           <div className="grid grid-cols-3 gap-2">
                             {[
-                              { label: 'Protein', grams: m.protein_g, dot: 'bg-protein', tint: 'bg-protein/15' },
-                              { label: 'Carbs', grams: m.carbs_g, dot: 'bg-carbs', tint: 'bg-carbs/15' },
-                              { label: 'Fat', grams: m.fat_g, dot: 'bg-fat', tint: 'bg-fat/15' },
+                              { label: 'Protein', grams: m.protein_g, dot: 'bg-protein' },
+                              { label: 'Carbs', grams: m.carbs_g, dot: 'bg-carbs' },
+                              { label: 'Fat', grams: m.fat_g, dot: 'bg-fat' },
                             ].map((x) => (
-                              <div key={x.label} className={`rounded-2xl px-3 py-2 min-w-0 ${x.tint}`}>
+                              <div key={x.label} className="min-w-0">
                                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
                                   <span className={`w-2 h-2 rounded-full shrink-0 ${x.dot}`} aria-hidden="true" />
                                   {x.label}

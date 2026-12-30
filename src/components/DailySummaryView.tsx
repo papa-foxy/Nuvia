@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Flame, Sparkles, Utensils } from 'lucide-react';
+import { Utensils } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { DataService, getLocalDateString } from '@/lib/data-service';
 import { DailySummary, Meal, ExerciseLog } from '@/types/database';
@@ -105,7 +105,7 @@ export function DailySummaryView({ refreshKey }: { refreshKey?: number } = {}) {
   return (
     <div className="flex-1 flex flex-col pb-20 px-5 pt-4 w-full max-w-md mx-auto space-y-4">
       <div className="-mx-5">
-        <ScreenHeader eyebrow="Your day at a glance" title="Summary" />
+        <ScreenHeader title="Summary" />
       </div>
       <DateFilterBar selectedDate={selectedDate} onDateChange={setSelectedDate} />
 
@@ -113,9 +113,6 @@ export function DailySummaryView({ refreshKey }: { refreshKey?: number } = {}) {
       <div className="grid grid-cols-2 gap-3">
         <Card as="div" className="p-4 flex flex-col min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 shrink-0 rounded-full bg-calories/20 text-calories-ink flex items-center justify-center" aria-hidden="true">
-              <Utensils className="w-4 h-4" />
-            </span>
             <p className="text-sm font-bold text-fg">Eaten</p>
           </div>
           <p className="mt-3 flex items-baseline gap-1">
@@ -130,9 +127,6 @@ export function DailySummaryView({ refreshKey }: { refreshKey?: number } = {}) {
 
         <Card as="div" className="p-4 flex flex-col min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-8 h-8 shrink-0 rounded-full bg-activity/25 text-activity-ink flex items-center justify-center" aria-hidden="true">
-              <Flame className="w-4 h-4" />
-            </span>
             <p className="text-sm font-bold text-fg">Burned</p>
           </div>
           <p className="mt-3 flex items-baseline gap-1">
@@ -168,20 +162,16 @@ export function DailySummaryView({ refreshKey }: { refreshKey?: number } = {}) {
         exerciseTarget={goals?.exercise_minutes_target || 45}
       />
 
-      {/* Nuvia Daily Summary Note */}
-      <Card className="p-4 flex items-start gap-3">
-        <span className="w-9 h-9 shrink-0 rounded-full bg-info/20 text-blue-ink flex items-center justify-center" aria-hidden="true">
-          <Sparkles className="w-4 h-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-bold text-fg">Nuvia day summary</p>
-          <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">
-            {caloriesConsumed <= calorieTarget && proteinConsumed >= proteinTarget * 0.85
-              ? "You maintained your calorie deficit and reached your protein threshold. Consistent execution today."
-              : `Logged ${caloriesConsumed.toLocaleString()} kcal and ${proteinConsumed}g protein. Prioritize hitting protein earlier tomorrow.`}
-          </p>
-        </div>
-      </Card>
+      {/* One line on how the day went */}
+      {caloriesConsumed > 0 && (
+        <p className="px-1 text-sm text-fg-soft leading-relaxed">
+          {caloriesConsumed > calorieTarget
+            ? `${(caloriesConsumed - calorieTarget).toLocaleString()} kcal over your target. One day does not undo your week.`
+            : proteinConsumed < proteinTarget * 0.85
+            ? `Within your calories, but ${Math.round(proteinTarget - proteinConsumed)} g short on protein.`
+            : 'Within your calories, with enough protein. A good day.'}
+        </p>
+      )}
 
       {/* What was eaten (by meal, with every item) and activity */}
       <div className="pt-2">

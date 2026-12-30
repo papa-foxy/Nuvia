@@ -7,11 +7,7 @@ import {
   X,
   Check,
   CheckCircle2,
-  Activity,
-  Target,
   ArrowRight,
-  Scale,
-  Gauge,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { DataService } from '@/lib/data-service';
@@ -26,13 +22,15 @@ import {
   cleanDietaryPreference,
   describeMissingFields,
   isSavedTargetOutOfDate,
-  paceToDailyKcal,
-  dailyKcalToPace,
+  goalUsesPace,
+  getActivePlan,
 } from '@/lib/calculator';
+import { goalDate } from '@/lib/weekly-goal';
 import { ActivityLevel, UserGoal, Profile, Goal } from '@/types/database';
+import { WeeklyPacePicker, formatReachDate } from './goals/WeeklyPacePicker';
 import { TabType } from './Navigation';
 import { ScreenHeader } from './ScreenHeader';
-import { Card, Chip } from './ui';
+import { Card } from './ui';
 
 interface GoalsViewProps {
   onNavigateTab?: (tab: TabType) => void;
@@ -45,14 +43,6 @@ const GOAL_OPTIONS: { id: UserGoal; label: string; desc: string }[] = [
   { id: 'maintain_weight', label: 'Maintain', desc: 'Sustain current weight & stay energized' },
   { id: 'gain_weight', label: 'Gain weight', desc: 'Calorie surplus for healthy weight gain' },
 ];
-
-// Daily calorie change comes from the calculator (1 kg of body weight ≈ 7,700 kcal).
-const PACE_OPTIONS = [
-  { value: 0.25, label: '0.25 kg / week', desc: 'Gentle' },
-  { value: 0.5, label: '0.5 kg / week', desc: 'Recommended' },
-  { value: 0.75, label: '0.75 kg / week', desc: 'Faster, needs more discipline' },
-  { value: 1.0, label: '1.0 kg / week', desc: 'Very fast, hard to keep up' },
-].map((o) => ({ ...o, desc: `${o.desc} · about ${paceToDailyKcal(o.value)} kcal a day` }));
 
 const GOAL_LABELS: Record<UserGoal, string> = {
   recomposition: 'Lose fat & build muscle',
@@ -81,7 +71,7 @@ function GoalSheet({
   return (
     <>
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity animate-fadeIn"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity animate-fadeIn"
         style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
         onClick={onClose}
         aria-hidden="true"
@@ -95,7 +85,7 @@ function GoalSheet({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none shadow-2xl max-h-[var(--sheet-max-h)] flex flex-col animate-slideUp"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none max-h-[var(--sheet-max-h)] flex flex-col animate-slideUp"
         >
           <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 shrink-0">
             <div className="min-w-0">
@@ -159,14 +149,14 @@ function OptionRow({
 /** What the open editor would change the calorie target to. */
 function TargetPreview({ label, calories, note }: { label: string; calories: number; note: string }) {
   return (
-    <div className="p-4 rounded-2xl bg-calories/20 flex items-center justify-between gap-3">
+    <div className="p-4 rounded-2xl bg-elevated flex items-center justify-between gap-3">
       <div>
         <p className="text-xs font-semibold text-muted">{label}</p>
         <p className="mt-1 text-xl font-extrabold text-fg tabular-nums leading-none">
           {calories.toLocaleString()} <span className="text-xs font-semibold text-muted">kcal a day</span>
         </p>
       </div>
-      <span className="text-xs font-semibold text-calories-ink tabular-nums text-right">{note}</span>
+      <span className="text-xs font-semibold text-fg-soft tabular-nums text-right">{note}</span>
     </div>
   );
 }
@@ -202,11 +192,12 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
   const targetWeight = calcContext.target_weight_kg || currentWeight;
   const goalType = calcContext.goal;
   const currentActivity = calcContext.activity_level;
-  const usesPace = goalType === 'lose_weight' || goalType === 'gain_weight';
+  const usesPace = goalUsesPace(goalType);
 
   // What the saved target means against today's maintenance estimate
   const shownAdjustment = calorieTarget - currentCalc.tdee;
-  const shownPace = dailyKcalToPace(shownAdjustment);
+  const plan = getActivePlan(goals, currentCalc, calcContext.calorie_adjustment_kcal);
+  const shownPace = plan.paceKg;
   // Saved numbers no longer match what the current body details give
   const targetOutOfDate = isSavedTargetOutOfDate(goals, currentCalc);
   const missingDetails = describeMissingFields(calcContext.missing_fields);
@@ -298,7 +289,7 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
       await DataService.saveGoals(updatedGoals);
 
       // 3. Invalidate Today / Dashboard caches so Today immediately reflects new targets
-      NuviaCache.invalidatePrefix('today:');
+      NuviaCache.invalidatePrefix('today-');
 
       // 4. Refresh global AuthContext
       await refreshProfileAndGoals();
@@ -328,8 +319,13 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
   const goalConflictsWithTarget =
     (shownAdjustment < 0 && isGaining) || (shownAdjustment > 0 && isLosing);
   // Time to goal uses the same pace the calorie target delivers
-  const shownWeeks =
-    !isAtGoal && !goalConflictsWithTarget && shownPace > 0 ? Math.ceil(weightDiff / shownPace) : null;
+  const reachDate = goalConflictsWithTarget ? null : goalDate(currentWeight, targetWeight, plan.paceKg, plan.direction);
+  const previewReachDate = goalDate(
+    currentWeight,
+    targetWeight,
+    previewCalc.expected_pace_kg,
+    previewCalc.adjustment < 0 ? -1 : previewCalc.adjustment > 0 ? 1 : 0
+  );
 
   // Macro calorie percentages
   const proteinCals = proteinTarget * 4;
@@ -344,11 +340,10 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
   const goalLabel = GOAL_LABELS[goalType] || 'Maintain weight';
 
   const maintenance = currentCalc.tdee;
-  const barMax = Math.max(maintenance, calorieTarget, 1);
   const macros = [
-    { label: 'Protein', grams: proteinTarget, pct: proteinPct, dot: 'bg-protein', tint: 'bg-protein/20' },
-    { label: 'Carbs', grams: carbTarget, pct: carbPct, dot: 'bg-carbs', tint: 'bg-carbs/20' },
-    { label: 'Fat', grams: fatTarget, pct: fatPct, dot: 'bg-fat', tint: 'bg-fat/25' },
+    { label: 'Protein', grams: proteinTarget, pct: proteinPct, dot: 'bg-protein' },
+    { label: 'Carbs', grams: carbTarget, pct: carbPct, dot: 'bg-carbs' },
+    { label: 'Fat', grams: fatTarget, pct: fatPct, dot: 'bg-fat' },
   ];
 
   const editorFooter = (saveLabel: string, savingLabel: string, onSave: () => void) => (
@@ -367,7 +362,6 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
       {/* ── TOP HEADER ─────────────────────────────────────────────────── */}
       <div className="-mx-5">
         <ScreenHeader
-          eyebrow="Weight goal & daily targets"
           title="Goals"
           onOpenProfile={onNavigateTab ? () => onNavigateTab('profile') : undefined}
         />
@@ -396,7 +390,7 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
 
       {/* ── MISSING BODY DETAILS: numbers below are only an estimate ─────── */}
       {missingDetails && (
-        <div className="p-4 soft-card rounded-[var(--radius-card)] bg-warn-soft flex items-start gap-3">
+        <div className="p-4 rounded-[var(--radius-card)] bg-warn-soft flex items-start gap-3">
           <Info className="w-5 h-5 text-orange-ink shrink-0" />
           <div>
             <p className="text-sm font-bold text-fg">These numbers are a rough estimate</p>
@@ -416,17 +410,16 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label: 'Now', kcal: calorieTarget, p: proteinTarget, c: carbTarget, ft: fatTarget, tint: 'bg-elevated' },
+              { label: 'Now', kcal: calorieTarget, p: proteinTarget, c: carbTarget, ft: fatTarget },
               {
                 label: 'Suggested',
                 kcal: currentCalc.calorie_target,
                 p: currentCalc.protein_target,
                 c: currentCalc.carbohydrate_target,
                 ft: currentCalc.fat_target,
-                tint: 'bg-calories/20',
               },
             ].map((t) => (
-              <div key={t.label} className={`p-3.5 rounded-2xl ${t.tint}`}>
+              <div key={t.label}>
                 <p className="text-xs font-semibold text-muted">{t.label}</p>
                 <p className="mt-1 text-lg font-extrabold text-fg tabular-nums leading-tight">
                   {t.kcal.toLocaleString()} <span className="text-xs font-semibold text-muted">kcal</span>
@@ -445,218 +438,59 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
         </Card>
       )}
 
-      {/* ── 1. YOUR GOAL ───────────────────────────────────────────────── */}
-      <Card className="p-5 space-y-4">
-        <div>
-          <p className="text-xs font-semibold text-muted">Your goal</p>
-          <h2 className="mt-1 text-2xl font-extrabold text-fg tracking-tight leading-tight">{goalLabel}</h2>
-          <p className="text-[13px] text-muted mt-1.5 leading-relaxed">
-            {goalType === 'recomposition' && 'A small calorie deficit with high protein, to lose fat while you train.'}
-            {goalType === 'lose_weight' && 'A calorie target below your estimated maintenance to support weight loss.'}
-            {goalType === 'maintain_weight' && 'A calorie target balanced with your estimated maintenance level.'}
-            {goalType === 'build_muscle' && 'A small surplus with enough protein for muscle growth.'}
-            {goalType === 'gain_weight' && 'A steady calorie surplus to build healthy body mass.'}
-          </p>
-        </div>
-
-        {/* Current -> target weight (lavender, the body weight colour) */}
-        <div className="p-4 rounded-2xl bg-info/20">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="block text-xs font-semibold text-muted">Now</span>
-              <span className="block mt-1 text-[28px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
-                {currentWeight}
-                <span className="ml-1 text-sm font-semibold text-muted tracking-normal">kg</span>
-              </span>
-            </div>
-            <ArrowRight className="w-5 h-5 text-blue-ink shrink-0" aria-hidden="true" />
-            <div className="text-right">
-              <span className="block text-xs font-semibold text-muted">Target</span>
-              <span className="block mt-1 text-[28px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
-                {targetWeight}
-                <span className="ml-1 text-sm font-semibold text-muted tracking-normal">kg</span>
-              </span>
-            </div>
-          </div>
-          <p className="mt-3.5 pt-3 border-t border-info/40 text-[13px] font-semibold text-blue-ink tabular-nums">
-            {isAtGoal ? 'You are at your target weight' : `${weightDiff} kg to ${isLosing ? 'lose' : 'gain'}`}
-          </p>
-        </div>
-
-        <dl className="text-sm space-y-2.5">
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-muted">Expected pace</dt>
-            <dd className="font-semibold text-fg tabular-nums text-right">
-              {shownPace > 0
-                ? `about ${shownPace} kg a week ${shownAdjustment < 0 ? 'down' : 'up'}`
-                : 'Holding steady'}
-            </dd>
-          </div>
-          {shownWeeks != null && (
-            <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-muted">Time to {targetWeight} kg</dt>
-              <dd className="font-semibold text-fg tabular-nums text-right">about {shownWeeks} weeks</dd>
-            </div>
-          )}
-        </dl>
-
-        {usesPace && !targetOutOfDate && currentCalc.limited_by !== 'none' && (
-          <p className="p-3.5 rounded-2xl bg-warn/20 text-[13px] text-fg-soft leading-relaxed">
-            You chose {currentPace} kg / week, but that would need a bigger calorie{' '}
-            {goalType === 'lose_weight' ? 'cut' : 'increase'} than Nuvia will suggest
-            {currentCalc.limited_by === 'min_calories'
-              ? ` (it will not go below ${currentCalc.min_calories.toLocaleString()} kcal a day)`
-              : ' (no more than a quarter of your maintenance calories)'}
-            , so your pace will be slower.
-          </p>
-        )}
-        {goalConflictsWithTarget && (
-          <p className="p-3.5 rounded-2xl bg-warn/20 text-[13px] text-fg-soft leading-relaxed">
-            Your goal and your target weight point in different directions. Check your target weight or change your goal.
-          </p>
-        )}
-        <p className="text-xs text-subtle leading-relaxed">
-          Estimates only. Real weight change varies from week to week.
-        </p>
-
-        {/* ── GOAL TYPE CHIPS ──────────────────────────────────────────── */}
-        <div className="pt-4 border-t border-line/60">
-          <p className="text-[13px] font-semibold text-fg-soft">Change goal</p>
-          <div className="mt-2.5 flex gap-2 overflow-x-auto -mx-5 px-5 pb-1 [scrollbar-width:none]">
-            {GOAL_OPTIONS.map((opt) => (
-              <Chip
-                key={opt.id}
-                selected={goalType === opt.id}
-                onClick={() => {
-                  if (opt.id !== goalType) {
-                    setDraftGoal(opt.id);
-                    setActiveEditor('goal');
-                  }
-                }}
-              >
-                {opt.label}
-              </Chip>
-            ))}
-          </div>
-        </div>
-      </Card>
-
-      {/* ── 2. DAILY CALORIES: TARGET VS MAINTENANCE ─────────────────────── */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-              <span className="w-2 h-2 rounded-full bg-calories" aria-hidden="true" />
-              Daily calories
-            </h2>
-            <p className="mt-2 text-[40px] leading-none font-extrabold text-fg tracking-tight tabular-nums">
-              {calorieTarget.toLocaleString()}
-              <span className="ml-1.5 text-sm font-semibold text-muted tracking-normal">kcal</span>
+      {/* ── 1. YOUR PLAN: the goal, where it leads, and everything that can be changed ── */}
+      <Card className="overflow-hidden">
+        <div className="p-5">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[28px] leading-none font-bold text-fg tabular-nums tracking-tight">
+              {currentWeight}
+              <span className="ml-1 text-sm font-semibold text-muted tracking-normal">kg now</span>
+            </p>
+            <ArrowRight className="w-5 h-5 text-subtle shrink-0 self-center" aria-hidden="true" />
+            <p className="text-[28px] leading-none font-bold text-fg tabular-nums tracking-tight">
+              {targetWeight}
+              <span className="ml-1 text-sm font-semibold text-muted tracking-normal">kg goal</span>
             </p>
           </div>
-          <span className="h-7 px-2.5 rounded-full bg-calories/25 text-calories-ink text-xs font-semibold tabular-nums inline-flex items-center shrink-0">
-            {shownAdjustment === 0 ? 'At maintenance' : signedKcal(shownAdjustment)}
-          </span>
+          <p className="mt-3 text-sm text-fg-soft leading-relaxed">
+            {isAtGoal
+              ? 'You are at your target weight.'
+              : reachDate
+              ? `${weightDiff} kg to ${isLosing ? 'lose' : 'gain'}. At ${plan.paceKg} kg a week you get there around ${formatReachDate(reachDate)}.`
+              : `${weightDiff} kg to ${isLosing ? 'lose' : 'gain'}.`}
+          </p>
+          {goalConflictsWithTarget && (
+            <p className="mt-3 text-[13px] text-orange-ink leading-relaxed">
+              Your goal and your target weight point in different directions. Change one of them below.
+            </p>
+          )}
+          {usesPace && !targetOutOfDate && currentCalc.limited_by !== 'none' && (
+            <p className="mt-3 text-[13px] text-orange-ink leading-relaxed">
+              You chose {currentPace} kg a week. That needs a bigger calorie{' '}
+              {goalType === 'gain_weight' ? 'increase' : 'cut'} than Nuvia will suggest
+              {currentCalc.limited_by === 'min_calories'
+                ? ` (never below ${currentCalc.min_calories.toLocaleString()} kcal a day)`
+                : ' (never more than a quarter of your maintenance)'}
+              , so expect about {plan.paceKg} kg.
+            </p>
+          )}
         </div>
 
-        <div className="space-y-3">
+        <div className="border-t border-line divide-y divide-line">
           {[
-            { label: 'Your target', value: calorieTarget, fill: 'bg-calories' },
-            { label: 'Maintenance (estimated)', value: maintenance, fill: 'bg-elevated-2' },
-          ].map((row) => (
-            <div key={row.label}>
-              <div className="flex items-baseline justify-between gap-3 text-xs">
-                <span className="font-medium text-muted">{row.label}</span>
-                <span className="font-bold text-fg tabular-nums">{row.value.toLocaleString()} kcal</span>
-              </div>
-              <div className="mt-1.5 h-3 rounded-full bg-elevated overflow-hidden" aria-hidden="true">
-                <div className={`h-full rounded-full ${row.fill}`} style={{ width: `${(row.value / barMax) * 100}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <p className="text-[13px] text-muted leading-relaxed">
-          {goalType === 'lose_weight' && (
-            <>
-              Your target is <span className="text-fg font-medium">below estimated maintenance</span> to support steady, sustainable weight loss.
-            </>
-          )}
-          {goalType === 'recomposition' && (
-            <>
-              Your target is <span className="text-fg font-medium">slightly below estimated maintenance</span>, with high protein to help keep muscle while you lose fat.
-            </>
-          )}
-          {goalType === 'maintain_weight' && (
-            <>
-              Your target is <span className="text-fg font-medium">at your estimated maintenance level</span> to keep your weight, energy and muscle steady.
-            </>
-          )}
-          {goalType === 'build_muscle' && (
-            <>
-              Your target is <span className="text-fg font-medium">above estimated maintenance</span> to give you enough energy to build muscle.
-            </>
-          )}
-          {goalType === 'gain_weight' && (
-            <>
-              Your target is <span className="text-fg font-medium">in a healthy surplus</span> to support steady weight gain.
-            </>
-          )}
-        </p>
-
-        <button
-          type="button"
-          onClick={() => setShowWhySheet(true)}
-          className="w-full h-11 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-        >
-          <Info className="w-4 h-4 text-muted" />
-          <span>Why this target?</span>
-        </button>
-      </Card>
-
-      {/* ── 3. DAILY MACROS ────────────────────────────────────────────── */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-sm font-bold text-fg">Daily macros</h2>
-          <span className="text-xs text-muted">Share of calories</span>
-        </div>
-
-        {/* Macro Ratio Split Bar */}
-        <div className="h-3 w-full flex gap-0.5 rounded-full overflow-hidden">
-          {macros.map((m) => (
-            <div key={m.label} className={`${m.dot} h-full`} style={{ width: `${m.pct}%` }} title={`${m.label} ${m.pct}%`} />
-          ))}
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {macros.map((m) => (
-            <div key={m.label} className={`rounded-2xl p-3 ${m.tint}`}>
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
-                {m.label}
-              </span>
-              <span className="block mt-2 text-xl leading-none font-extrabold text-fg tabular-nums">
-                {m.grams}
-                <span className="ml-0.5 text-xs font-semibold text-muted">g</span>
-              </span>
-              <span className="block mt-1.5 text-xs text-muted tabular-nums">{m.pct}%</span>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {/* ── 4. YOUR PLAN / GOAL INPUTS (FOCUSED EDITORS) ─────────────────── */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-bold text-fg">Your plan</h2>
-
-        <Card className="divide-y divide-line/60 overflow-hidden">
-          {[
+            {
+              key: 'pace',
+              label: 'Weekly pace',
+              value: usesPace ? `${currentPace} kg a week` : 'Not used for this goal',
+              onOpen: () => {
+                setDraftPace(currentPace);
+                setActiveEditor('pace');
+              },
+            },
             {
               key: 'goal',
               label: 'Goal',
               value: goalLabel,
-              icon: Target,
-              tone: 'bg-calories/25 text-calories-ink',
               onOpen: () => {
                 setDraftGoal(goalType);
                 setActiveEditor('goal');
@@ -666,8 +500,6 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
               key: 'target_weight',
               label: 'Target weight',
               value: `${targetWeight} kg`,
-              icon: Scale,
-              tone: 'bg-info/20 text-blue-ink',
               onOpen: () => {
                 setDraftWeight(targetWeight);
                 setActiveEditor('target_weight');
@@ -677,22 +509,9 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
               key: 'activity',
               label: 'Activity level',
               value: ACTIVITY_LABELS[currentActivity]?.label || 'Not set',
-              icon: Activity,
-              tone: 'bg-activity/25 text-activity-ink',
               onOpen: () => {
                 setDraftActivity(currentActivity);
                 setActiveEditor('activity');
-              },
-            },
-            {
-              key: 'pace',
-              label: 'Weekly pace',
-              value: usesPace ? `${currentPace} kg a week` : 'Not used for this goal',
-              icon: Gauge,
-              tone: 'bg-accent/20 text-green-ink',
-              onOpen: () => {
-                setDraftPace(currentPace);
-                setActiveEditor('pace');
               },
             },
           ].map((row) => (
@@ -700,44 +519,57 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
               key={row.key}
               type="button"
               onClick={row.onOpen}
-              className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
+              className="w-full min-h-[52px] px-5 py-3 flex items-center gap-3 text-left hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer"
             >
-              <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${row.tone}`} aria-hidden="true">
-                <row.icon className="w-5 h-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs text-muted">{row.label}</span>
-                <span className="block text-[15px] font-semibold text-fg truncate">{row.value}</span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-subtle shrink-0" />
+              <span className="shrink-0 text-sm text-muted">{row.label}</span>
+              <span className="min-w-0 flex-1 text-right text-sm font-semibold text-fg">{row.value}</span>
+              <ChevronRight className="w-4 h-4 text-subtle shrink-0" aria-hidden="true" />
             </button>
           ))}
-        </Card>
-      </div>
+        </div>
+      </Card>
 
-      {/* ── 5. HOW NUVIA CALCULATES YOUR TARGET ─────────────────────────── */}
-      <Card className="p-5 space-y-3.5">
-        <h2 className="text-sm font-bold text-fg">How your target is worked out</h2>
-        <p className="text-[13px] text-muted leading-relaxed">
-          Nuvia estimates it from your age, sex, height and weight with the{' '}
-          <strong className="font-semibold text-fg">Mifflin-St Jeor formula</strong>, multiplied by your activity level.
+      {/* ── 2. DAILY TARGETS ───────────────────────────────────────────── */}
+      <Card as="section" aria-label="Daily targets" className="p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-sm font-bold text-fg">Daily targets</h2>
+          <button
+            type="button"
+            onClick={() => setShowWhySheet(true)}
+            className="-my-3 py-3 text-xs font-semibold text-green-ink cursor-pointer"
+          >
+            How it is worked out
+          </button>
+        </div>
+
+        <p className="mt-4 text-[40px] leading-none font-bold text-fg tracking-tight tabular-nums">
+          {calorieTarget.toLocaleString()}
+          <span className="ml-1.5 text-sm font-semibold text-muted tracking-normal">kcal</span>
+        </p>
+        <p className="mt-2 text-[13px] text-muted tabular-nums">
+          {shownAdjustment === 0
+            ? `The same as your maintenance.`
+            : `${Math.abs(shownAdjustment).toLocaleString()} kcal ${shownAdjustment < 0 ? 'below' : 'above'} your maintenance of ${maintenance.toLocaleString()} kcal.`}
         </p>
 
-        <dl className="text-sm space-y-2.5">
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-muted">Estimated maintenance</dt>
-            <dd className="font-semibold text-fg tabular-nums whitespace-nowrap">{maintenance.toLocaleString()} kcal</dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-muted">Goal adjustment</dt>
-            <dd className="font-semibold text-fg tabular-nums whitespace-nowrap">{signedKcal(shownAdjustment)}</dd>
-          </div>
-          <div className="pt-3 border-t border-line/60 flex items-baseline justify-between gap-4">
-            <dt className="font-bold text-fg">Daily target</dt>
-            <dd className="text-base font-extrabold text-fg tabular-nums whitespace-nowrap">
-              {calorieTarget.toLocaleString()} kcal
-            </dd>
-          </div>
+        <div className="mt-5 h-2 w-full flex gap-0.5 rounded-full overflow-hidden" aria-hidden="true">
+          {macros.map((m) => (
+            <div key={m.label} className={`${m.dot} h-full`} style={{ width: `${m.pct}%` }} />
+          ))}
+        </div>
+        <dl className="mt-3 grid grid-cols-3">
+          {macros.map((m) => (
+            <div key={m.label}>
+              <dt className="flex items-center gap-1.5 text-xs text-muted">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
+                {m.label}
+              </dt>
+              <dd className="mt-1 text-lg leading-tight font-bold text-fg tabular-nums">
+                {m.grams}
+                <span className="text-xs font-semibold text-muted"> g · {m.pct}%</span>
+              </dd>
+            </div>
+          ))}
         </dl>
       </Card>
 
@@ -766,7 +598,7 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
               { label: 'Activity level', value: ACTIVITY_LABELS[currentActivity]?.label || 'Not set' },
               { label: 'Goal and pace', value: `${goalLabel}${usesPace ? ` (${currentPace} kg/wk)` : ''}` },
             ].map((d) => (
-              <div key={d.label} className="p-3 rounded-2xl bg-elevated">
+              <div key={d.label}>
                 <span className="block text-[11px] font-semibold text-muted">{d.label}</span>
                 <span className="block mt-0.5 text-[13px] font-semibold text-fg leading-snug first-letter:uppercase">{d.value}</span>
               </div>
@@ -812,7 +644,7 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
             ))}
           </ol>
 
-          <div className="p-4 rounded-2xl bg-calories/20 flex items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-elevated flex items-center justify-between gap-3">
             <span className="text-sm font-bold text-fg">Your daily target</span>
             <span className="text-lg font-extrabold text-fg tabular-nums whitespace-nowrap">
               {calorieTarget.toLocaleString()} <span className="text-xs font-semibold text-muted">kcal</span>
@@ -868,7 +700,7 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
           onClose={() => setActiveEditor(null)}
           footer={editorFooter('Save target', 'Saving…', () => handleSavePlan({ target_weight_kg: draftWeight }))}
         >
-          <div className="rounded-2xl bg-info/20 px-4 py-6 text-center">
+          <div className="py-4 text-center">
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -928,36 +760,30 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
       {activeEditor === 'pace' && (
         <GoalSheet
           title="Weekly pace"
-          subtitle="How fast your weight should change"
+          subtitle={goalType === 'gain_weight' ? 'How much you want to gain each week' : 'How much you want to lose each week'}
           onClose={() => setActiveEditor(null)}
           footer={editorFooter('Save pace', 'Updating…', () => handleSavePlan({ weekly_pace_kg: draftPace }))}
         >
-          <div className="space-y-2">
-            {PACE_OPTIONS.map((opt) => (
-              <OptionRow
-                key={opt.value}
-                label={opt.label}
-                desc={opt.desc}
-                selected={draftPace === opt.value}
-                onSelect={() => setDraftPace(opt.value)}
-              />
-            ))}
-          </div>
+          <WeeklyPacePicker value={draftPace} onChange={setDraftPace} gaining={goalType === 'gain_weight'} />
 
           <TargetPreview
-            label={`Target at ${draftPace} kg a week`}
+            label={`Your target at ${draftPace} kg a week`}
             calories={previewCalc.calorie_target}
-            note={`${signedKcal(previewCalc.adjustment)} a day`}
+            note={
+              previewReachDate
+                ? `${targetWeight} kg around ${formatReachDate(previewReachDate)}`
+                : `${signedKcal(previewCalc.adjustment)} a day`
+            }
           />
 
           {!usesPace && (
             <p className="text-[13px] text-muted leading-relaxed">
-              Weekly pace only changes your calories when your goal is Lose weight or Gain weight.
+              Weekly pace changes your calories when your goal is to lose fat, lose weight or gain weight. Your goal now is {goalLabel.toLowerCase()}.
             </p>
           )}
           {usesPace && previewCalc.limited_by !== 'none' && (
-            <p className="p-3.5 rounded-2xl bg-warn/20 text-[13px] text-fg-soft leading-relaxed">
-              {draftPace} kg / week would need a bigger calorie {goalType === 'lose_weight' ? 'cut' : 'increase'} than
+            <p className="text-[13px] text-orange-ink leading-relaxed">
+              {draftPace} kg / week would need a bigger calorie {goalType === 'gain_weight' ? 'increase' : 'cut'} than
               Nuvia will suggest
               {previewCalc.limited_by === 'min_calories'
                 ? ` (it will not go below ${previewCalc.min_calories.toLocaleString()} kcal a day)`

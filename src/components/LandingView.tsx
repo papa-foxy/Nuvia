@@ -41,8 +41,7 @@ function DayPreview() {
           size={104}
           stroke={11}
           label="Example"
-          from="var(--theme-calories)"
-          to="var(--theme-calories-2)"
+          color="var(--theme-calories)"
         >
           <span className="text-xl font-extrabold tracking-tight text-fg tabular-nums leading-none">1,240</span>
           <span className="text-[11px] text-muted mt-1">kcal</span>
@@ -244,7 +243,6 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
         height: 'var(--sheet-viewport-h, 100dvh)',
       }}
     >
-      <div aria-hidden="true" className="ambient fixed inset-0 pointer-events-none z-0" />
 
       {/* Main Container */}
       <div
@@ -259,7 +257,7 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
           <img
             src="/icon.png"
             alt="Nuvia Logo"
-            className="w-10 h-10 rounded-xl shadow-lg shadow-accent/30"
+            className="w-10 h-10 rounded-xl"
           />
           <span className="text-xl font-bold tracking-tight text-fg">
             Nuvia
@@ -304,12 +302,12 @@ export function LandingView({ onStartOnboarding, onEnterDashboard }: LandingView
 
       {/* Modal */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="auth-title"
-            className="w-full max-w-md sm:max-w-sm overflow-y-auto overscroll-contain bg-card border border-line/60 rounded-t-[28px] sm:rounded-[28px] px-5 pt-6 soft-card animate-slideUp"
+            className="w-full max-w-md sm:max-w-sm overflow-y-auto overscroll-contain bg-card border border-line/60 rounded-t-[20px] sm:rounded-[28px] px-5 pt-6 animate-slideUp"
             style={{
               maxHeight: 'calc(var(--sheet-viewport-h, 100dvh) - var(--screen-top))',
               paddingBottom: 'max(16px, calc(env(safe-area-inset-bottom, 0px) + 8px))',

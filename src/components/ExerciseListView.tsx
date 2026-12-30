@@ -12,7 +12,6 @@ import { WorkoutRoutine, RoutineExercise } from '@/types/routine';
 import {
   Play,
   Plus,
-  Sparkles,
   Dumbbell,
   Trash2,
   ChevronRight,
@@ -54,12 +53,6 @@ interface ExerciseListViewProps {
   initialViewMode?: 'today' | 'plans' | 'library' | 'history';
   refreshKey?: number;
   onWorkoutFinished?: () => void;
-}
-
-function intensityColor(intensity: string) {
-  if (intensity === 'high') return 'var(--theme-danger)';
-  if (intensity === 'low') return 'var(--theme-success)';
-  return 'var(--theme-warn)';
 }
 
 function fmtDuration(mins: number) {
@@ -555,7 +548,6 @@ export function ExerciseListView({
       {/* ── HEADER ──────────────────────────────────────────────────────── */}
       <div className="-mx-5">
         <ScreenHeader
-          eyebrow={todayDayName}
           title="Workout"
           onOpenProfile={() => onNavigateTab?.('profile')}
         />
@@ -573,7 +565,7 @@ export function ExerciseListView({
       {activeSession && (
         <Card className="p-4 space-y-3.5 animate-fadeIn">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-warn/25 text-orange-ink flex items-center justify-center shrink-0" aria-hidden="true">
+            <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted" aria-hidden="true">
               <Clock className="w-5 h-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -639,10 +631,10 @@ export function ExerciseListView({
             onOpenWeeklyReport={() => setIsWeeklyReportOpen(true)}
           />
 
-          {/* ── TODAY'S ACTIVITY (mint, the activity colour) ──────────────── */}
+          {/* ── TODAY'S ACTIVITY ──────────────── */}
           <section
             aria-label="Today's activity"
-            className="soft-card rounded-[var(--radius-card)] bg-activity-soft p-5"
+            className="ios-card p-5"
           >
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
@@ -671,7 +663,7 @@ export function ExerciseListView({
                   max={minutesTarget}
                   size={76}
                   stroke={8}
-                  from="var(--theme-activity)"
+                  color="var(--theme-activity)"
                   label="Active minutes today"
                 >
                   <span className="text-[11px] font-semibold text-muted leading-none">Goal</span>
@@ -680,7 +672,7 @@ export function ExerciseListView({
               )}
             </div>
 
-            <div className="mt-4 pt-3.5 border-t border-activity/40 flex items-start gap-2 text-[13px] leading-snug text-fg-soft">
+            <div className="mt-4 pt-3.5 border-t border-line flex items-start gap-2 text-[13px] leading-snug text-fg-soft">
               {todayExercises.length > 0 ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 shrink-0 mt-px text-activity-ink" />
@@ -781,28 +773,10 @@ export function ExerciseListView({
                   </button>
                 </div>
 
-                <p className="text-[13px] text-muted leading-relaxed">
-                  No heavy training on {tomorrowDayName}. Focus on sleep and nutrition.
+                <p className="text-[13px] text-fg-soft leading-relaxed">
+                  No heavy training on {tomorrowDayName}. Aim for {goals?.protein_target || 140} g protein, 2.5 L water, a
+                  15-minute walk and 7–8 hours of sleep.
                 </p>
-
-                <ul className="grid grid-cols-2 gap-2 text-xs font-medium text-fg-soft">
-                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
-                    <Droplets className="w-4 h-4 text-green-ink shrink-0" />
-                    <span>2.5 L water</span>
-                  </li>
-                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
-                    <Flame className="w-4 h-4 text-orange-ink shrink-0" />
-                    <span>{goals?.protein_target || 140} g protein</span>
-                  </li>
-                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
-                    <Heart className="w-4 h-4 text-red-ink shrink-0" />
-                    <span>15 min walk</span>
-                  </li>
-                  <li className="flex items-center gap-2 p-2.5 rounded-xl bg-elevated">
-                    <Moon className="w-4 h-4 text-blue-ink shrink-0" />
-                    <span>7–8 h sleep</span>
-                  </li>
-                </ul>
 
                 {nextScheduled && (
                   <button
@@ -874,12 +848,8 @@ export function ExerciseListView({
 
                   return (
                     <div key={ex.id} className="pl-4 pr-2 py-3 flex items-center gap-3">
-                      <span className="relative w-10 h-10 rounded-xl bg-activity/25 text-activity-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                      <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted relative" aria-hidden="true">
                         <Activity className="w-5 h-5" />
-                        <span
-                          className="absolute -right-0.5 -bottom-0.5 w-3 h-3 rounded-full border-2 border-card"
-                          style={{ backgroundColor: intensityColor(ex.intensity || 'moderate') }}
-                        />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-fg text-sm leading-snug line-clamp-2">{ex.exercise_type}</p>
@@ -910,11 +880,10 @@ export function ExerciseListView({
           {/* ── NUVIA COACH INSIGHT ──────────────────────────────────────── */}
           <section
             aria-label="Coach insight"
-            className="p-4 soft-card rounded-[var(--radius-card)] bg-info-soft"
+            className="ios-card p-4"
           >
             <div className="flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-sm font-bold text-fg">
-                <Sparkles className="w-4 h-4 text-blue-ink" />
                 Coach insight
               </h2>
               <button
@@ -929,10 +898,10 @@ export function ExerciseListView({
 
             <p className="mt-1.5 text-[13px] text-fg-soft leading-relaxed">
               {todayHasWorkout
-                ? 'Great effort on your session today. Muscles adapt and rebuild during rest, so eat enough protein and aim for 7–8 hours of quality sleep.'
+                ? 'Session done. Eat enough protein and sleep 7–8 hours so your muscles recover.'
                 : todayRoutine
-                ? `You have "${todayRoutine.title}" planned for today. Complete it when your energy is highest, or log any manual activity.`
-                : 'Rest and recovery day. Keep activity gentle, focus on mobility, and replenish hydration.'}
+                ? `You have "${todayRoutine.title}" planned for today. Do it whenever suits you, or log something else.`
+                : 'Rest day. Keep it light and drink enough water.'}
             </p>
           </section>
         </div>
@@ -957,9 +926,8 @@ export function ExerciseListView({
                 <button
                   type="button"
                   onClick={() => setIsAiPasteOpen(true)}
-                  className="h-11 rounded-[var(--radius-control)] bg-info/20 hover:bg-info/30 text-sm font-bold text-blue-ink flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+                  className="h-11 rounded-[var(--radius-control)] bg-card border border-line hover:bg-elevated text-sm font-bold text-fg flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
                   <span>Paste from AI</span>
                 </button>
 
@@ -983,7 +951,7 @@ export function ExerciseListView({
             </div>
           ) : routines.length === 0 ? (
             <Card className="p-6 text-center">
-              <span className="w-12 h-12 rounded-full bg-activity/25 text-activity-ink flex items-center justify-center mx-auto" aria-hidden="true">
+              <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted mx-auto" aria-hidden="true">
                 <Dumbbell className="w-6 h-6" />
               </span>
               <p className="mt-3 text-[15px] font-bold text-fg">No routines yet</p>
@@ -1002,9 +970,8 @@ export function ExerciseListView({
                 <button
                   type="button"
                   onClick={() => setIsAiPasteOpen(true)}
-                  className="w-full h-12 rounded-[var(--radius-control)] bg-info/20 hover:bg-info/30 text-blue-ink font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+                  className="w-full h-12 rounded-[var(--radius-control)] bg-card border border-line hover:bg-elevated text-fg font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
                   Paste from AI
                 </button>
               </div>
@@ -1026,7 +993,7 @@ export function ExerciseListView({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {isScheduledToday && (
-                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-activity/30 text-activity-ink">
+                            <span className="text-xs font-semibold text-activity-ink">
                               Today
                             </span>
                           )}
@@ -1118,11 +1085,11 @@ export function ExerciseListView({
           {/* Monthly Stats Summary */}
           <div className="grid grid-cols-3 gap-2">
             {[
-              { label: 'Active days', value: historyStats.activeDays, dot: 'bg-activity', tint: 'bg-activity/20' },
-              { label: 'Workouts', value: historyStats.workoutsCount, dot: 'bg-activity', tint: 'bg-activity/20' },
-              { label: 'kcal burned', value: historyStats.totalKcal.toLocaleString(), dot: 'bg-calories', tint: 'bg-calories/20' },
+              { label: 'Active days', value: historyStats.activeDays, dot: 'bg-activity' },
+              { label: 'Workouts', value: historyStats.workoutsCount, dot: 'bg-activity' },
+              { label: 'kcal burned', value: historyStats.totalKcal.toLocaleString(), dot: 'bg-calories' },
             ].map((s) => (
-              <div key={s.label} className={`p-3 rounded-2xl ${s.tint}`}>
+              <div key={s.label}>
                 <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} aria-hidden="true" />
                   <span className="truncate">{s.label}</span>
@@ -1255,7 +1222,7 @@ export function ExerciseListView({
                             }}
                             className="pl-4 pr-2 py-3 flex items-center gap-3 hover:bg-elevated/50 active:bg-elevated transition-colors cursor-pointer select-none"
                           >
-                            <span className="w-10 h-10 rounded-xl bg-activity/25 text-activity-ink flex items-center justify-center shrink-0" aria-hidden="true">
+                            <span className="w-6 h-6 shrink-0 flex items-center justify-center text-muted" aria-hidden="true">
                               <Activity className="w-5 h-5" />
                             </span>
                             <div className="flex-1 min-w-0">
@@ -1269,7 +1236,7 @@ export function ExerciseListView({
                                 <p className="text-xs text-subtle mt-0.5 truncate">{data.equipmentSubtitle}</p>
                               )}
                               {data.isPartial && (
-                                <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-warn/25 text-orange-ink">
+                                <span className="inline-block mt-1 text-xs font-semibold text-orange-ink">
                                   Partial ({data.movementsSummary || 'incomplete'})
                                 </span>
                               )}

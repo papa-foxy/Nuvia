@@ -5,7 +5,6 @@ import {
   Trash2,
   Utensils,
   Camera,
-  Sparkles,
   Edit3,
   Calendar,
   CheckCircle2,
@@ -86,9 +85,9 @@ export function MealDetailsModal({
 
   const hasMacros = proteinCals + carbsCals + fatCals > 0;
   const macros = [
-    { key: 'protein', label: 'Protein', grams: protein, pct: proteinPct, dot: 'bg-protein', tint: 'bg-protein/15' },
-    { key: 'carbs', label: 'Carbs', grams: carbs, pct: carbsPct, dot: 'bg-carbs', tint: 'bg-carbs/15' },
-    { key: 'fat', label: 'Fat', grams: fat, pct: fatPct, dot: 'bg-fat', tint: 'bg-fat/15' },
+    { key: 'protein', label: 'Protein', grams: protein, pct: proteinPct, dot: 'bg-protein' },
+    { key: 'carbs', label: 'Carbs', grams: carbs, pct: carbsPct, dot: 'bg-carbs' },
+    { key: 'fat', label: 'Fat', grams: fat, pct: fatPct, dot: 'bg-fat' },
   ];
 
   // Source metadata badge
@@ -101,7 +100,7 @@ export function MealDetailsModal({
       ? 'Routine plan'
       : 'Manual entry';
 
-  const SourceIcon = meal.source === 'photo' ? Camera : meal.source === 'text' ? Sparkles : Edit3;
+  const SourceIcon = meal.source === 'photo' ? Camera : Edit3;
 
   const handleDelete = async () => {
     if (!onDelete) return;
@@ -196,7 +195,7 @@ export function MealDetailsModal({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-full bg-accent/20 text-green-ink flex items-center justify-center shrink-0">
+                    <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
                       <CalendarClock className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
@@ -294,7 +293,7 @@ export function MealDetailsModal({
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-              <div className="absolute top-3 left-3 h-7 px-2.5 rounded-full bg-black/50 backdrop-blur-sm flex items-center gap-1.5 text-[11px] font-semibold text-white">
+              <div className="absolute top-3 left-3 h-7 px-2.5 rounded-full bg-black/50 flex items-center gap-1.5 text-[11px] font-semibold text-white">
                 <SourceIcon className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{sourceLabel}</span>
               </div>
@@ -310,7 +309,7 @@ export function MealDetailsModal({
             </div>
           ) : (
             <Card className="p-4 flex items-start gap-3">
-              <div className="w-12 h-12 shrink-0 rounded-2xl bg-calories/20 flex items-center justify-center text-calories-ink">
+              <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
                 <Utensils className="w-6 h-6" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
@@ -353,7 +352,7 @@ export function MealDetailsModal({
 
             <div className="mt-3 grid grid-cols-3 gap-2">
               {macros.map((m) => (
-                <div key={m.key} className={`rounded-2xl p-3 min-w-0 ${m.tint}`}>
+                <div key={m.key} className="min-w-0">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
                     {m.label}
@@ -425,9 +424,8 @@ export function MealDetailsModal({
 
           {/* Nuvia's note on the meal (if available) */}
           {meal.ai_analysis && (
-            <section className="rounded-[var(--radius-card)] bg-info/15 p-4">
+            <section className="rounded-[var(--radius-card)] bg-elevated p-4">
               <h4 className="text-sm font-bold text-blue-ink flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
                 Nuvia&apos;s notes
               </h4>
               <p className="mt-1 text-[13px] text-fg-soft leading-relaxed">

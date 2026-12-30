@@ -138,24 +138,22 @@ function WeeklyBars({
   );
 }
 
-/** Summary tile tinted in its metric's colour. */
+/** One cell of the summary grid. */
 function SummaryTile({
   label,
   value,
   unit,
   hint,
-  tint,
   dot,
 }: {
   label: string;
   value: React.ReactNode;
   unit?: string;
   hint?: string;
-  tint: string;
   dot: string;
 }) {
   return (
-    <div className={`soft-card rounded-[var(--radius-card)] p-4 min-h-[108px] flex flex-col ${tint}`}>
+    <div className="bg-card p-4 min-h-[96px] flex flex-col">
       <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
         <span className={`w-2 h-2 rounded-full shrink-0 ${dot}`} aria-hidden="true" />
         {label}
@@ -258,7 +256,6 @@ export function ProgressView({
   return (
     <div className="flex-1 flex flex-col gap-5 pb-6 pt-4 w-full max-w-md mx-auto">
       <ScreenHeader
-        eyebrow="Your training over time"
         title="Progress"
         onOpenProfile={() => onNavigateTab('profile')}
       />
@@ -277,30 +274,27 @@ export function ProgressView({
       )}
 
       {/* Summary tiles */}
-      <section className="px-5 grid grid-cols-2 gap-3" aria-label="Summary">
+      <section className="mx-5 grid grid-cols-2 gap-px bg-line border border-line rounded-[var(--radius-card)] overflow-hidden" aria-label="Summary">
         {loading ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[108px] !rounded-[var(--radius-card)]" />)
+          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[96px] !rounded-none !bg-card" />)
         ) : (
           <>
             <SummaryTile
               label="Workouts"
               value={totals.workouts}
               hint={`${totals.perWeek.toFixed(1)} per week`}
-              tint="bg-activity-soft"
               dot="bg-activity"
             />
             <SummaryTile
               label="Training time"
               value={formatMinutes(totals.minutes)}
               hint={`Last ${RANGES.find((r) => r.value === range)!.label}`}
-              tint="bg-activity-soft"
               dot="bg-activity"
             />
             <SummaryTile
               label="Volume lifted"
               value={totals.volume > 0 ? formatVolume(totals.volume) : '–'}
               hint={totals.volume > 0 ? 'Weight × reps, done sets' : 'Log weights in a routine'}
-              tint="bg-accent-soft"
               dot="bg-accent"
             />
             <SummaryTile
@@ -308,7 +302,6 @@ export function ProgressView({
               value={streak?.currentStreak ?? 0}
               unit="days"
               hint={streak ? `Best ${streak.longestStreak} days` : undefined}
-              tint="bg-warn-soft"
               dot="bg-warn"
             />
           </>
@@ -377,7 +370,7 @@ export function ProgressView({
             <ul className="divide-y divide-line/60">
               {prs.map((pr) => (
                 <li key={pr.exercise} className="flex items-center gap-3 px-4 py-3">
-                  <div className="w-10 h-10 rounded-xl bg-warn/25 flex items-center justify-center text-orange-ink shrink-0">
+                  <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
                     <Trophy className="w-5 h-5" />
                   </div>
                   <div className="min-w-0 flex-1">

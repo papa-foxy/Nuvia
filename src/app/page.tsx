@@ -110,12 +110,11 @@ export default function HomePage() {
   if (isLoading) {
     return (
       <div className="relative min-h-screen bg-app flex flex-col items-center justify-center text-fg overflow-hidden">
-        <div aria-hidden="true" className="ambient fixed inset-0 pointer-events-none z-0" />
         <div className="relative z-10 flex flex-col items-center justify-center">
           <img
             src="/icon.png"
             alt="Nuvia"
-            className="w-16 h-16 rounded-[20px] shadow-xl shadow-accent/30 animate-pulse"
+            className="w-16 h-16 rounded-[20px] animate-pulse"
           />
           <p className="mt-4 text-sm font-semibold text-muted">
             Nuvia
@@ -286,7 +285,7 @@ export default function HomePage() {
       {/* Main Mobile App Container */}
       <div
         id="nuvia-app-frame"
-        className="ambient w-full max-w-md bg-app md:border md:border-line md:shadow-2xl md:shadow-black/20 flex flex-col relative overflow-hidden md:rounded-[28px] md:h-[92vh] md:max-h-[920px]"
+        className="w-full max-w-md bg-app md:border md:border-line md:shadow-2xl md:shadow-black/20 flex flex-col relative overflow-hidden md:rounded-[28px] md:h-[92vh] md:max-h-[920px]"
         style={{
           flex: 1,
           height: '100%',

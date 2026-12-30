@@ -26,7 +26,7 @@ export function ProfileHeader({ user, profile, onEditProfile }: ProfileHeaderPro
   return (
     <div className="flex flex-col items-center text-center pt-2 pb-1">
       <div className="mb-3.5">
-        <div className="w-24 h-24 rounded-full p-1 bg-card soft-card">
+        <div className="w-24 h-24 rounded-full p-1 bg-card">
           {avatarUrl && !imgError ? (
             <img
               src={avatarUrl}
@@ -51,7 +51,7 @@ export function ProfileHeader({ user, profile, onEditProfile }: ProfileHeaderPro
         {isGoogle && (
           <span
             title="Google Verified Account"
-            className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[11px] font-semibold bg-success/25 text-activity-ink"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-activity-ink"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>Verified</span>

@@ -17,7 +17,7 @@ export function Card({
   ...rest
 }: React.HTMLAttributes<HTMLElement> & { as?: 'section' | 'div' | 'article' }) {
   return (
-    <Tag className={`rounded-[var(--radius-card)] bg-card border border-line/60 soft-card ${className}`} {...rest}>
+    <Tag className={`rounded-[var(--radius-card)] bg-card border border-line/60 ${className}`} {...rest}>
       {children}
     </Tag>
   );
@@ -106,8 +106,7 @@ export function ProgressRing({
   stroke = 7,
   children,
   label,
-  from = 'var(--theme-accent)',
-  to = from,
+  color = 'var(--theme-accent)',
 }: {
   value: number;
   max: number;
@@ -115,11 +114,9 @@ export function ProgressRing({
   stroke?: number;
   children?: React.ReactNode;
   label: string;
-  /** Gradient along the ring (any CSS colour). */
-  from?: string;
-  to?: string;
+  /** Any CSS colour. */
+  color?: string;
 }) {
-  const gradientId = React.useId();
   const pct = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
@@ -131,19 +128,13 @@ export function ProgressRing({
       aria-label={`${label}: ${value} of ${max}`}
     >
       <svg width={size} height={size} className="-rotate-90">
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={from} />
-            <stop offset="100%" stopColor={to} />
-          </linearGradient>
-        </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--theme-elevated)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={`url(#${gradientId})`}
+          stroke={color}
           strokeWidth={stroke}
           strokeLinecap={pct > 0 ? 'round' : 'butt'}
           strokeDasharray={c}

@@ -74,7 +74,7 @@ export function ExerciseReplaceModal({
     <>
       {/* Backdrop: bounded above bottom navigation */}
       <div
-        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 backdrop-blur-sm transition-opacity animate-fadeIn"
+        className="fixed md:absolute top-0 left-0 right-0 z-40 bg-black/40 transition-opacity animate-fadeIn"
         style={{
           bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))',
         }}
@@ -91,7 +91,7 @@ export function ExerciseReplaceModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[28px] rounded-b-none p-5 shadow-2xl animate-slideUp max-h-[var(--sheet-max-h)] flex flex-col"
+          className="pointer-events-auto w-full max-w-md bg-card border-t border-x border-b-0 border-line/60 rounded-t-[20px] rounded-b-none p-5 animate-slideUp max-h-[var(--sheet-max-h)] flex flex-col"
         >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 shrink-0">
@@ -175,7 +175,7 @@ export function ExerciseReplaceModal({
                     {catEx.equipment ? ` · ${catEx.equipment}` : ''}
                   </span>
                 </span>
-                <span className="h-9 px-3.5 rounded-full bg-accent/20 text-green-ink text-xs font-bold inline-flex items-center shrink-0">
+                <span className="text-green-ink text-xs font-semibold inline-flex items-center shrink-0">
                   Swap
                 </span>
               </button>

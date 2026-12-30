@@ -60,8 +60,8 @@ export function ProfileView({
           instead of repeating them here. */}
       <nav aria-label="Goals and progress" className="ios-card divide-y divide-line/60 overflow-hidden">
         {[
-          { label: 'Goals & daily targets', hint: 'Weight goal, calories and macros', icon: Target, tone: 'bg-calories/25 text-calories-ink', tab: 'goals' },
-          { label: 'Progress & history', hint: 'Workouts, records, body weight', icon: TrendingUp, tone: 'bg-activity/25 text-activity-ink', tab: 'progress' },
+          { label: 'Goals & daily targets', hint: 'Weight goal, calories and macros', icon: Target, tone: 'text-muted', tab: 'goals' },
+          { label: 'Progress & history', hint: 'Workouts, records, body weight', icon: TrendingUp, tone: 'text-muted', tab: 'progress' },
         ].map((row) => (
           <button
             key={row.tab}

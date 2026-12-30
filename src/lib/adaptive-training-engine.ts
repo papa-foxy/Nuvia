@@ -567,7 +567,7 @@ export class AdaptiveTrainingEngine {
     if (todayState === 'completed_workout') {
       return {
         type: 'recovery',
-        reason: 'Workout completed for today! Prioritize post-workout nutrition, protein, and physical recovery.',
+        reason: 'You have done today’s workout. Eat enough protein and rest.',
         lightActivityAllowed: true,
         suggestedActivities: ['Light 15-min walk', 'Gentle stretching', 'Hydration & protein target'],
       };

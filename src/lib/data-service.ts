@@ -525,6 +525,37 @@ export const DataService = {
     });
   },
 
+  /** Calories eaten per day (YYYY-MM-DD -> kcal) from `fromDate` on; days without meals are left out. */
+  async getDailyIntake(userId: string | undefined, fromDate: string): Promise<Record<string, number>> {
+    const byDay: Record<string, number> = {};
+    const add = (mealTime: string, calories: unknown) => {
+      const d = getLocalDateString(new Date(mealTime));
+      if (d >= fromDate) byDay[d] = (byDay[d] || 0) + (Number(calories) || 0);
+    };
+
+    if (isSupabaseConfigured() && userId && userId !== DEMO_USER_ID) {
+      try {
+        const { data, error } = await createClient()
+          .from('meals')
+          .select('meal_time, calories')
+          .eq('user_id', userId)
+          .gte('meal_time', getDayRangeIso(fromDate).startIso);
+        if (!error && data) {
+          for (const m of data) add(m.meal_time, m.calories);
+          return byDay;
+        }
+        if (error) console.error('Supabase getDailyIntake error:', error);
+      } catch (err) {
+        console.warn('Supabase getDailyIntake error:', err);
+      }
+    }
+
+    for (const m of getLocalState().meals) {
+      if (!userId || m.user_id === userId) add(m.meal_time, m.calories);
+    }
+    return byDay;
+  },
+
   async addMeal(meal: Omit<Meal, 'id'>, items: Omit<MealItem, 'id' | 'meal_id'>[]): Promise<Meal> {
     const isRemoteUser = isSupabaseConfigured() && meal.user_id && meal.user_id !== DEMO_USER_ID;
 

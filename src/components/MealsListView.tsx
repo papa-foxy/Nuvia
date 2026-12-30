@@ -115,9 +115,9 @@ export function MealsListView({ onOpenAddMeal, refreshKey, onMealsChanged, onOpe
 
   // Macro totals of the meals on screen (same filter as the calories above).
   const macros = [
-    { key: 'protein', label: 'Protein', grams: filtered.reduce((a, m) => a + (Number(m.protein_g) || 0), 0), perGram: 4, dot: 'bg-protein', tint: 'bg-protein/15' },
-    { key: 'carbs', label: 'Carbs', grams: filtered.reduce((a, m) => a + (Number(m.carbs_g) || 0), 0), perGram: 4, dot: 'bg-carbs', tint: 'bg-carbs/15' },
-    { key: 'fat', label: 'Fat', grams: filtered.reduce((a, m) => a + (Number(m.fat_g) || 0), 0), perGram: 9, dot: 'bg-fat', tint: 'bg-fat/15' },
+    { key: 'protein', label: 'Protein', grams: filtered.reduce((a, m) => a + (Number(m.protein_g) || 0), 0), perGram: 4, dot: 'bg-protein' },
+    { key: 'carbs', label: 'Carbs', grams: filtered.reduce((a, m) => a + (Number(m.carbs_g) || 0), 0), perGram: 4, dot: 'bg-carbs' },
+    { key: 'fat', label: 'Fat', grams: filtered.reduce((a, m) => a + (Number(m.fat_g) || 0), 0), perGram: 9, dot: 'bg-fat' },
   ];
   const hasMacros = macros.some((m) => m.grams > 0);
   const filterLabel = MEAL_TABS.find((t) => t.value === filterType)?.label ?? 'All';
@@ -132,7 +132,7 @@ export function MealsListView({ onOpenAddMeal, refreshKey, onMealsChanged, onOpe
     <div className="flex-1 flex flex-col pb-24 px-5 pt-4 w-full max-w-md mx-auto space-y-4">
       {/* Header (same as the other tabs), date picker on its own row */}
       <div className="-mx-5">
-        <ScreenHeader eyebrow="Meals & calories" title="Nutrition" onOpenProfile={onOpenProfile} />
+        <ScreenHeader title="Nutrition" onOpenProfile={onOpenProfile} />
       </div>
       <DateFilterBar selectedDate={selectedDate} onDateChange={setSelectedDate} />
 
@@ -156,7 +156,7 @@ export function MealsListView({ onOpenAddMeal, refreshKey, onMealsChanged, onOpe
             )}
           </div>
           {!isInitialLoading && (
-            <span className="shrink-0 h-7 px-2.5 rounded-full bg-calories/20 text-calories-ink text-xs font-bold flex items-center tabular-nums">
+            <span className="shrink-0 text-muted text-xs font-semibold flex items-center tabular-nums">
               {filtered.length} {filtered.length === 1 ? 'meal' : 'meals'}
             </span>
           )}
@@ -173,7 +173,7 @@ export function MealsListView({ onOpenAddMeal, refreshKey, onMealsChanged, onOpe
 
         <div className="mt-3 grid grid-cols-3 gap-2">
           {macros.map((m) => (
-            <div key={m.key} className={`rounded-2xl p-3 min-w-0 ${m.tint}`}>
+            <div key={m.key} className="min-w-0">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold text-fg-soft">
                 <span className={`w-2 h-2 rounded-full shrink-0 ${m.dot}`} aria-hidden="true" />
                 {m.label}
@@ -248,7 +248,7 @@ export function MealsListView({ onOpenAddMeal, refreshKey, onMealsChanged, onOpe
                 className="p-3 flex gap-3 w-full cursor-pointer transition-transform active:scale-[0.98]"
               >
                 {/* Photo */}
-                <div className="relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden bg-calories/15">
+                <div className="relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden bg-elevated">
                   {meal.image_url ? (
                     <img
                       src={meal.image_url}
@@ -256,7 +256,7 @@ export function MealsListView({ onOpenAddMeal, refreshKey, onMealsChanged, onOpe
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-calories-ink">
+                    <div className="w-full h-full flex items-center justify-center text-muted">
                       <Utensils className="w-7 h-7" aria-hidden="true" />
                     </div>
                   )}
@@ -341,7 +341,7 @@ export function MealsListView({ onOpenAddMeal, refreshKey, onMealsChanged, onOpe
       {moveNotice && (
         <div
           role="status"
-          className="glass fixed left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-[var(--radius-card)] text-fg pl-4 pr-1.5 py-1.5 flex items-center justify-between gap-2 animate-fadeIn"
+          className="floating fixed left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-2rem)] max-w-sm rounded-[var(--radius-card)] text-fg pl-4 pr-1.5 py-1.5 flex items-center justify-between gap-2 animate-fadeIn"
           style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 12px)' }}
         >
           <span className="flex items-center gap-2 text-sm font-semibold min-w-0">

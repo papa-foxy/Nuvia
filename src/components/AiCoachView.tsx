@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Beef, Dumbbell, Send, Sparkles, Utensils } from 'lucide-react';
+import { Beef, Dumbbell, Lightbulb, Send, Utensils } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { DataService, getLocalDateString } from '@/lib/data-service';
 import { AiService, CoachAdviceResult } from '@/lib/ai-service';
@@ -12,11 +12,11 @@ import { ScreenHeader } from './ScreenHeader';
 import { Card, EmptyState, Skeleton } from '@/components/ui';
 
 const CATEGORY_STYLE = {
-  Nutrition: { icon: Utensils, tone: 'bg-calories/20 text-calories-ink' },
-  Protein: { icon: Beef, tone: 'bg-protein/20 text-protein-ink' },
-  Exercise: { icon: Dumbbell, tone: 'bg-activity/20 text-activity-ink' },
+  Nutrition: { icon: Utensils, tone: 'text-muted' },
+  Protein: { icon: Beef, tone: 'text-muted' },
+  Exercise: { icon: Dumbbell, tone: 'text-muted' },
 };
-const OTHER_CATEGORY = { icon: Sparkles, tone: 'bg-info/20 text-blue-ink' };
+const OTHER_CATEGORY = { icon: Lightbulb, tone: 'text-muted' };
 
 export function AiCoachView() {
   const { user, profile, goals } = useAuth();
@@ -169,13 +169,13 @@ export function AiCoachView() {
   return (
     <div className="flex-1 flex flex-col pb-20 px-5 pt-4 w-full max-w-md mx-auto space-y-6">
       <div className="-mx-5">
-        <ScreenHeader eyebrow="Your AI coach" title="Coach" />
+        <ScreenHeader title="Coach" />
       </div>
 
       {/* Today's insights */}
       <section className="space-y-2.5" aria-labelledby="coach-today">
         <h2 id="coach-today" className="px-1 text-sm font-bold text-fg">
-          Today&apos;s analysis
+          Today
         </h2>
 
         {loadingAdvice ? (
@@ -196,9 +196,7 @@ export function AiCoachView() {
               const { icon: Icon, tone } = CATEGORY_STYLE[item.category] ?? OTHER_CATEGORY;
               return (
                 <div key={idx} className="p-4 flex items-start gap-3">
-                  <span className={`w-10 h-10 shrink-0 rounded-full flex items-center justify-center ${tone}`} aria-hidden="true">
-                    <Icon className="w-5 h-5" />
-                  </span>
+                  <Icon className={`w-5 h-5 mt-0.5 shrink-0 ${tone}`} aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
                       <h3 className="text-sm font-bold text-fg">{item.category}</h3>
@@ -214,7 +212,7 @@ export function AiCoachView() {
           <Card as="div">
             <EmptyState
               compact
-              icon={Sparkles}
+              icon={Lightbulb}
               title="No analysis yet"
               body="Log a meal or a workout, or ask Nuvia a question below."
             />
@@ -230,7 +228,7 @@ export function AiCoachView() {
 
         <form
           onSubmit={(e) => handleAsk(e)}
-          className="flex items-center gap-2 p-1.5 pl-4 rounded-full bg-card border border-line soft-card focus-within:border-accent transition-colors"
+          className="flex items-center gap-2 p-1.5 pl-4 rounded-[var(--radius-control)] bg-card border border-line focus-within:border-accent transition-colors"
         >
           <input
             type="text"
@@ -244,7 +242,7 @@ export function AiCoachView() {
             type="submit"
             disabled={!query.trim() || answering}
             aria-label="Send"
-            className="w-11 h-11 shrink-0 rounded-full bg-accent hover:bg-accent-hover disabled:bg-elevated disabled:text-subtle text-on-accent flex items-center justify-center transition active:scale-[0.98] cursor-pointer disabled:cursor-default"
+            className="w-11 h-11 shrink-0 rounded-[10px] bg-accent hover:bg-accent-hover disabled:bg-elevated disabled:text-subtle text-on-accent flex items-center justify-center transition active:scale-[0.98] cursor-pointer disabled:cursor-default"
           >
             <Send className="w-4 h-4" />
           </button>
@@ -266,7 +264,7 @@ export function AiCoachView() {
                 setQuery(prompt);
                 handleAsk(undefined, prompt);
               }}
-              className="shrink-0 h-10 px-4 whitespace-nowrap rounded-full bg-info/15 hover:bg-info/25 text-xs font-semibold text-blue-ink transition-colors cursor-pointer"
+              className="shrink-0 h-10 px-4 whitespace-nowrap rounded-full border border-line bg-card hover:bg-elevated text-xs font-semibold text-fg-soft transition-colors cursor-pointer"
             >
               {prompt}
             </button>
@@ -276,7 +274,6 @@ export function AiCoachView() {
         {/* Nuvia Response */}
         {answering && (
           <Card as="div" role="status" className="p-4 flex items-center gap-3 text-[13px] text-muted">
-            <Sparkles className="w-5 h-5 shrink-0 text-blue-ink animate-pulse" aria-hidden="true" />
             Looking at your training plan and recovery…
           </Card>
         )}
@@ -284,9 +281,6 @@ export function AiCoachView() {
         {answer && !answering && (
           <Card as="div" className="p-4 space-y-4">
             <div className="flex items-start gap-3">
-              <span className="w-10 h-10 shrink-0 rounded-full bg-info/20 text-blue-ink flex items-center justify-center" aria-hidden="true">
-                <Sparkles className="w-5 h-5" />
-              </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-bold text-fg">Nuvia</p>
                 <p className="mt-1 text-sm text-fg-soft leading-relaxed break-words">{answer}</p>

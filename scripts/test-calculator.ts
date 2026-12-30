@@ -8,6 +8,8 @@ import {
   getMissingProfileFields,
   describeMissingFields,
   getStoredWeeklyPace,
+  goalUsesPace,
+  getActivePlan,
   storeWeeklyPace,
   cleanDietaryPreference,
   isSavedTargetOutOfDate,
@@ -141,7 +143,6 @@ test('missing or zero pace falls back to 0.5 kg/wk', () => {
 
 test('fixed-adjustment goals', () => {
   assert.equal(calculateTargets({ ...A, goal: 'maintain_weight' }).adjustment, 0);
-  assert.equal(calculateTargets({ ...A, goal: 'recomposition' }).adjustment, -200);
   assert.equal(calculateTargets({ ...A, goal: 'build_muscle' }).adjustment, 250);
   // pace does not change them
   assert.equal(calculateTargets({ ...A, goal: 'build_muscle', weekly_pace_kg: 1 }).adjustment, 250);
@@ -213,6 +214,18 @@ test('macros add up to the calorie target, protein and fat stay in bounds', () =
               assert.ok(r.fat_target >= Math.round(refWeight * MIN_FAT_G_PER_KG), `fat floor ${label}`);
               assert.ok(r.fat_target * 9 >= r.calorie_target * 0.25 - 5, `fat share ${label}`);
             }
+});
+
+test('lose fat & build muscle follows the pace the user chose', () => {
+  assert.equal(calculateTargets({ ...A, goal: 'recomposition', weekly_pace_kg: 0.5 }).adjustment, -550);
+  assert.equal(calculateTargets({ ...A, goal: 'recomposition', weekly_pace_kg: 0.25 }).adjustment, -275);
+  assert.equal(calculateTargets({ ...A, goal: 'recomposition', weekly_pace_kg: undefined }).expected_pace_kg, 0.5);
+  // the safety limits still apply
+  const fast = calculateTargets({ ...D, goal: 'recomposition', weekly_pace_kg: 1 });
+  assert.notEqual(fast.limited_by, 'none');
+  assert.ok(fast.calorie_target >= fast.min_calories);
+  assert.ok(goalUsesPace('recomposition') && goalUsesPace('lose_weight') && goalUsesPace('gain_weight'));
+  assert.ok(!goalUsesPace('build_muscle') && !goalUsesPace('maintain_weight') && !goalUsesPace(null));
 });
 
 test('protein has no cliff: it never drops when calories rise', () => {
@@ -333,6 +346,19 @@ test('old "pace:x" tag in dietary_preference is still read but hidden', () => {
   assert.equal(cleanDietaryPreference(' Halal '), 'Halal');
   assert.equal(cleanDietaryPreference(''), null);
   assert.equal(cleanDietaryPreference(null), null);
+});
+
+test('active plan describes the saved target, not the suggested one', () => {
+  const calc = calculateTargets(A); // 2116 kcal, 0.5 kg/week
+  const row = (kcal: number, r = calc) => ({ id: 'g', user_id: 'u', calorie_target: kcal, protein_target: r.protein_target, carbohydrate_target: r.carbohydrate_target, fat_target: r.fat_target, exercise_minutes_target: 45, target_weight_kg: 70 });
+  assert.deepEqual(getActivePlan(row(2116), calc), { calorieTarget: 2116, direction: -1, paceKg: 0.5, outOfDate: false });
+  // an older target with a 200 kcal cut
+  assert.deepEqual(getActivePlan(row(2466), calc), { calorieTarget: 2466, direction: -1, paceKg: 0.18, outOfDate: true });
+  // a check-in correction moves the calories but not the planned pace
+  const corrected = calculateTargets({ ...A, calorie_adjustment_kcal: -150 });
+  assert.deepEqual(getActivePlan(row(1966, corrected), corrected, -150), { calorieTarget: 1966, direction: -1, paceKg: 0.5, outOfDate: false });
+  assert.equal(getActivePlan(null, calculateTargets({ ...A, goal: 'maintain_weight' })).direction, 0);
+  assert.equal(getActivePlan(null, calculateTargets({ ...A, goal: 'build_muscle' })).direction, 1);
 });
 
 // ── Saved goals vs recalculated ──────────────────────────────────────────────

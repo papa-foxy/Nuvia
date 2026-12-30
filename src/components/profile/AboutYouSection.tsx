@@ -4,7 +4,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Check,
   RefreshCw,
-  Sparkles,
   Pencil,
   CheckCircle2,
   AlertCircle,
@@ -342,14 +341,14 @@ export function AboutYouSection({
 
       <div className="ios-card p-4 space-y-4">
         {/* Body details */}
-        <dl className="grid grid-cols-2 gap-2">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
           {[
             { label: 'Height', value: profile?.height_cm ? `${profile.height_cm} cm` : 'Not set' },
             { label: 'Weight', value: profile?.weight_kg ? `${profile.weight_kg} kg` : 'Not set' },
             { label: 'Age', value: savedAge != null ? `${savedAge} years` : 'Not set' },
             { label: 'Sex', value: profile?.sex || 'Not set' },
           ].map((d) => (
-            <div key={d.label} className="rounded-2xl bg-elevated px-3.5 py-3">
+            <div key={d.label}>
               <dt className="text-[11px] font-semibold text-muted">{d.label}</dt>
               <dd className="mt-0.5 text-[15px] font-bold text-fg tabular-nums first-letter:uppercase">{d.value}</dd>
             </div>
@@ -405,7 +404,7 @@ export function AboutYouSection({
               <ArrowRight className="w-5 h-5 text-subtle shrink-0" aria-hidden="true" />
 
               <div className="flex flex-col items-center min-w-0">
-                <div className="w-20 h-28 rounded-2xl bg-accent/20 p-1.5 flex items-center justify-center">
+                <div className="w-20 h-28 rounded-2xl bg-elevated p-1.5 flex items-center justify-center">
                   <PhysiqueIllustration sex={profile?.sex || 'male'} type={desiredType} className="w-full h-full" selected />
                 </div>
                 <span className="text-xs text-muted mt-2">Goal</span>
@@ -437,7 +436,6 @@ export function AboutYouSection({
               onClick={onReplayOnboarding}
               className="w-full h-11 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-sm font-semibold text-fg transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Sparkles className="w-4 h-4 text-blue-ink" />
               <span>Go through setup again</span>
             </button>
           </div>
@@ -628,7 +626,7 @@ export function AboutYouSection({
                 <PhysiqueIllustration sex={sex || 'male'} type={currentPhysique} className="w-full h-full" />
               </div>
               <ArrowRight className="w-5 h-5 text-subtle" aria-hidden="true" />
-              <div className="w-20 h-28 rounded-2xl bg-accent/20 p-1.5 flex items-center justify-center">
+              <div className="w-20 h-28 rounded-2xl bg-elevated p-1.5 flex items-center justify-center">
                 <PhysiqueIllustration sex={sex || 'male'} type={desiredPhysique} className="w-full h-full" selected />
               </div>
             </div>
@@ -711,11 +709,11 @@ export function AboutYouSection({
             {/* Macros */}
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: 'Protein', value: calculatedPreview.protein_target, dot: 'bg-protein', tint: 'bg-protein/20' },
-                { label: 'Carbs', value: calculatedPreview.carbohydrate_target, dot: 'bg-carbs', tint: 'bg-carbs/20' },
-                { label: 'Fat', value: calculatedPreview.fat_target, dot: 'bg-fat', tint: 'bg-fat/25' },
+                { label: 'Protein', value: calculatedPreview.protein_target, dot: 'bg-protein' },
+                { label: 'Carbs', value: calculatedPreview.carbohydrate_target, dot: 'bg-carbs' },
+                { label: 'Fat', value: calculatedPreview.fat_target, dot: 'bg-fat' },
               ].map((m) => (
-                <div key={m.label} className={`p-3 rounded-2xl ${m.tint}`}>
+                <div key={m.label}>
                   <span className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
                     <span className={`w-2 h-2 rounded-full ${m.dot}`} aria-hidden="true" />
                     {m.label}

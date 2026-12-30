@@ -115,7 +115,7 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
                       {dayKcal > 0 ? `${Math.round((grp.kcal / dayKcal) * 100)}% of today` : ''} · {g(grp.protein)} protein
                     </p>
                   </div>
-                  <p className="h-7 px-2.5 rounded-full bg-calories/20 text-calories-ink text-xs font-bold flex items-center tabular-nums shrink-0">
+                  <p className="text-muted text-xs font-semibold flex items-center tabular-nums shrink-0">
                     {kcal(grp.kcal)}
                   </p>
                 </div>
@@ -138,7 +138,7 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
                             <img src={m.image_url} alt="" className="w-12 h-12 rounded-xl object-cover shrink-0" />
                           ) : (
                             <span
-                              className="w-12 h-12 rounded-xl bg-calories/15 text-calories-ink flex items-center justify-center shrink-0"
+                              className="w-6 h-6 shrink-0 flex items-center justify-center text-muted"
                               aria-hidden="true"
                             >
                               <Utensils className="w-5 h-5" />
@@ -231,7 +231,7 @@ export function DayItemsSummary({ meals, exercises }: { meals: Meal[]; exercises
               {exercises.map((e) => (
                 <li key={e.id} className="px-4 py-3 flex items-center gap-3">
                   <span
-                    className="w-10 h-10 rounded-xl bg-activity/20 text-activity-ink flex items-center justify-center shrink-0"
+                    className="w-6 h-6 shrink-0 flex items-center justify-center text-muted"
                     aria-hidden="true"
                   >
                     <Dumbbell className="w-5 h-5" />

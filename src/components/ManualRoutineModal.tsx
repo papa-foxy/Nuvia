@@ -180,10 +180,10 @@ export function ManualRoutineModal({
     <>
     {/* Same placement as the shared bottom sheet: above the nav, below the status bar. */}
     <div
-      className="fixed inset-x-0 top-0 z-[45] bg-black/40 backdrop-blur-sm flex items-end justify-center animate-fadeIn"
+      className="fixed inset-x-0 top-0 z-[45] bg-black/40 flex items-end justify-center animate-fadeIn"
       style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
     >
-      <div className="w-full max-w-lg bg-card border-t border-x border-line/60 rounded-t-[28px] p-5 shadow-2xl animate-slideUp max-h-[var(--sheet-max-h)] flex flex-col">
+      <div className="w-full max-w-lg bg-card border-t border-x border-line/60 rounded-t-[20px] p-5 animate-slideUp max-h-[var(--sheet-max-h)] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-2 shrink-0">
           <div>
@@ -367,10 +367,10 @@ export function ManualRoutineModal({
     {/* ── Exercise Picker Drawer ── */}
     {showPicker && (
       <div
-        className="fixed inset-x-0 top-0 z-[46] bg-black/40 backdrop-blur-sm flex items-end justify-center animate-fadeIn"
+        className="fixed inset-x-0 top-0 z-[46] bg-black/40 flex items-end justify-center animate-fadeIn"
         style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px))' }}
       >
-        <div className="w-full max-w-lg bg-card border-t border-x border-line/60 rounded-t-[28px] p-5 shadow-2xl max-h-[var(--sheet-max-h)] flex flex-col animate-slideUp">
+        <div className="w-full max-w-lg bg-card border-t border-x border-line/60 rounded-t-[20px] p-5 max-h-[var(--sheet-max-h)] flex flex-col animate-slideUp">
           <div className="flex items-center justify-between gap-3 shrink-0">
             <h4 className="text-lg font-bold text-fg tracking-tight">Add exercise</h4>
             <button

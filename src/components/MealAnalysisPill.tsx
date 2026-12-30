@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { AlertCircle, ChevronRight, RefreshCw, Sparkles, X } from 'lucide-react';
+import { AlertCircle, ChevronRight, RefreshCw, Utensils, X } from 'lucide-react';
 import { MealAnalysisRunner, useMealAnalysis } from '@/lib/meal-analysis-runner';
 
 /**
@@ -30,9 +30,9 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
   const thumb = analysis.image ? (
     <img src={analysis.image} alt="" className="w-11 h-11 rounded-2xl object-cover shrink-0" />
   ) : (
-    <div className="w-11 h-11 rounded-2xl bg-info/25 text-blue-ink flex items-center justify-center shrink-0">
-      <Sparkles className="w-5 h-5" />
-    </div>
+    <span className="w-11 h-11 rounded-[10px] bg-elevated text-muted flex items-center justify-center shrink-0" aria-hidden="true">
+      <Utensils className="w-5 h-5" />
+    </span>
   );
 
   return (
@@ -43,7 +43,7 @@ export function MealAnalysisPill({ hidden, onReview }: { hidden: boolean; onRevi
       <div
         role="status"
         aria-live="polite"
-        className="glass pointer-events-auto w-full max-w-sm flex items-center gap-3 p-2 rounded-[var(--radius-card)] animate-slideUp"
+        className="floating pointer-events-auto w-full max-w-sm flex items-center gap-3 p-2 rounded-[var(--radius-card)] animate-slideUp"
       >
         {thumb}
         {analysis.status === 'analyzing' && (

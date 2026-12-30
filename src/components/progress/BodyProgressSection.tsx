@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { Check, ChevronRight, Plus, Scale, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Plus, Scale, Trash2, X } from 'lucide-react';
 import { Card, SectionHeader } from '@/components/ui';
 import { NuviaBottomSheet } from '@/components/NuviaBottomSheet';
 import { DataService, getLocalDateString } from '@/lib/data-service';
@@ -27,11 +27,11 @@ interface Props {
 }
 
 const STATUS_STYLE: Record<ProgressReport['status'], { label: string; className: string }> = {
-  on_track: { label: 'On track', className: 'bg-success/25 text-activity-ink' },
-  slower: { label: 'Slower than planned', className: 'bg-warn/25 text-orange-ink' },
-  faster: { label: 'Faster than planned', className: 'bg-warn/25 text-orange-ink' },
-  wrong_way: { label: 'Off track', className: 'bg-danger/20 text-red-ink' },
-  drifting: { label: 'Drifting', className: 'bg-warn/25 text-orange-ink' },
+  on_track: { label: 'On track', className: 'text-activity-ink' },
+  slower: { label: 'Slower than planned', className: 'text-orange-ink' },
+  faster: { label: 'Faster than planned', className: 'text-orange-ink' },
+  wrong_way: { label: 'Off track', className: 'text-red-ink' },
+  drifting: { label: 'Drifting', className: 'text-orange-ink' },
   not_enough_data: { label: 'Building trend', className: 'bg-elevated text-muted' },
 };
 
@@ -232,7 +232,7 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
             )}
           </div>
           {target ? (
-            <div className="rounded-2xl bg-info/15 px-3.5 py-2.5 text-right shrink-0">
+            <div className="text-right shrink-0">
               <p className="text-xs font-semibold text-muted">Goal</p>
               <p className="mt-0.5 text-base font-extrabold tabular-nums text-fg">{target} kg</p>
               {report?.projectedGoalDate && report.weeksToGoal !== null && report.weeksToGoal > 0 && (
@@ -277,7 +277,6 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
             <ul className="space-y-2">
               {review.tips.map((t) => (
                 <li key={t} className="flex gap-2 text-[13px] leading-relaxed text-muted">
-                  <Sparkles className="w-4 h-4 text-blue-ink shrink-0 mt-0.5" aria-hidden="true" />
                   {t}
                 </li>
               ))}
@@ -376,7 +375,7 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-2xl bg-elevated px-3.5 py-3">
+    <div>
       <p className="text-[11px] font-semibold text-muted">{label}</p>
       <p className="mt-0.5 text-[15px] font-extrabold text-fg tabular-nums">{value}</p>
       {hint && <p className="text-[11px] text-muted">{hint}</p>}

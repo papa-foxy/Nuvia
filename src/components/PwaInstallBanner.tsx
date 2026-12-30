@@ -64,9 +64,9 @@ export function PwaInstallBanner() {
 
   return (
     <div className="w-full px-4 pt-3 pb-1">
-      <div className="bg-card border border-line/60 soft-card rounded-2xl p-3 flex items-center justify-between gap-2 text-fg">
+      <div className="bg-card border border-line/60 rounded-2xl p-3 flex items-center justify-between gap-2 text-fg">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-accent/20 text-green-ink flex items-center justify-center shrink-0">
+          <div className="w-6 h-6 shrink-0 flex items-center justify-center text-muted">
             {isIOS ? <Share className="w-4 h-4" /> : <Download className="w-4 h-4" />}
           </div>
           <div className="min-w-0">
