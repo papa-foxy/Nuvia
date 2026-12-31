@@ -15,13 +15,16 @@ interface ExerciseReplaceModalProps {
 
 const CATEGORIES = ['All', 'Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Abs', 'Legs', 'Full Body'];
 
-export function ExerciseReplaceModal({
+export function ExerciseReplaceModal({ exercise, isOpen, ...rest }: ExerciseReplaceModalProps) {
+  // Mounted only while open, so the search starts at this exercise's muscle each time.
+  return isOpen && exercise ? <ReplaceSheet exercise={exercise} {...rest} /> : null;
+}
+
+function ReplaceSheet({
   exercise,
-  isOpen,
   onClose,
   onReplace,
-}: ExerciseReplaceModalProps) {
-  if (!isOpen || !exercise) return null;
+}: Pick<ExerciseReplaceModalProps, 'onClose' | 'onReplace'> & { exercise: RoutineExercise }) {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState(

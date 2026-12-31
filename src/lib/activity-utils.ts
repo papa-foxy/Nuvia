@@ -1,4 +1,5 @@
 import { ExerciseLog } from '@/types/database';
+import { workoutCompletion } from './workout-log';
 
 /**
  * Strips routine scheduling days and cleans the display title.
@@ -89,20 +90,14 @@ export function getActivityDisplayData(log: ExerciseLog): ActivityDisplayData {
   let movementsSummary: string | undefined;
 
   const analysis = log.ai_analysis;
-  if (isRoutine && analysis) {
-    const executed = Number(analysis.executed_count);
-    const total = Number(analysis.total_exercises);
-
-    if (!isNaN(executed) && !isNaN(total) && total > 0) {
-      movementsSummary = `${executed} / ${total} movements`;
-      if (executed < total) {
-        isPartial = true;
-        statusLabel = 'Partial workout';
-      } else {
-        isPartial = false;
-        statusLabel = 'Completed';
-      }
-    }
+  const completion = isRoutine && analysis ? workoutCompletion(log) : null;
+  if (completion) {
+    movementsSummary =
+      completion.totalSets !== undefined
+        ? `${completion.doneSets} of ${completion.totalSets} sets`
+        : `${completion.doneExercises} / ${completion.totalExercises} movements`;
+    isPartial = completion.isPartial;
+    statusLabel = isPartial ? 'Partial workout' : 'Completed';
   }
 
   // Fallback check on description if ai_analysis didn't have numbers
@@ -146,7 +141,7 @@ export function getActivityDisplayData(log: ExerciseLog): ActivityDisplayData {
   const sourceLabel =
     log.ai_analysis?.import_source === 'screenshot'
       ? 'From a screenshot'
-      : log.source === 'routine'
+      : isRoutine
       ? 'Routine Session'
       : log.source === 'photo'
       ? 'Camera AI Scan'

@@ -171,7 +171,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ]);
           if (cancelled) return;
 
-          if (sessionResult === TIMEOUT) {
+          // Opened without a connection, an old session can't be renewed yet. That
+          // is not a sign-out: keep the user in, with what is on the phone.
+          const unreachable =
+            sessionResult !== TIMEOUT &&
+            !sessionResult.data.session &&
+            (sessionResult.error?.name === 'AuthRetryableFetchError' || navigator.onLine === false);
+
+          if (sessionResult === TIMEOUT || unreachable) {
             if (!snapshot) signedOut();
           } else if (sessionResult.data.session?.user) {
             const sessionUser = sessionResult.data.session.user;
@@ -188,13 +195,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           // Auth changes. Token refreshes (common when the app returns from
           // the background) keep the same user, so nothing is refetched.
-          const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+          const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
             if (session?.user) {
               const sameUser = session.user.id === currentUserId;
               currentUserId = session.user.id;
               applyUser(toUser(session.user));
               if (!sameUser) void loadProfileAndGoals(session.user.id);
-            } else {
+            } else if (event === 'SIGNED_OUT' || !snapshot || !(unreachable || navigator.onLine === false)) {
               signedOut();
             }
           });
@@ -457,6 +464,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const stored = localStorage.getItem('nuvia_storage');
         if (stored) {
           const parsed = JSON.parse(stored);
+          if (user) localStorage.removeItem(`nuvia_logs_copy_${user.id}`);
           if (parsed.workoutRoutines) {
             parsed.workoutRoutines = parsed.workoutRoutines.filter(
               (r: any) => r.user_id === 'demo-user-001' || !r.user_id

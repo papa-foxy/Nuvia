@@ -81,7 +81,7 @@ export interface ProgressReport {
   /** Days between the first and last check-in used. */
   spanDays: number;
   checkinsUsed: number;
-  /** Share of the last 21 days with food logged (0–1). */
+  /** Share of the last 21 days with a full day of food logged (0–1). */
   loggingRate: number;
   avgIntakeKcal: number | null;
   /** Estimated real maintenance calories, when the data supports it. */
@@ -160,11 +160,14 @@ export function assessProgress(input: ProgressInput): ProgressReport {
   const isMaintain = Math.abs(expected) < 0.1;
 
   // Logging in the last 21 days (yesterday back; today may still be in progress).
+  // A day with only a snack or one meal logged is not a full day: counting it
+  // would make the user's energy burn look lower than it is.
+  const completeDay = input.minCalories * 0.8;
   let logged = 0;
   let intakeSum = 0;
   for (let i = 1; i <= 21; i++) {
     const kcal = input.intakeByDay[fmtDate(today - i * DAY_MS)];
-    if (kcal && kcal > 300) {
+    if (kcal && kcal >= completeDay) {
       logged++;
       intakeSum += kcal;
     }
@@ -282,8 +285,8 @@ export function assessProgress(input: ProgressInput): ProgressReport {
     recs.push({
       id: 'logging',
       kind: 'logging',
-      title: 'Log meals on most days',
-      body: `Food was logged on ${logged} of the last 21 days. Your target stays the same for now: with 2 weeks of steady logging Nuvia can tell whether the plan or the logging needs to change.`,
+      title: 'Log every meal on most days',
+      body: `A full day of food was logged on ${logged} of the last 21 days. Your target stays the same for now: with 2 weeks of steady logging Nuvia can tell whether the plan or the logging needs to change.`,
     });
   }
 

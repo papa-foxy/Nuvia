@@ -21,6 +21,7 @@ import {
 } from '@/lib/calculator';
 import { NuviaBottomSheet } from '../NuviaBottomSheet';
 import { FitnessContextService } from '@/lib/fitness-context-service';
+import { saveProblem } from '@/lib/save-messages';
 import { PhysiqueIllustration } from '../physique/PhysiqueIllustration';
 
 interface AboutYouSectionProps {
@@ -44,6 +45,7 @@ export function AboutYouSection({
   const isEditing = isEditingProp !== undefined ? isEditingProp : internalIsEditing;
 
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error';
@@ -148,7 +150,8 @@ export function AboutYouSection({
       const currentGoal = await DataService.getGoals(profile?.id);
 
       // 2. Same calculation as every other screen, from the saved profile and pace
-      const ctx = getUserCalculationContext(profile, currentGoal);
+      const liveProfile = profile?.id ? await DataService.getProfile(profile.id) : profile;
+      const ctx = getUserCalculationContext(liveProfile ?? profile, currentGoal);
       if (ctx.missing_fields.length > 0) {
         setStatusBanner({
           type: 'error',
@@ -157,21 +160,15 @@ export function AboutYouSection({
         return;
       }
       const calculated = calculateTargets(ctx);
-      const targetWeight = ctx.target_weight_kg ?? null;
 
-      // 3. Persist new goal record
-      const updatedGoal: Goal = {
-        id: currentGoal?.id || `goal-${Date.now()}`,
-        user_id: profile?.id || DataService.getDemoUserId(),
+      // 3. Only the targets change; the target weight stays as it is
+      await DataService.updateGoals(profile?.id || DataService.getDemoUserId(), {
         calorie_target: calculated.calorie_target,
         protein_target: calculated.protein_target,
         carbohydrate_target: calculated.carbohydrate_target,
         fat_target: calculated.fat_target,
         exercise_minutes_target: calculated.exercise_minutes_target,
-        target_weight_kg: targetWeight,
-      };
-
-      await DataService.saveGoals(updatedGoal);
+      });
 
       // 4. Update parent cached state and views
       await onProfileUpdated();
@@ -198,11 +195,11 @@ export function AboutYouSection({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSaveError(null);
 
     try {
-      const updatedProfile: Profile = {
-        ...(profile || ({} as Profile)),
-        id: profile?.id || 'demo-profile',
+      const profileId = profile?.id || DataService.getDemoUserId();
+      const form: Partial<Profile> = {
         name: name.trim() || profile?.name || null,
         avatar_url: avatarUrl.trim() || profile?.avatar_url || null,
         date_of_birth: dob || profile?.date_of_birth || null,
@@ -213,8 +210,13 @@ export function AboutYouSection({
         goal: goal || profile?.goal || null,
         dietary_preference: cleanDietaryPreference(dietaryPreference),
       };
-
-      await DataService.saveProfile(updatedProfile);
+      // Send only the fields that were edited here. The rest of this phone's copy
+      // may be older than what the account has.
+      const before: Partial<Profile> = { ...profile, dietary_preference: cleanDietaryPreference(profile?.dietary_preference) };
+      const changes = Object.fromEntries(
+        Object.entries(form).filter(([k, v]) => String(v ?? '') !== String(before[k as keyof Profile] ?? '')),
+      ) as Partial<Profile>;
+      if (Object.keys(changes).length > 0) await DataService.updateProfile(profileId, changes);
 
       // Save updated visual physique preferences
       FitnessContextService.saveStoredPreferences(
@@ -249,24 +251,26 @@ export function AboutYouSection({
       );
 
       // Update targets if requested (never from incomplete details)
-      if (syncTargets && previewContext.missing_fields.length === 0) {
-        const newGoal: Goal = {
-          id: `goal-${Date.now()}`,
-          user_id: profile?.id || DataService.getDemoUserId(),
-          calorie_target: calculatedPreview.calorie_target,
-          protein_target: calculatedPreview.protein_target,
-          carbohydrate_target: calculatedPreview.carbohydrate_target,
-          fat_target: calculatedPreview.fat_target,
-          exercise_minutes_target: calculatedPreview.exercise_minutes_target,
-          target_weight_kg: previewContext.target_weight_kg ?? null,
-        };
-        await DataService.saveGoals(newGoal);
+      const affectsTargets = ['date_of_birth', 'sex', 'height_cm', 'weight_kg', 'activity_level', 'goal'].some((k) => k in changes);
+      if (syncTargets && affectsTargets) {
+        const live = getUserCalculationContext(await DataService.getProfile(profileId), await DataService.getGoals(profileId));
+        if (live.missing_fields.length === 0) {
+          const next = calculateTargets(live);
+          await DataService.updateGoals(profileId, {
+            calorie_target: next.calorie_target,
+            protein_target: next.protein_target,
+            carbohydrate_target: next.carbohydrate_target,
+            fat_target: next.fat_target,
+            exercise_minutes_target: next.exercise_minutes_target,
+          });
+        }
       }
 
       await onProfileUpdated();
       closeEditModal();
     } catch (err) {
       console.error('Error updating profile:', err);
+      setSaveError(saveProblem(err, 'Your changes weren’t saved'));
     } finally {
       setSaving(false);
     }
@@ -738,6 +742,12 @@ export function AboutYouSection({
           </div>
 
           {/* Actions */}
+          {saveError && (
+            <p role="alert" className="p-3.5 rounded-2xl bg-danger/20 text-red-ink text-[13px] font-medium">
+              {saveError}
+            </p>
+          )}
+
           <div className="pt-2 flex gap-2">
             <button
               type="button"
@@ -752,7 +762,7 @@ export function AboutYouSection({
               className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
             >
               <Check className="w-4 h-4" />
-              <span>{saving ? 'Saving…' : 'Save changes'}</span>
+              <span>{saving ? 'Saving…' : saveError ? 'Try again' : 'Save changes'}</span>
             </button>
           </div>
         </form>

@@ -39,6 +39,7 @@ export function NuviaNextActionCard({
   onRefresh,
 }: NuviaNextActionCardProps) {
   const [loading, setLoading] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [undoAdaptationId, setUndoAdaptationId] = useState<string | null>(null);
 
   const handleApplyReschedule = async (
@@ -47,6 +48,7 @@ export function NuviaNextActionCard({
     actionType: 'move_workout' | 'cancel_workout'
   ) => {
     setLoading(true);
+    setProblem(null);
     try {
       if (onAcceptProposal) {
         await onAcceptProposal(proposal, {
@@ -78,6 +80,7 @@ export function NuviaNextActionCard({
       }
     } catch (err) {
       console.error('Failed to apply reschedule:', err);
+      setProblem('Your week wasn’t changed. Try again.');
     } finally {
       setLoading(false);
     }
@@ -86,6 +89,7 @@ export function NuviaNextActionCard({
   const handleUndo = async () => {
     if (!undoAdaptationId) return;
     setLoading(true);
+    setProblem(null);
     try {
       if (onUndoProposal) {
         await onUndoProposal(undoAdaptationId);
@@ -97,6 +101,7 @@ export function NuviaNextActionCard({
       onRefresh?.();
     } catch (err) {
       console.error('Failed to undo adaptation:', err);
+      setProblem('The change wasn’t undone. Try again.');
     } finally {
       setLoading(false);
     }
@@ -104,6 +109,11 @@ export function NuviaNextActionCard({
 
   return (
     <div className="space-y-2">
+      {problem && (
+        <p role="alert" className="p-3.5 rounded-2xl bg-danger/20 text-red-ink text-[13px] font-semibold">
+          {problem}
+        </p>
+      )}
       {/* ── UNDO BANNER ─────────────────────────────────────────────────── */}
       {undoAdaptationId && (
         <div className="p-3 pl-4 rounded-2xl bg-elevated flex items-center justify-between gap-2 text-[13px] font-medium text-fg animate-fadeIn">
@@ -165,16 +175,16 @@ export function NuviaNextActionCard({
           <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-orange-ink">
               <Clock className="w-3.5 h-3.5" />
-              Unfinished
+              {action.saved ? 'Partly done' : 'Unfinished'}
             </span>
             <span className="text-xs text-muted font-semibold tabular-nums">
-              {action.remainingExercises} exercises left
+              {action.remainingExercises} {action.remainingExercises === 1 ? 'exercise' : 'exercises'} left
             </span>
           </div>
 
           <div>
             <h3 className="text-xl font-extrabold text-fg tracking-tight leading-tight">
-              Continue {action.routineTitle}
+              {action.saved ? action.routineTitle : `Continue ${action.routineTitle}`}
             </h3>
             <p className="text-[13px] text-fg-soft mt-1.5 leading-relaxed">{action.reason}</p>
           </div>
@@ -190,7 +200,7 @@ export function NuviaNextActionCard({
             className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm transition-[transform,background-color] active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current" />
-            <span>Resume workout</span>
+            <span>{action.saved ? 'Open routine' : 'Resume workout'}</span>
           </button>
         </Card>
       )}

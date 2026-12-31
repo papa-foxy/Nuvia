@@ -105,7 +105,7 @@ export function generateTrainingStrategy(params: {
   // 4. Energy & Nutrition Synergy
   if (params.goal === 'recomposition') {
     points.push(
-      `Metabolic Support: Body recomposition strategy (~2.0-2.2 g/kg protein, modest -200 kcal deficit) to fuel progressive muscle protein synthesis while mobilizing adipose fat stores.`
+      `Metabolic Support: Body recomposition strategy (~2.0 g/kg protein, calorie deficit set by the weekly pace the user chose) to fuel progressive muscle protein synthesis while mobilizing adipose fat stores.`
     );
   } else if (params.goal === 'lose_weight') {
     points.push(
@@ -132,6 +132,10 @@ export function generateTrainingStrategy(params: {
   return points;
 }
 
+import { isRoutineLog, logDay } from './workout-log';
+import { parseRepTarget } from './rep-target';
+import { dumbbellsUsed, exerciseHistory, loggedDumbbells, suggestNext, totalLabel, weightLabel } from './weight-suggestion';
+
 export interface StoredFitnessPreferences {
   constraints: TrainingConstraints;
   preferences: TrainingPreferences;
@@ -150,6 +154,8 @@ export interface StoredFitnessPreferences {
   user_estimated_bf_percent?: number;
   physique_photo_url?: string;
   adaptive_plan_mode?: 'ask_first' | 'auto_adjust';
+  /** Weights of the dumbbells the user owns, one side, in kg. Missing until they answer. */
+  owned_dumbbells_kg?: number[];
 }
 
 export class FitnessContextService {
@@ -319,12 +325,13 @@ export class FitnessContextService {
       r.days && r.days.some((d) => d.toLowerCase() === currentDayName.toLowerCase())
     );
 
-    const todayLogs = allLogs.filter((l) => (l.created_at || '').startsWith(todayStr));
+    const todayLogs = allLogs.filter((l) => logDay(l) === todayStr);
     const isCompletedToday = todayRoutine
       ? todayLogs.some(
           (log) =>
-            log.source === 'routine' &&
-            log.exercise_type.toLowerCase().includes(cleanActivityTitle(todayRoutine.title).title.toLowerCase())
+            log.ai_analysis?.routine_id === todayRoutine.id ||
+            (isRoutineLog(log) &&
+              log.exercise_type.toLowerCase().includes(cleanActivityTitle(todayRoutine.title).title.toLowerCase()))
         )
       : false;
 
@@ -333,7 +340,7 @@ export class FitnessContextService {
     // 2. Recovery Analysis
     let lastWorkoutDate: string | null = null;
     let consecutiveDays = 0;
-    const pastWorkoutLogs = allLogs.filter((l) => l.source === 'routine' || l.duration_minutes >= 20);
+    const pastWorkoutLogs = allLogs.filter((l) => isRoutineLog(l) || l.duration_minutes >= 20);
 
     if (pastWorkoutLogs.length > 0) {
       lastWorkoutDate = pastWorkoutLogs[0].created_at || null;
@@ -341,6 +348,7 @@ export class FitnessContextService {
 
     // 3. Exercise Performance History Extraction (from exercise_logs.ai_analysis.actual_performance)
     const exerciseHistoryMap = new Map<string, ExercisePerformanceRecord>();
+    const usedDumbbells = loggedDumbbells(allLogs);
 
     for (const log of allLogs) {
       const performanceList = log.ai_analysis?.actual_performance as ExercisePerformance[] | undefined;
@@ -352,6 +360,20 @@ export class FitnessContextService {
             const completedSets = item.sets.filter((s) => s.completed);
             const repArray = (completedSets.length > 0 ? completedSets : item.sets).map((s) => Number(s.reps) || 0);
             const topWeight = Math.max(0, ...item.sets.map((s) => Number(s.weight_kg) || 0));
+            const hands = dumbbellsUsed(normName);
+            const unit = parseRepTarget(item.target_reps).unit;
+            const topWeightText = totalLabel(topWeight, hands) || weightLabel(topWeight, hands);
+            const next = suggestNext({
+              name: normName,
+              reps: item.target_reps || '10-15',
+              history: exerciseHistory(allLogs, normName),
+              owned: storedPrefs.owned_dumbbells_kg ?? null,
+              logged: usedDumbbells,
+            });
+            const notes = [
+              log.ai_analysis?.feeling ? `workout felt ${String(log.ai_analysis.feeling).replace('_', ' ')}` : '',
+              item.pain ? 'this exercise hurt' : '',
+            ].filter(Boolean);
 
             exerciseHistoryMap.set(key, {
               exercise_name: normName,
@@ -360,11 +382,11 @@ export class FitnessContextService {
               last_sets: item.sets.length,
               last_reps: repArray.join(', '),
               last_rep_array: repArray,
-              top_set_performance: topWeight > 0 ? `${topWeight} kg × ${repArray[0] || 10} reps` : `${repArray[0] || 10} reps (bodyweight)`,
-              suggested_next_target:
-                repArray.every((r) => r >= 15) && topWeight > 0
-                  ? `Ready to progress: increase weight (+1 to +2 kg) and reset to 10-12 reps`
-                  : `Aim for ${Math.min(15, (repArray[0] || 10) + 1)} reps with ${topWeight > 0 ? `${topWeight} kg` : 'clean form'}`,
+              top_set_performance:
+                (topWeight > 0
+                  ? `${topWeightText} × ${repArray[0] || 10} reps`
+                  : `${repArray[0] || 10} ${unit} (bodyweight)`) + (notes.length ? `; ${notes.join(', ')}` : ''),
+              suggested_next_target: next?.headline,
             });
           }
         }

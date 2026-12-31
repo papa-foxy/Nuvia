@@ -8,6 +8,7 @@
  */
 import type { ExerciseLog } from '@/types/database';
 import type { ExercisePerformance, WorkoutRoutine } from '@/types/routine';
+import { dumbbellsUsed } from './weight-suggestion';
 
 export interface WeekBucket {
   /** Monday of the week, YYYY-MM-DD (local time) */
@@ -63,7 +64,8 @@ export function logVolumeKg(log: ExerciseLog): number {
   let v = 0;
   for (const perf of performances(log)) {
     for (const s of perf.sets || []) {
-      if (s.completed && s.weight_kg && s.reps) v += s.weight_kg * s.reps;
+      // Weights are logged for one dumbbell; two are lifted when each hand holds one.
+      if (s.completed && s.weight_kg && s.reps) v += s.weight_kg * s.reps * (dumbbellsUsed(perf.name || '') || 1);
     }
   }
   return v;

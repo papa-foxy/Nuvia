@@ -14,7 +14,7 @@ registerHooks({
   resolve(specifier, context, next) {
     const base = specifier.startsWith('@/')
       ? path.join(SRC, specifier.slice(2))
-      : specifier.startsWith('.') && context.parentURL?.startsWith('file:')
+      : specifier.startsWith('.') && context.parentURL?.startsWith('file:') && !context.parentURL.includes('/node_modules/')
       ? path.resolve(path.dirname(fileURLToPath(context.parentURL)), specifier)
       : null;
     const file = base && ['', '.ts', '.tsx', '/index.ts'].map((ext) => base + ext).find((f) => fs.statSync(f, { throwIfNoEntry: false })?.isFile());

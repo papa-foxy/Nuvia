@@ -36,13 +36,17 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
   const recommended = days.find((d) => d.recommended)?.date ?? proposal.suggested_date;
   const [picked, setPicked] = useState<string>(recommended);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const pickedDay = days.find((d) => d.date === picked);
 
   const choose = async (choice: { to_date: string; action: 'move' | 'skip' }) => {
     setSaving(true);
+    setFailed(false);
     try {
       await onChoose(proposal, choice);
       setOpen(false);
+    } catch {
+      setFailed(true);
     } finally {
       setSaving(false);
     }
@@ -151,6 +155,12 @@ export function MissedSessionNotice({ proposal, onChoose }: MissedSessionNoticeP
             >
               Move to {proposal.options.find((o) => o.action === 'move')?.label.replace(/^Move to /, '') || 'suggested day'}
             </button>
+          )}
+
+          {failed && (
+            <p role="alert" className="p-3.5 rounded-2xl bg-danger/20 text-red-ink text-[13px] font-medium">
+              Your week wasn&apos;t changed. Try again.
+            </p>
           )}
 
           <button

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Check, Minus, Plus, Trash2, X } from 'lucide-react';
 import { MealAnalysisResult } from '@/lib/ai-service';
+import { mealTypeForTime } from '@/lib/meal-time';
+import { MealTypePicker } from './MealTypePicker';
 import { MealType, EntrySource, ConfidenceLevel } from '@/types/database';
 import { Card } from '@/components/ui';
 
@@ -46,7 +48,7 @@ export function MealResultModal({
   onClose,
   onAddAnother,
 }: MealResultModalProps) {
-  const [mealType, setMealType] = useState<MealType>(initialData.meal_type || 'lunch');
+  const [mealType, setMealType] = useState<MealType>(initialData.meal_type || mealTypeForTime());
   const [mealName, setMealName] = useState(initialData.meal_name || 'Logged Meal');
   // Set by the AI when it recognised one of the user's usual items.
   const matchedUsual = (initialData.assumptions || []).some((a) => /matched your usual/i.test(a));
@@ -199,6 +201,13 @@ export function MealResultModal({
               </p>
             </div>
           )}
+
+          <div>
+            <p id="meal-result-category" className="sr-only">
+              Meal
+            </p>
+            <MealTypePicker value={mealType} onChange={setMealType} labelledBy="meal-result-category" />
+          </div>
 
           {/* Meal Title */}
           <div>

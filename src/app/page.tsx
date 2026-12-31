@@ -19,6 +19,7 @@ import {
 import { getLocalDateString } from '@/lib/data-service';
 import { Flame } from 'lucide-react';
 import { FitnessContextService } from '@/lib/fitness-context-service';
+import { useBackgroundSync } from '@/lib/use-background-sync';
 import { AiService } from '@/lib/ai-service';
 import { NaturalLanguageParseResult } from '@/types/natural-language';
 
@@ -95,6 +96,17 @@ export default function HomePage() {
   const [exerciseSheetUsed, setExerciseSheetUsed] = useState(false);
   if (isAddMealOpen && !mealSheetUsed) setMealSheetUsed(true);
   if (isAddExerciseOpen && !exerciseSheetUsed) setExerciseSheetUsed(true);
+
+  // Upload what is only on this phone, and pick up plan changes made elsewhere.
+  useBackgroundSync(
+    user?.id,
+    () => {
+      for (const prefix of ['today-', 'exercise-logs:']) NuviaCache.invalidatePrefix(prefix);
+      FitnessContextService.invalidateFitnessContext(user?.id);
+      setRefreshKey((k) => k + 1);
+    },
+    refreshProfileAndGoals,
+  );
 
   // Fetch the other tabs' code once the app has settled.
   const appReady = !isLoading && !!user;

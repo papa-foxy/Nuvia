@@ -6,7 +6,9 @@ import { AiService, MealAnalysisResult } from '@/lib/ai-service';
 import { compressImage } from '@/lib/image';
 import { MealAnalysisRunner, useMealAnalysis } from '@/lib/meal-analysis-runner';
 import { MealType } from '@/types/database';
+import { detectMealType } from '@/lib/meal-time';
 import { MealResultModal } from './MealResultModal';
+import { MealTypePicker } from './MealTypePicker';
 import { SegmentedControl } from '@/components/ui';
 import { useAuth } from '@/lib/auth-context';
 import { FitnessContextService } from '@/lib/fitness-context-service';
@@ -16,7 +18,6 @@ interface AddMealModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaveMeal: (mealData: any) => Promise<void>;
-  initialMealType?: MealType;
   initialMealPrompt?: string;
   initialAnalysisResult?: MealAnalysisResult | null;
   initialContextBadge?: string;
@@ -27,7 +28,6 @@ export function AddMealModal({
   isOpen,
   onClose,
   onSaveMeal,
-  initialMealType = 'lunch',
   initialMealPrompt,
   initialAnalysisResult,
   initialContextBadge,
@@ -35,7 +35,8 @@ export function AddMealModal({
 }: AddMealModalProps) {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'photo' | 'text'>(initialMealPrompt ? 'text' : 'photo');
-  const [mealType, setMealType] = useState<MealType>(initialMealType);
+  // Null until the user taps one; until then it follows the text and the time of day.
+  const [pickedMealType, setPickedMealType] = useState<MealType | null>(null);
   const [description, setDescription] = useState(initialMealPrompt || '');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
@@ -47,6 +48,7 @@ export function AddMealModal({
   const [nlContext, setNlContext] = useState<NaturalLanguageLoggingContext | null>(null);
   const [suggestions, setSuggestions] = useState<ContextualSuggestion[]>([]);
   // Photo analysis runs in MealAnalysisRunner so it survives closing the sheet or the app.
+  const mealType = pickedMealType ?? detectMealType(description);
   const analysis = useMealAnalysis();
   const backgroundBusy = analysis.status === 'analyzing';
   const analyzing = isAnalyzing || backgroundBusy;
@@ -141,7 +143,7 @@ export function AddMealModal({
           }));
 
           setAnalysisResult({
-            meal_type: parsed.meal_data.meal_type || mealType,
+            meal_type: mealType,
             meal_name: parsed.meal_data.meal_name,
             foods: mappedFoods,
             total: parsed.meal_data.total,
@@ -173,6 +175,7 @@ export function AddMealModal({
   const resetForm = () => {
     setImagePreview(null);
     setDescription('');
+    setPickedMealType(null);
     setAnalysisResult(null);
     setErrorMsg('');
   };
@@ -238,27 +241,11 @@ export function AddMealModal({
           {/* Body */}
           <div className="px-5 py-4 overflow-y-auto overscroll-contain space-y-5">
             {/* Meal Category */}
-            <div role="group" aria-labelledby="add-meal-category">
+            <div>
               <p id="add-meal-category" className="text-sm font-bold text-fg mb-2">
                 Meal
               </p>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    aria-pressed={mealType === t}
-                    onClick={() => setMealType(t)}
-                    className={`h-10 rounded-full text-xs capitalize transition-colors cursor-pointer ${
-                      mealType === t
-                        ? 'bg-accent text-on-accent font-bold'
-                        : 'bg-elevated text-fg-soft font-semibold hover:bg-elevated-2'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
+              <MealTypePicker value={mealType} onChange={setPickedMealType} labelledBy="add-meal-category" />
             </div>
 
             {/* Photo Mode */}

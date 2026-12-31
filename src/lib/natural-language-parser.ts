@@ -5,6 +5,7 @@
  * food & activity memory lookup, and portion reasoning without LLM dependency.
  */
 
+import { detectMealType, mealTypeFromText } from '@/lib/meal-time';
 import {
   NaturalLanguageIntent,
   NaturalLanguageLoggingContext,
@@ -54,15 +55,6 @@ function dishFromText(text: string): string {
 
 function hasDish(name: string, dish: string): boolean {
   return ` ${normalizeDish(name)} `.includes(` ${normalizeDish(dish)} `);
-}
-
-/** The meal the user named in the text ("for dinner"), if any. */
-function mealSlotFromText(lower: string): MealSlot | undefined {
-  return /breakfast|sarapan|pagi/.test(lower) ? 'breakfast'
-    : /lunch|tengah hari|makan tengah/.test(lower) ? 'lunch'
-    : /dinner|makan malam|supper/.test(lower) ? 'dinner'
-    : /snack|minum petang|tea time/.test(lower) ? 'snack'
-    : undefined;
 }
 
 /**
@@ -276,13 +268,10 @@ export function parseNaturalLanguageLocally(
               return hasDish(m.name, dish) && foods.length === 1 && foods[0].food === typedFoods[0].food;
             })
           : undefined);
-      if (usual) return mealFromHistory(usual, portionScaleFromText(text), mealSlotFromText(lower));
+      if (usual) return mealFromHistory(usual, portionScaleFromText(text), mealTypeFromText(lower));
     }
 
-    const hour = new Date().getHours();
-    const mealType: MealSlot =
-      mealSlotFromText(lower) ||
-      (hour < 11 ? 'breakfast' : hour < 16 ? 'lunch' : hour < 22 ? 'dinner' : 'snack');
+    const mealType: MealSlot = detectMealType(lower);
     return {
       intent: 'meal',
       confidence: 'medium',
@@ -581,7 +570,7 @@ export function parseNaturalLanguageLocally(
   const matchedMeal = usableHistory(ctx).find(
     (m) => lower.includes(m.name.toLowerCase()) || (dish.length >= 3 && m.name.toLowerCase().includes(dish))
   );
-  if (matchedMeal) return mealFromHistory(matchedMeal, portionScale, mealSlotFromText(lower));
+  if (matchedMeal) return mealFromHistory(matchedMeal, portionScale, mealTypeFromText(lower));
 
   // Fallback: General meal parsing (e.g. fresh food name like "burger", "nasi ayam", "eggs")
   const cleanedDish = text
@@ -591,14 +580,12 @@ export function parseNaturalLanguageLocally(
 
   let estCals = 550;
   let estProt = 25;
-  let mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack' = 'lunch';
+  const mealType: MealSlot = detectMealType(lower);
 
   if (lower.includes('breakfast') || lower.includes('egg') || lower.includes('toast')) {
-    mealType = 'breakfast';
     estCals = 380;
     estProt = 20;
   } else if (lower.includes('shake') || lower.includes('milo') || lower.includes('snack')) {
-    mealType = 'snack';
     estCals = 220;
     estProt = 24;
   } else if (lower.includes('nasi ayam') || lower.includes('chicken rice')) {

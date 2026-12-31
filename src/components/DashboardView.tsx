@@ -327,7 +327,7 @@ export function DashboardView({
   const handleConfirmWorkoutReview = async (review: any) => {
     if (!review || !user) return;
     try {
-      await DataService.addExerciseLog({
+      const saved = await DataService.saveExerciseLog({
         user_id: user.id,
         exercise_type: review.routine_title,
         duration_minutes: review.duration_minutes || 45,
@@ -338,6 +338,8 @@ export function DashboardView({
         description: review.notes || `${review.routine_title} session`,
         confidence: 'high',
         ai_analysis: {
+          ...(review.routine_id ? { routine_id: review.routine_id } : {}),
+          routine_title: review.routine_title,
           executed_count: review.completed_exercise_count,
           total_exercises: review.total_exercise_count,
           completion_percentage: review.completion_percentage,
@@ -348,12 +350,15 @@ export function DashboardView({
 
       setPendingWorkoutReview(null);
       setNuviaReply(
-        `Logged ${review.routine_title} (${review.completion_percentage}% completed). Great effort!`
+        saved.status === 'saved'
+          ? `Logged ${review.routine_title} (${review.completion_percentage}% completed).`
+          : `${review.routine_title} is saved on this phone. It uploads by itself when it can.`
       );
       FitnessContextService.invalidateFitnessContext(user.id);
       onWorkoutLogged?.();
     } catch (err) {
       console.error('Failed to confirm workout:', err);
+      setNuviaReply(`${review.routine_title} wasn't logged. Try again.`);
     }
   };
 

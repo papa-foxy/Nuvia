@@ -82,7 +82,7 @@ export function OnboardingWizard({ onComplete, onCancel }: OnboardingWizardProps
   const [heightCm, setHeightCm] = useState(profile?.height_cm ? String(profile.height_cm) : '');
   const [weightKg, setWeightKg] = useState(profile?.weight_kg ? String(profile.weight_kg) : '');
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
-    profile?.activity_level || 'moderately_active'
+    profile?.activity_level || 'lightly_active'
   );
   const [goal, setGoal] = useState<UserGoal>(profile?.goal || 'build_muscle');
   const [targetWeightKg, setTargetWeightKg] = useState(

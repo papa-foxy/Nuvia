@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { ScreenHeader } from './ScreenHeader';
 import { Card, EmptyState, ProgressBar, ProgressRing, SectionHeader, SegmentedControl, Skeleton } from './ui';
@@ -10,6 +10,7 @@ import { DataService, getLocalDateString } from '@/lib/data-service';
 import { Meal, ExerciseLog, DailySummary } from '@/types/database';
 import { WorkoutRoutine, RoutineExercise } from '@/types/routine';
 import {
+  AlertCircle,
   Play,
   Plus,
   Dumbbell,
@@ -30,7 +31,7 @@ import {
 import { ExerciseVideoModal } from './ExerciseVideoModal';
 import { PasteAiRoutineModal } from './PasteAiRoutineModal';
 import { ManualRoutineModal } from './ManualRoutineModal';
-import { RoutineDetailView } from './RoutineDetailView';
+import { RoutineDetailView, type RoutineStartMode } from './RoutineDetailView';
 import { RoutineEditView } from './RoutineEditView';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
 import { DayDetailsModal } from './DayDetailsModal';
@@ -44,6 +45,10 @@ import { MissedSessionNotice } from './adaptive/MissedSessionNotice';
 import type { RescheduleProposal } from '@/types/adaptive-training';
 import { WeeklyAdaptationStrip } from './adaptive/WeeklyAdaptationStrip';
 import { WeeklyReportModal } from './adaptive/WeeklyReportModal';
+import { ConfirmSheet, type ConfirmRequest } from './ConfirmSheet';
+import { getWaiting, OUTBOX_EVENT } from '@/lib/workout-outbox';
+import { clearActiveWorkout, readActiveWorkout, workoutProgress } from '@/lib/workout-session';
+import { saveProblem, waitingMessage } from '@/lib/save-messages';
 import { NuviaBottomSheet } from './NuviaBottomSheet';
 
 interface ExerciseListViewProps {
@@ -77,8 +82,14 @@ export function ExerciseListView({
   const [routines, setRoutines] = useState<WorkoutRoutine[]>([]);
   const [loadingRoutines, setLoadingRoutines] = useState(true);
   const [selectedRoutine, setSelectedRoutine] = useState<WorkoutRoutine | null>(null);
+  // A new number opens the routine afresh, even when it is the same one.
+  const [routineOpenCount, setRoutineOpenCount] = useState(0);
   const [editingRoutine, setEditingRoutine] = useState<WorkoutRoutine | null>(null);
-  const [routineInitialMode, setRoutineInitialMode] = useState<'overview' | 'workout'>('overview');
+  const [routineInitialMode, setRoutineInitialMode] = useState<RoutineStartMode>('overview');
+  const [isOffline, setIsOffline] = useState(false);
+  const [waitingCount, setWaitingCount] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
 
   // Activity Logs State
   const [exercises, setExercises] = useState<ExerciseLog[]>([]);
@@ -93,7 +104,8 @@ export function ExerciseListView({
   const [isHistoryDetailOpen, setIsHistoryDetailOpen] = useState(false);
 
   // Feedback banner
-  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{ text: string; ok: boolean; retry?: () => void } | null>(null);
+  const bannerTimer = useRef<number | undefined>(undefined);
 
   // Adaptive Engine State
   const [fitnessContext, setFitnessContext] = useState<NuviaFitnessContext | null>(null);
@@ -202,59 +214,48 @@ export function ExerciseListView({
     setLoadingRoutines(true);
     setLoadingLogs(true);
 
-    const [routinesData, logsData, fitCtx] = await Promise.all([
+    // One failing part must not leave the others loading forever.
+    const [routinesData, logsData, fitCtx] = await Promise.allSettled([
       DataService.getWorkoutRoutines(user?.id),
       DataService.getExerciseLogs(user?.id),
       FitnessContextService.getFitnessContext(user?.id),
     ]);
 
-    setRoutines(routinesData);
-    setExercises(logsData);
-    setFitnessContext(fitCtx);
+    if (routinesData.status === 'fulfilled') setRoutines(routinesData.value);
+    if (logsData.status === 'fulfilled') setExercises(logsData.value);
+    if (fitCtx.status === 'fulfilled') setFitnessContext(fitCtx.value);
+    for (const r of [routinesData, logsData, fitCtx]) if (r.status === 'rejected') console.error('Workout tab: part not loaded:', r.reason);
+    setIsOffline(DataService.isShowingSavedRoutines());
     setLoadingRoutines(false);
     setLoadingLogs(false);
   };
 
   // Active in-progress workout session detector (for recovery if tab closed/switched)
   const [activeSession, setActiveSession] = useState<{
-    routineId: string;
-    routineTitle: string;
     routine: WorkoutRoutine;
-    status: 'active' | 'paused';
-    elapsedSeconds: number;
     completedSetsCount: number;
     totalSetsCount: number;
+    /** Day it was last touched, when that wasn't today. */
+    fromDay: string | null;
   } | null>(null);
 
   const checkActiveSession = () => {
-    try {
-      const raw = localStorage.getItem(`nuvia_active_workout_${user?.id || 'demo'}`);
-      if (raw) {
-        const saved = JSON.parse(raw);
-        const age = Date.now() - (saved.lastSavedAt || 0);
-        if (age < 18 * 60 * 60 * 1000 && saved.routine && saved.sessionSets) {
-          let totalSets = 0;
-          let doneSets = 0;
-          Object.values(saved.sessionSets as Record<string, any[]>).forEach((sets) => {
-            totalSets += sets.length;
-            doneSets += sets.filter((s: any) => s.completed).length;
-          });
-          setActiveSession({
-            routineId: saved.routineId,
-            routineTitle: saved.routineTitle || saved.routine.title,
-            routine: saved.routine,
-            status: saved.status || 'paused',
-            elapsedSeconds: saved.elapsedSeconds || 0,
-            completedSetsCount: doneSets,
-            totalSetsCount: totalSets,
-          });
-          return;
-        }
-      }
+    const saved = readActiveWorkout(user?.id);
+    if (!saved) {
       setActiveSession(null);
-    } catch {
-      setActiveSession(null);
+      return;
     }
+    const p = workoutProgress(saved);
+    const day = new Date(saved.clock.lastActivityAt);
+    setActiveSession({
+      routine: saved.routine,
+      completedSetsCount: p.doneSets,
+      totalSetsCount: p.totalSets,
+      fromDay:
+        getLocalDateString(day) === getLocalDateString()
+          ? null
+          : day.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
+    });
   };
 
   useEffect(() => {
@@ -262,57 +263,115 @@ export function ExerciseListView({
     checkActiveSession();
   }, [user?.id, refreshKey]);
 
+  // Activities that still wait to reach the account.
+  useEffect(() => {
+    const count = () => setWaitingCount(getWaiting(user?.id).length);
+    count();
+    window.addEventListener(OUTBOX_EVENT, count);
+    return () => window.removeEventListener(OUTBOX_EVENT, count);
+  }, [user?.id]);
+
+  // Back online: replace the phone's copy with the account's.
+  useEffect(() => {
+    const reload = () => void loadAll();
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const handleUploadNow = async () => {
+    setIsUploading(true);
+    try {
+      const r = await DataService.uploadWaiting(user?.id);
+      if (r.sent > 0) {
+        FitnessContextService.invalidateFitnessContext(user?.id);
+        await loadAll();
+        onWorkoutFinished?.();
+      }
+      if (r.left > 0) showProblem(`Not uploaded yet. ${waitingMessage(r.reason || 'error')}`);
+      else showNotification('Everything is in your account.');
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   useEffect(() => {
     checkActiveSession();
   }, [selectedRoutine]);
 
+  const openRoutine = (routine: WorkoutRoutine, mode: RoutineStartMode) => {
+    setRoutineInitialMode(mode);
+    setRoutineOpenCount((n) => n + 1);
+    setSelectedRoutine(routine);
+  };
+
   const handleResumeActiveSession = () => {
-    if (activeSession) {
-      setSelectedRoutine(activeSession.routine);
-      setRoutineInitialMode('workout');
-    }
+    if (activeSession) openRoutine(activeSession.routine, 'workout');
   };
 
   const handleDiscardActiveSession = () => {
-    if (confirm('Discard this in-progress workout session?')) {
-      try {
-        localStorage.removeItem(`nuvia_active_workout_${user?.id || 'demo'}`);
-      } catch {
-        // ignore
-      }
-      setActiveSession(null);
-    }
+    if (!activeSession) return;
+    const n = activeSession.completedSetsCount;
+    setConfirmRequest({
+      title: 'Discard this workout?',
+      body: `${n} ticked ${n === 1 ? 'set' : 'sets'} will be thrown away. This can't be undone.`,
+      confirmLabel: 'Discard',
+      onConfirm: () => {
+        clearActiveWorkout(user?.id);
+        setActiveSession(null);
+      },
+    });
   };
 
-  const showNotification = (msg: string) => {
-    setSuccessBanner(msg);
-    setTimeout(() => setSuccessBanner(null), 4000);
+  const show = (next: { text: string; ok: boolean; retry?: () => void }) => {
+    window.clearTimeout(bannerTimer.current);
+    setBanner(next);
+    bannerTimer.current = window.setTimeout(() => setBanner(null), next.ok ? 4000 : 12000);
   };
+  const showNotification = (text: string) => show({ text, ok: true });
+  const showProblem = (text: string, retry?: () => void) => show({ text, ok: false, retry });
 
+  // The three routine editors stay open when this throws, so nothing typed is lost.
   const handleSaveRoutinesFromAi = async (newRoutines: WorkoutRoutine[]) => {
     for (const r of newRoutines) {
-      await DataService.saveWorkoutRoutine(r, user?.id);
+      try {
+        await DataService.saveWorkoutRoutine(r, user?.id);
+      } catch (err) {
+        throw new Error(saveProblem(err, `"${r.title}" wasn't saved`));
+      }
     }
     await loadAll();
-    showNotification(`Added ${newRoutines.length} routine(s) from AI consultation!`);
+    showNotification(`Added ${newRoutines.length} ${newRoutines.length === 1 ? 'routine' : 'routines'}.`);
   };
 
   const handleSaveManualRoutine = async (routine: WorkoutRoutine) => {
-    await DataService.saveWorkoutRoutine(routine, user?.id);
+    try {
+      await DataService.saveWorkoutRoutine(routine, user?.id);
+    } catch (err) {
+      throw new Error(saveProblem(err, 'This routine wasn’t saved'));
+    }
     await loadAll();
-    showNotification(`Saved "${routine.title}"!`);
+    showNotification(`Saved "${routine.title}".`);
   };
 
   const handleDeleteRoutine = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    if (confirm('Are you sure you want to remove this workout routine?')) {
-      await DataService.deleteWorkoutRoutine(id, user?.id);
-      if (selectedRoutine?.id === id) {
-        setSelectedRoutine(null);
-      }
-      await loadAll();
-      showNotification('Workout routine removed.');
-    }
+    const title = routines.find((r) => r.id === id)?.title || 'this routine';
+    setConfirmRequest({
+      title: 'Remove this routine?',
+      body: `"${title}" will be deleted from your account. Workouts you did with it stay in your history.`,
+      confirmLabel: 'Remove',
+      onConfirm: async () => {
+        try {
+          await DataService.deleteWorkoutRoutine(id, user?.id);
+        } catch (err) {
+          throw new Error(saveProblem(err, 'This routine wasn’t removed'));
+        }
+        if (selectedRoutine?.id === id) setSelectedRoutine(null);
+        await loadAll();
+        showNotification('Routine removed.');
+      },
+    });
   };
 
   const handleEditRoutine = (routine: WorkoutRoutine, e?: React.MouseEvent) => {
@@ -322,56 +381,76 @@ export function ExerciseListView({
 
   const handleDuplicateRoutine = async (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    const cloned = await DataService.duplicateWorkoutRoutine(id, user?.id);
-    if (cloned) {
+    try {
+      const cloned = await DataService.duplicateWorkoutRoutine(id, user?.id);
+      if (!cloned) throw new Error('Routine not found');
       await loadAll();
-      showNotification(`Duplicated routine as "${cloned.title}"`);
+      showNotification(`Copied as "${cloned.title}".`);
+    } catch (err) {
+      showProblem(saveProblem(err, 'This routine wasn’t copied'), () => handleDuplicateRoutine(id));
     }
   };
 
   const handleSaveEditedRoutine = async (updated: WorkoutRoutine) => {
-    await DataService.saveWorkoutRoutine(updated, user?.id);
+    try {
+      await DataService.saveWorkoutRoutine(updated, user?.id);
+    } catch (err) {
+      throw new Error(saveProblem(err, 'Your changes weren’t saved'));
+    }
     if (selectedRoutine?.id === updated.id) {
       setSelectedRoutine(updated);
     }
     await loadAll();
-    showNotification(`Updated "${updated.title}"`);
+    showNotification(`Updated "${updated.title}".`);
   };
 
   const handleStartWorkoutDirect = (routine: WorkoutRoutine, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
-    setRoutineInitialMode('workout');
-    setSelectedRoutine(routine);
+    openRoutine(routine, 'workout');
   };
 
   const handleOpenRoutineOverview = (routine: WorkoutRoutine) => {
-    setRoutineInitialMode('overview');
-    setSelectedRoutine(routine);
+    openRoutine(routine, 'overview');
   };
 
   const handleCompleteExerciseFromVideo = async (ex: RoutineExercise) => {
-    await DataService.addExerciseLog({
-      user_id: user?.id || 'demo-user-001',
-      exercise_type: `${ex.name} (${ex.sets} sets × ${ex.reps})`,
-      duration_minutes: ex.sets * 3,
-      intensity: 'moderate',
-      calories_burned: ex.sets * 25,
-      distance_km: null,
-      source: 'manual',
-      description: `Completed from routine: ${ex.name}`,
-      confidence: 'high',
-      ai_analysis: { ai_tip: `Great work completing ${ex.name}! Target: ${ex.target_muscle}` },
-    });
-    await loadAll();
-    showNotification(`Logged ${ex.name} (+${ex.sets * 25} kcal)!`);
+    try {
+      const saved = await DataService.saveExerciseLog({
+        user_id: user?.id || 'demo-user-001',
+        exercise_type: `${ex.name} (${ex.sets} sets × ${ex.reps})`,
+        duration_minutes: ex.sets * 3,
+        intensity: 'moderate',
+        calories_burned: ex.sets * 25,
+        distance_km: null,
+        source: 'manual',
+        description: `Completed from routine: ${ex.name}`,
+        confidence: 'high',
+        ai_analysis: null,
+      });
+      await loadAll();
+      showNotification(saved.status === 'saved' ? `Logged ${ex.name}.` : `${ex.name} is saved on this phone and uploads later.`);
+    } catch (err) {
+      showProblem(saveProblem(err, `${ex.name} wasn't logged`), () => handleCompleteExerciseFromVideo(ex));
+    }
   };
 
-  const handleDeleteExercise = async (id: string) => {
-    if (confirm('Delete this exercise log entry?')) {
-      await DataService.deleteExerciseLog(id, user?.id);
-      await loadAll();
-      showNotification('Exercise log removed.');
-    }
+  const handleDeleteExercise = (id: string) => {
+    setConfirmRequest({
+      title: 'Delete this activity?',
+      body: 'It will be removed from your history and today’s totals. This can’t be undone.',
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        try {
+          await DataService.deleteExerciseLog(id, user?.id);
+        } catch (err) {
+          throw new Error(saveProblem(err, 'This activity wasn’t deleted'));
+        }
+        FitnessContextService.invalidateFitnessContext(user?.id);
+        await loadAll();
+        onWorkoutFinished?.();
+        showNotification('Activity deleted.');
+      },
+    });
   };
 
   // A missed session is shown as a small note under today's activity.
@@ -388,7 +467,10 @@ export function ExerciseListView({
         handleStartWorkoutDirect(routine);
       }
     } else if (action.type === 'continue_workout') {
-      handleResumeActiveSession();
+      // Without an open session it was finished early: show the routine to go on.
+      const routine = routines.find((r) => r.id === action.routineId);
+      if (activeSession) handleResumeActiveSession();
+      else if (routine) handleOpenRoutineOverview(routine);
     } else if (action.type === 'recovery') {
       setShowRecoverySheet(true);
     } else if (action.type === 'optional_activity') {
@@ -416,9 +498,11 @@ export function ExerciseListView({
       });
       FitnessContextService.invalidateFitnessContext(user.id);
       await loadAll();
-      showNotification('Schedule adapted successfully.');
+      showNotification('Your week is updated.');
     } catch (e) {
       console.error('Failed to accept adaptive proposal', e);
+      showProblem('Your week wasn’t changed.', () => void handleAcceptAdaptiveProposal(proposal, selectedOption).catch(() => {}));
+      throw e;
     }
   };
 
@@ -427,9 +511,11 @@ export function ExerciseListView({
       await DataService.undoScheduleAdaptation(changeId);
       FitnessContextService.invalidateFitnessContext(user?.id);
       await loadAll();
-      showNotification('Schedule adaptation undone.');
+      showNotification('Change undone.');
     } catch (e) {
       console.error('Failed to undo schedule adaptation', e);
+      showProblem('The change wasn’t undone.', () => void handleUndoAdaptation(changeId).catch(() => {}));
+      throw e;
     }
   };
 
@@ -497,14 +583,44 @@ export function ExerciseListView({
     return Array.from(map.entries());
   }, [exercises]);
 
+  const bannerView = banner && (
+    <div
+      role={banner.ok ? 'status' : 'alert'}
+      className={`p-3.5 rounded-2xl text-[13px] font-semibold flex items-center gap-2 animate-fadeIn ${
+        banner.ok ? 'bg-success/25 text-activity-ink' : 'bg-danger/20 text-red-ink'
+      }`}
+    >
+      {banner.ok ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+      <span className="min-w-0 flex-1">{banner.text}</span>
+      {banner.retry && (
+        <button
+          type="button"
+          onClick={() => {
+            const again = banner.retry;
+            setBanner(null);
+            again?.();
+          }}
+          className="-my-2 h-10 shrink-0 font-bold underline underline-offset-2 cursor-pointer"
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
+
   // If a routine is active in workout or overview mode
   if (selectedRoutine) {
     return (
       <>
         <RoutineDetailView
+          key={routineOpenCount}
           routine={selectedRoutine}
+          routines={routines}
           recentLogs={exercises}
+          logsLoading={loadingLogs && exercises.length === 0}
           initialMode={routineInitialMode}
+          banner={bannerView}
+          onOpenUnfinished={openRoutine}
           onBack={() => {
             setSelectedRoutine(null);
             loadAll();
@@ -517,7 +633,6 @@ export function ExerciseListView({
           onWorkoutFinished={() => {
             loadAll();
             checkActiveSession();
-            showNotification('Workout completed & calories calculated! Recorded on homepage.');
             onWorkoutFinished?.();
           }}
           onNavigateHome={() => {
@@ -539,6 +654,7 @@ export function ExerciseListView({
             }}
           />
         )}
+        <ConfirmSheet request={confirmRequest} onClose={() => setConfirmRequest(null)} />
       </>
     );
   }
@@ -554,11 +670,31 @@ export function ExerciseListView({
       </div>
 
       {/* ── TOAST NOTIFICATION ──────────────────────────────────────────── */}
-      {successBanner && (
-        <div role="status" className="p-3.5 rounded-2xl bg-success/25 text-activity-ink text-[13px] font-semibold flex items-center gap-2 animate-fadeIn">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{successBanner}</span>
-        </div>
+      {bannerView}
+
+      {/* ── ONLY ON THIS PHONE / NO CONNECTION ──────────────────────────── */}
+      {waitingCount > 0 && (
+        <Card as="div" className="p-4 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-fg">
+              {waitingCount === 1 ? '1 activity isn’t' : `${waitingCount} activities aren’t`} in your account yet
+            </p>
+            <p className="mt-0.5 text-xs text-muted leading-snug">Safe on this phone. Nuvia uploads by itself when it can.</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleUploadNow}
+            disabled={isUploading}
+            className="h-11 px-4 shrink-0 rounded-[var(--radius-control)] bg-elevated text-fg text-[13px] font-bold disabled:opacity-60 cursor-pointer"
+          >
+            {isUploading ? 'Uploading…' : 'Upload now'}
+          </button>
+        </Card>
+      )}
+      {isOffline && (
+        <p role="status" className="text-[13px] text-orange-ink font-medium leading-snug">
+          Offline. This is what was saved on your phone; you can still train.
+        </p>
       )}
 
       {/* ── ACTIVE IN-PROGRESS WORKOUT RECOVERY BANNER ────────────────────── */}
@@ -569,8 +705,10 @@ export function ExerciseListView({
               <Clock className="w-5 h-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-fg">Workout in progress</p>
-              <p className="text-xs text-muted truncate">{activeSession.routineTitle}</p>
+              <p className="text-sm font-bold text-fg">
+                {activeSession.fromDay ? `Unfinished workout from ${activeSession.fromDay}` : 'Unfinished workout'}
+              </p>
+              <p className="text-xs text-muted truncate">{cleanActivityTitle(activeSession.routine.title).title}</p>
             </div>
             <span className="text-xs font-bold text-fg tabular-nums shrink-0">
               {activeSession.completedSetsCount}/{activeSession.totalSetsCount} sets
@@ -585,10 +723,10 @@ export function ExerciseListView({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={handleDiscardActiveSession}
+              onClick={() => openRoutine(activeSession.routine, 'finish')}
               className="h-11 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg text-sm font-semibold transition-colors cursor-pointer"
             >
-              Discard
+              Finish and save
             </button>
             <button
               type="button"
@@ -599,6 +737,13 @@ export function ExerciseListView({
               <span>Resume</span>
             </button>
           </div>
+          <button
+            type="button"
+            onClick={handleDiscardActiveSession}
+            className="w-full h-10 -mt-1.5 -mb-2 text-[13px] font-semibold text-red-ink cursor-pointer"
+          >
+            Discard
+          </button>
         </Card>
       )}
 
@@ -856,6 +1001,7 @@ export function ExerciseListView({
                         <p className="text-xs text-muted mt-0.5 tabular-nums">
                           {fmtDuration(Number(ex.duration_minutes))}
                           {ex.distance_km ? ` · ${ex.distance_km} km` : ''} · {timeLabel}
+                          {ex.waiting_upload ? ' · on this phone only' : ''}
                         </p>
                       </div>
                       <span className="font-bold text-fg text-sm tabular-nums whitespace-nowrap">
@@ -1003,7 +1149,7 @@ export function ExerciseListView({
                         </div>
                         <h3 className="text-base font-bold text-fg leading-snug mt-1">{routine.title}</h3>
                         <p className="text-xs text-muted mt-0.5">
-                          {routine.exercises.length} exercises · {routine.focus || 'Strength'}
+                          {routine.exercises.length} {routine.exercises.length === 1 ? 'exercise' : 'exercises'} · {routine.focus || 'Strength'}
                         </p>
                       </div>
 
@@ -1380,6 +1526,8 @@ export function ExerciseListView({
           }}
         />
       )}
+
+      <ConfirmSheet request={confirmRequest} onClose={() => setConfirmRequest(null)} />
 
       <WeeklyReportModal
         isOpen={isWeeklyReportOpen}

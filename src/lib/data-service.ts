@@ -21,6 +21,18 @@ import { matchExercise, PLAYLIST_ID } from './exercise-catalog';
 import { createClient, isSupabaseConfigured } from './supabase/client';
 import { calculateTargets, getUserCalculationContext } from './calculator';
 import {
+  addWaiting,
+  getWaiting,
+  markMaybeSent,
+  mergeWaiting,
+  removeArrived,
+  removeWaiting,
+  sendWaiting,
+  waitReason,
+  type WaitReason,
+} from './workout-outbox';
+import { newLogId } from './workout-session';
+import {
   NuviaCache,
   workoutRoutinesKey,
   scheduleAdaptationsKey,
@@ -210,6 +222,82 @@ const announceCheckins = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHECKINS_CHANGED_EVENT));
 };
 
+/** How long a save may take before Nuvia stops waiting and offers to try again. */
+const SAVE_TIMEOUT_MS = 10_000;
+
+/** A change the account did not confirm, and why. */
+export class SaveError extends Error {
+  reason: WaitReason;
+  constructor(reason: WaitReason, message = `Not saved: ${reason}`) {
+    super(message);
+    this.name = 'SaveError';
+    this.reason = reason;
+  }
+}
+
+function withTimeout<T>(work: PromiseLike<T>, ms = SAVE_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    Promise.resolve(work).then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+/** Runs one change against the account. Resolves only when the account accepted it. */
+async function confirmed<T extends { error: unknown; status?: number }>(work: PromiseLike<T>): Promise<T> {
+  let res: T;
+  try {
+    res = await withTimeout(work);
+  } catch (err) {
+    throw new SaveError(waitReason(err));
+  }
+  if (res.error) throw new SaveError(waitReason(res.error, res.status));
+  return res;
+}
+
+/**
+ * With an expired login the account answers "no rows" instead of an error, so
+ * an empty answer only counts while someone is signed in.
+ */
+async function isSignedIn(): Promise<boolean> {
+  try {
+    const { data } = await withTimeout(createClient().auth.getSession(), 5000);
+    return Boolean(data.session);
+  } catch {
+    return false;
+  }
+}
+
+const logLocalDay = (log: ExerciseLog) => getLocalDateString(new Date(log.created_at || Date.now()));
+
+const isAccount = (userId?: string | null): userId is string =>
+  Boolean(isSupabaseConfigured() && userId && userId !== DEMO_USER_ID);
+
+/** The latest activities, kept on the phone for when there is no connection. */
+const LOGS_COPY_LIMIT = 80;
+const logsCopyKey = (userId: string) => `nuvia_logs_copy_${userId}`;
+function readLogsCopy(userId: string): ExerciseLog[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(logsCopyKey(userId)) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+function writeLogsCopy(userId: string, logs: ExerciseLog[]) {
+  try {
+    localStorage.setItem(logsCopyKey(userId), JSON.stringify(logs.slice(0, LOGS_COPY_LIMIT)));
+  } catch {
+    /* storage full: only the offline copy is missed */
+  }
+}
+
+let uploading: ReturnType<typeof sendWaiting> | null = null;
+
+/** True while the last routines shown came from the phone instead of the account. */
+let routinesFromPhone = false;
+
+export type SaveLogResult = { log: ExerciseLog; status: 'saved' } | { log: ExerciseLog; status: 'waiting'; reason: WaitReason };
+
 const sortCheckins = (list: BodyCheckin[]) => [...list].sort((a, b) => a.date.localeCompare(b.date));
 
 export const DataService = {
@@ -261,6 +349,7 @@ export const DataService = {
         )
         .select('id, date');
       if (error || !data) return;
+      await this.weightFromCheckin(unsent[0].user_id, unsent);
       const ids = new Map((data as { id: string; date: string }[]).map((r) => [r.date, r.id]));
       const state = getLocalState();
       const userId = unsent[0].user_id;
@@ -271,6 +360,18 @@ export const DataService = {
     } catch (err) {
       console.warn('Supabase uploadCheckins error:', err);
     }
+  },
+
+  /** Puts the newest check-in's weight in the profile, leaving everything else in it alone. */
+  async weightFromCheckin(userId: string, justSaved: BodyCheckin[]): Promise<void> {
+    const { data } = await createClient()
+      .from('body_checkins')
+      .select('date, weight_kg')
+      .eq('user_id', userId)
+      .order('date', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (data && justSaved.some((c) => c.date === data.date)) await this.updateProfile(userId, { weight_kg: Number(data.weight_kg) });
   },
 
   /** Saves a check-in (replacing one on the same day) and updates the profile weight. */
@@ -299,7 +400,12 @@ export const DataService = {
     if (latest && latest.date === input.date) {
       const profile = await this.getProfile(input.user_id);
       if (profile && Number(profile.weight_kg) !== input.weight_kg) {
-        await this.saveProfile({ ...profile, weight_kg: input.weight_kg });
+        // Only the weight is sent: the rest of this phone's copy may be out of date.
+        await this.updateProfile(input.user_id, { weight_kg: input.weight_kg }).catch((err) => {
+          console.warn('Weight not stored in the account yet:', err);
+          const local = getLocalState();
+          if (local.profile) saveLocalState({ ...local, profile: { ...local.profile, weight_kg: input.weight_kg } });
+        });
       }
     }
     announceCheckins();
@@ -345,6 +451,53 @@ export const DataService = {
     }
     const state = getLocalState();
     return state.profile;
+  },
+
+  /**
+   * Changes only the given fields. Use this instead of saveProfile for an
+   * existing profile: a whole profile from an app that has been open for a while
+   * would put old values back. Throws when the account didn't take it.
+   */
+  async updateProfile(userId: string, changes: Partial<Profile>): Promise<Profile> {
+    if (isAccount(userId)) {
+      const patch = { ...changes, updated_at: new Date().toISOString() };
+      let { data } = await confirmed(createClient().from('profiles').update(patch).eq('id', userId).select().maybeSingle());
+      if (!data) {
+        if (!(await isSignedIn())) throw new SaveError('signin');
+        ({ data } = await confirmed(createClient().from('profiles').upsert({ ...patch, id: userId }).select().single()));
+      }
+      const saved = data as Profile;
+      saveLocalState({ ...getLocalState(), profile: saved });
+      return saved;
+    }
+    const state = getLocalState();
+    const profile = { ...(state.profile || ({} as Profile)), ...changes, id: userId };
+    saveLocalState({ ...state, profile });
+    return profile;
+  },
+
+  /** Changes only the given targets. Throws when the account didn't take it. */
+  async updateGoals(userId: string, changes: Partial<Goal>): Promise<Goal> {
+    if (isAccount(userId)) {
+      const supabase = createClient();
+      const { data: row } = await confirmed(
+        supabase.from('goals').select('id').eq('user_id', userId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      );
+      if (!row && !(await isSignedIn())) throw new SaveError('signin');
+      const patch = { ...changes, id: undefined, user_id: userId, updated_at: new Date().toISOString() };
+      const { data } = await confirmed(
+        row
+          ? supabase.from('goals').update(patch).eq('id', row.id).select().single()
+          : supabase.from('goals').insert(patch).select().single(),
+      );
+      const saved = data as Goal;
+      saveLocalState({ ...getLocalState(), goals: saved });
+      return saved;
+    }
+    const state = getLocalState();
+    const goals = { ...(state.goals || ({} as Goal)), ...changes, user_id: userId };
+    saveLocalState({ ...state, goals });
+    return goals;
   },
 
   async saveProfile(profile: Profile): Promise<Profile> {
@@ -787,14 +940,21 @@ export const DataService = {
         }
 
         const { data, error } = await query;
-        if (!error && data) {
-          return data as ExerciseLog[];
+        if (!error && data && (data.length > 0 || (await isSignedIn()))) {
+          const remote = data as ExerciseLog[];
+          // One that timed out may have arrived after all.
+          removeArrived(userId, remote);
+          if (!dateStr) writeLogsCopy(userId, remote);
+          return mergeWaiting(remote, getWaiting(userId).filter((w) => !dateStr || logLocalDay(w.log) === dateStr));
         } else if (error) {
-          console.error('Supabase getExerciseLogs error:', error);
+          console.warn('Supabase getExerciseLogs error:', error);
         }
       } catch (err) {
         console.warn('Supabase getExerciseLogs error:', err);
       }
+      // No connection: the copy on the phone, plus what still waits to upload.
+      const copy = mergeWaiting(readLogsCopy(userId), getWaiting(userId));
+      return dateStr ? copy.filter((l) => logLocalDay(l) === dateStr) : copy;
     }
 
     const state = getLocalState();
@@ -808,82 +968,96 @@ export const DataService = {
     });
   },
 
-  async addExerciseLog(log: Omit<ExerciseLog, 'id'>): Promise<ExerciseLog> {
-    const isRemoteUser = isSupabaseConfigured() && log.user_id && log.user_id !== DEMO_USER_ID;
-
-    if (isRemoteUser) {
-      try {
-        const supabase = createClient();
-        const safeSource = log.source === 'routine' ? 'manual' : (log.source || 'manual');
-        const safeIntensity = ['low', 'moderate', 'high'].includes(log.intensity || '')
-          ? log.intensity
-          : 'moderate';
-        const safeConfidence = ['high', 'medium', 'low'].includes(log.confidence || '')
-          ? log.confidence
-          : 'medium';
-
-        const { data, error } = await supabase
-          .from('exercise_logs')
-          .insert({
-            user_id: log.user_id,
-            exercise_type: log.exercise_type,
-            duration_minutes: Math.round(Number(log.duration_minutes) || 0),
-            intensity: safeIntensity,
-            distance_km: log.distance_km != null ? Number(log.distance_km) : null,
-            calories_burned: Math.round(Number(log.calories_burned) || 0),
-            source: safeSource,
-            description: log.description || '',
-            confidence: safeConfidence,
-            ai_analysis: log.ai_analysis || null,
-            // Only set for activities that happened earlier (e.g. from a screenshot).
-            ...(log.created_at ? { created_at: log.created_at } : {}),
-          })
-          .select()
-          .single();
-
-        if (error) {
-          console.error('Supabase addExerciseLog error:', error);
-          throw error;
-        }
-
-        if (data) {
-          const logDate = getLocalDateString(new Date(data.created_at));
-          await this.syncDailySummaryToSupabase(log.user_id, logDate);
-          return data as ExerciseLog;
-        }
-      } catch (err) {
-        console.error('Supabase addExerciseLog exception, fallback to local:', err);
-      }
-    }
-
-    const newLog: ExerciseLog = {
-      ...log,
-      id: `ex-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      created_at: log.created_at || new Date().toISOString(),
-    };
-    const state = getLocalState();
-    state.exerciseLogs.unshift(newLog);
-    saveLocalState(state);
-    return newLog;
+  /** Sends one activity to the account. Sending it again changes nothing, as its id is fixed. */
+  async sendExerciseLog(log: ExerciseLog): Promise<void> {
+    const isOneOf = (v: string | null, allowed: string[], fallback: string) => (v && allowed.includes(v) ? v : fallback);
+    await confirmed(
+      createClient()
+        .from('exercise_logs')
+        .upsert({
+          id: log.id,
+          user_id: log.user_id,
+          exercise_type: log.exercise_type,
+          duration_minutes: Math.round(Number(log.duration_minutes) || 0),
+          intensity: isOneOf(log.intensity, ['low', 'moderate', 'high'], 'moderate'),
+          distance_km: log.distance_km != null ? Number(log.distance_km) : null,
+          calories_burned: Math.round(Number(log.calories_burned) || 0),
+          // The account has no "routine" source; ai_analysis.routine_id marks those.
+          source: isOneOf(log.source, ['photo', 'text', 'manual'], 'manual'),
+          description: log.description || '',
+          confidence: isOneOf(log.confidence, ['high', 'medium', 'low'], 'medium'),
+          ai_analysis: log.ai_analysis || null,
+          created_at: log.created_at,
+        }),
+    );
+    // The day's totals are worked out again whenever they are read, so this one may fail.
+    void this.syncDailySummaryToSupabase(log.user_id, logLocalDay(log));
   },
 
-  async deleteExerciseLog(logId: string, userId?: string): Promise<boolean> {
-    const isRemoteUser = isSupabaseConfigured() && userId && userId !== DEMO_USER_ID;
+  /**
+   * Saves an activity on the phone first, then in the account. It stays on the
+   * phone until the account has it, and uploadWaiting() sends it later.
+   */
+  async saveExerciseLog(input: Omit<ExerciseLog, 'id'> & { id?: string }): Promise<SaveLogResult> {
+    const log: ExerciseLog = { ...input, id: input.id || newLogId(), created_at: input.created_at || new Date().toISOString() };
 
-    if (isRemoteUser) {
-      try {
-        const supabase = createClient();
-        const { data, error } = await supabase.from('exercise_logs').delete().eq('id', logId).select('created_at');
-        if (error) {
-          console.error('Supabase deleteExerciseLog error:', error);
-        } else {
-          // Update the day the activity was on, which may not be today.
-          const createdAt = (data?.[0] as { created_at?: string } | undefined)?.created_at;
-          await this.syncDailySummaryToSupabase(userId, getLocalDateString(createdAt ? new Date(createdAt) : undefined));
-        }
-      } catch (err) {
-        console.error('Supabase deleteExerciseLog exception:', err);
+    if (!isAccount(log.user_id)) {
+      const state = getLocalState();
+      state.exerciseLogs = [log, ...state.exerciseLogs.filter((e) => e.id !== log.id)];
+      saveLocalState(state);
+      return { log, status: 'saved' };
+    }
+
+    let onPhone = true;
+    try {
+      addWaiting(log);
+    } catch (err) {
+      onPhone = false;
+      console.warn('No room on the phone for this activity:', err);
+    }
+    try {
+      await this.sendExerciseLog(log);
+      if (onPhone) removeArrived(log.user_id, [log]);
+      return { log, status: 'saved' };
+    } catch (err) {
+      // Neither on the phone nor in the account: the caller has to keep it.
+      if (!onPhone) throw err;
+      const reason = err instanceof SaveError ? err.reason : 'error';
+      if (reason === 'timeout') markMaybeSent(log.user_id, log.id);
+      return { log: { ...log, waiting_upload: true }, status: 'waiting', reason };
+    }
+  },
+
+  async addExerciseLog(input: Omit<ExerciseLog, 'id'>): Promise<ExerciseLog> {
+    return (await this.saveExerciseLog(input)).log;
+  },
+
+  /** Uploads what waits on this phone. Safe to call often; only one runs at a time. */
+  async uploadWaiting(userId?: string): Promise<{ sent: number; left: number; reason?: WaitReason }> {
+    if (!isAccount(userId) || getWaiting(userId).length === 0) return { sent: 0, left: 0 };
+    uploading ??= sendWaiting(userId, (log) => this.sendExerciseLog(log)).finally(() => {
+      uploading = null;
+    });
+    const { sent, left, reason } = await uploading;
+    return { sent: sent.length, left, reason };
+  },
+
+  /** Throws when the account didn't confirm it, so nothing is called deleted too early. */
+  async deleteExerciseLog(logId: string, userId?: string): Promise<boolean> {
+    if (isAccount(userId)) {
+      const waiting = getWaiting(userId).find((w) => w.log.id === logId);
+      // Never sent, so it only exists here.
+      if (waiting && !waiting.maybeSent) {
+        removeWaiting(userId, [logId]);
+        return true;
       }
+      const { data } = await confirmed(createClient().from('exercise_logs').delete().eq('id', logId).select('created_at'));
+      if (!data?.length && !(await isSignedIn())) throw new SaveError('signin');
+      removeWaiting(userId, [logId]);
+      writeLogsCopy(userId, readLogsCopy(userId).filter((l) => l.id !== logId));
+      // Update the day the activity was on, which may not be today.
+      const createdAt = (data?.[0] as { created_at?: string } | undefined)?.created_at;
+      void this.syncDailySummaryToSupabase(userId, getLocalDateString(createdAt ? new Date(createdAt) : undefined));
     }
 
     const state = getLocalState();
@@ -1064,26 +1238,32 @@ export const DataService = {
   // WORKOUT ROUTINES (Supabase with Local Fallback)
   // =========================================================================
   async getWorkoutRoutines(userId?: string): Promise<WorkoutRoutine[]> {
-    if (isSupabaseConfigured() && userId && userId !== DEMO_USER_ID) {
+    if (isAccount(userId)) {
       try {
-        const supabase = createClient();
-        const { data, error } = await supabase
+        const { data, error } = await createClient()
           .from('workout_routines')
           .select('*')
           .eq('user_id', userId)
           .order('created_at', { ascending: false });
 
-        if (!error && data) {
-          // If query succeeded, return strictly this user's routines (even if empty []).
-          // NEVER fall back to other users' routines when Supabase successfully returns 0 routines.
+        if (!error && data && (data.length > 0 || (await isSignedIn()))) {
+          // Strictly this user's routines, even when there are none. A copy stays
+          // on the phone for when there is no connection.
+          routinesFromPhone = false;
+          const state = getLocalState();
+          state.workoutRoutines = [...(data as WorkoutRoutine[]), ...(state.workoutRoutines || []).filter((r) => r.user_id !== userId)];
+          try {
+            saveLocalState(state);
+          } catch {
+            /* storage full: only the offline copy is missed */
+          }
           return data as WorkoutRoutine[];
         }
-        if (error) {
-          console.warn('Supabase getWorkoutRoutines error:', error);
-        }
+        if (error) console.warn('Supabase getWorkoutRoutines error:', error);
       } catch (err) {
         console.warn('Supabase getWorkoutRoutines exception:', err);
       }
+      routinesFromPhone = true;
     }
 
     const state = getLocalState();
@@ -1096,6 +1276,10 @@ export const DataService = {
     return (state.workoutRoutines || []).filter((r) => r.user_id === DEMO_USER_ID || !r.user_id);
   },
 
+  /** True when the routines on screen are the phone's copy, because the account couldn't be reached. */
+  isShowingSavedRoutines: () => routinesFromPhone,
+
+  /** Throws when the account didn't take it. */
   async saveWorkoutRoutine(routine: WorkoutRoutine, userId?: string): Promise<WorkoutRoutine> {
     const effectiveUserId = userId || routine.user_id || DEMO_USER_ID;
     const routineToSave: WorkoutRoutine = {
@@ -1104,28 +1288,19 @@ export const DataService = {
       updated_at: new Date().toISOString(),
     };
 
-    if (isSupabaseConfigured() && effectiveUserId && effectiveUserId !== DEMO_USER_ID) {
-      try {
-        const supabase = createClient();
-        const { error } = await supabase
-          .from('workout_routines')
-          .upsert({
-            id: routineToSave.id,
-            user_id: effectiveUserId,
-            title: routineToSave.title,
-            days: routineToSave.days,
-            focus: routineToSave.focus,
-            description: routineToSave.description,
-            exercises: routineToSave.exercises,
-            updated_at: routineToSave.updated_at,
-          });
-
-        if (error) {
-          console.error('Supabase saveWorkoutRoutine error:', error);
-        }
-      } catch (err) {
-        console.error('Supabase saveWorkoutRoutine exception:', err);
-      }
+    if (isAccount(effectiveUserId)) {
+      await confirmed(
+        createClient().from('workout_routines').upsert({
+          id: routineToSave.id,
+          user_id: effectiveUserId,
+          title: routineToSave.title,
+          days: routineToSave.days,
+          focus: routineToSave.focus,
+          description: routineToSave.description,
+          exercises: routineToSave.exercises,
+          updated_at: routineToSave.updated_at,
+        }),
+      );
     }
 
     // Invalidate routine cache for this user
@@ -1148,18 +1323,13 @@ export const DataService = {
     return routineToSave;
   },
 
+  /** Throws when the account didn't confirm it. */
   async deleteWorkoutRoutine(routineId: string, userId?: string): Promise<void> {
-    if (isSupabaseConfigured() && userId && userId !== DEMO_USER_ID) {
-      try {
-        const supabase = createClient();
-        await supabase
-          .from('workout_routines')
-          .delete()
-          .eq('id', routineId)
-          .eq('user_id', userId);
-      } catch (err) {
-        console.error('Supabase deleteWorkoutRoutine exception:', err);
-      }
+    if (isAccount(userId)) {
+      const { data } = await confirmed(
+        createClient().from('workout_routines').delete().eq('id', routineId).eq('user_id', userId).select('id'),
+      );
+      if (!data?.length && !(await isSignedIn())) throw new SaveError('signin');
     }
 
     if (userId) {

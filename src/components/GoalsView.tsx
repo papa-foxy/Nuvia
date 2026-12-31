@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ChevronRight,
   Info,
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ArrowRight,
 } from 'lucide-react';
+import { activityFromWorkouts, type ActivityEvidence } from '@/lib/activity-level';
 import { useAuth } from '@/lib/auth-context';
 import { DataService } from '@/lib/data-service';
 import { NuviaCache } from '@/lib/nuvia-cache';
@@ -51,6 +52,8 @@ const GOAL_LABELS: Record<UserGoal, string> = {
   build_muscle: 'Build muscle',
   gain_weight: 'Gain weight',
 };
+
+const keptActivityKey = (uid: string | undefined) => `nuvia_kept_activity_${uid || 'demo'}`;
 
 const signedKcal = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString()} kcal`;
 
@@ -206,12 +209,33 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
   const [showWhySheet, setShowWhySheet] = useState(false);
   const [activeEditor, setActiveEditor] = useState<'goal' | 'target_weight' | 'activity' | 'pace' | null>(null);
 
+  // Does the chosen activity level match the workouts actually logged?
+  const [evidence, setEvidence] = useState<ActivityEvidence | null>(null);
+  const [keptLevel, setKeptLevel] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    DataService.getExerciseLogs(user?.id)
+      .then((logs) => {
+        if (cancelled) return;
+        setEvidence(activityFromWorkouts(logs));
+        setKeptLevel(localStorage.getItem(keptActivityKey(user?.id)));
+      })
+      .catch((e) => console.warn('[Goals] workout check failed:', e));
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+  const activityMismatch =
+    evidence && evidence.level !== currentActivity && keptLevel !== `${currentActivity}>${evidence.level}` ? evidence : null;
+  const matchedCalc = activityMismatch ? calculateTargets({ ...calcContext, activity_level: activityMismatch.level }) : null;
+
   // Edit draft states
   const [draftGoal, setDraftGoal] = useState<UserGoal>(goalType);
   const [draftWeight, setDraftWeight] = useState<number>(targetWeight);
   const [draftActivity, setDraftActivity] = useState<ActivityLevel>(currentActivity);
   const [draftPace, setDraftPace] = useState<number>(currentPace);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   // Recalculation notification banner
   const [recalcNotice, setRecalcNotice] = useState<{
@@ -240,53 +264,48 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
   }) => {
     // Anything not being changed keeps its saved value (never a leftover draft
     // from an editor the user opened and cancelled).
-    const g = overrides?.goal ?? goalType;
-    const tw = overrides?.target_weight_kg ?? targetWeight;
-    const act = overrides?.activity_level ?? currentActivity;
     const pace = overrides?.weekly_pace_kg ?? currentPace;
 
     setSaving(true);
+    setSaveError(false);
     try {
       const prevCal = calorieTarget;
+      const profileId = user?.id || profile?.id || DataService.getDemoUserId();
+
+      // Start from what the account has now. This screen may have been open since
+      // before the plan was changed somewhere else.
+      const [liveProfile, liveGoals] = await Promise.all([DataService.getProfile(profileId), DataService.getGoals(profileId)]);
+      const live = getUserCalculationContext(liveProfile ?? profile, liveGoals ?? goals, currentPace);
 
       // Recalculate authoritative targets
       const newCalc = calculateTargets({
-        ...calcContext,
-        goal: g,
-        target_weight_kg: tw,
-        activity_level: act,
+        ...live,
+        ...overrides,
         weekly_pace_kg: pace,
       });
 
-      // 1. Update profile (goal, target_weight, activity_level). The pace is kept
-      //    on the device; it used to overwrite dietary_preference with "pace:x".
-      const profileId = user?.id || profile?.id || DataService.getDemoUserId();
-      const updatedProfile: Profile = {
-        ...(profile || ({} as Profile)),
-        id: profileId,
-        name: profile?.name || 'User',
-        goal: g,
-        target_weight_kg: tw,
-        activity_level: act,
-        dietary_preference: cleanDietaryPreference(profile?.dietary_preference),
-      };
+      // 1. Only what was changed goes to the profile. The pace is kept on the device.
+      const { goal, target_weight_kg, activity_level } = overrides || {};
+      const changes = Object.fromEntries(
+        Object.entries({ goal, target_weight_kg, activity_level }).filter(([, v]) => v !== undefined),
+      ) as Partial<Profile>;
+      // Throws when it wasn't stored, so the goal and the calories can never disagree.
+      if (Object.keys(changes).length > 0) {
+        const stored = await DataService.updateProfile(profileId, changes);
+        if (goal && stored.goal !== goal) throw new Error('The plan was not stored');
+      }
       storeWeeklyPace(profileId, pace);
       setPaceVersion((v) => v + 1);
-      await DataService.saveProfile(updatedProfile);
 
-      // 2. Update goals table
-      const updatedGoals: Goal = {
-        ...(goals || ({} as Goal)),
-        id: goals?.id || `goal-${Date.now()}`,
-        user_id: user?.id || goals?.user_id || DataService.getDemoUserId(),
+      // 2. The targets that follow from it
+      await DataService.updateGoals(profileId, {
         calorie_target: newCalc.calorie_target,
         protein_target: newCalc.protein_target,
         carbohydrate_target: newCalc.carbohydrate_target,
         fat_target: newCalc.fat_target,
         exercise_minutes_target: newCalc.exercise_minutes_target,
-        target_weight_kg: tw,
-      };
-      await DataService.saveGoals(updatedGoals);
+        ...(target_weight_kg !== undefined ? { target_weight_kg } : {}),
+      });
 
       // 3. Invalidate Today / Dashboard caches so Today immediately reflects new targets
       NuviaCache.invalidatePrefix('today-');
@@ -305,6 +324,8 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
       setActiveEditor(null);
     } catch (err) {
       console.error('Failed to update goal settings:', err);
+      setActiveEditor(null);
+      setSaveError(true);
     } finally {
       setSaving(false);
     }
@@ -388,6 +409,12 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
         </div>
       )}
 
+      {saveError && (
+        <p role="alert" className="p-4 rounded-2xl bg-danger/20 text-[13px] font-medium text-red-ink leading-relaxed">
+          Nuvia could not save that change, so your plan is still the same. Check your connection and try again.
+        </p>
+      )}
+
       {/* ── MISSING BODY DETAILS: numbers below are only an estimate ─────── */}
       {missingDetails && (
         <div className="p-4 rounded-[var(--radius-card)] bg-warn-soft flex items-start gap-3">
@@ -435,6 +462,48 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
           <button type="button" onClick={() => handleSavePlan({})} disabled={saving} className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
             {saving ? 'Updating…' : 'Use the new targets'}
           </button>
+        </Card>
+      )}
+
+      {/* ── ACTIVITY LEVEL DOES NOT MATCH THE LOGGED WORKOUTS ────────────── */}
+      {activityMismatch && matchedCalc && !missingDetails && (
+        <Card className="p-4 space-y-3.5">
+          <div>
+            <h2 className="text-[15px] font-bold text-fg">Your activity level looks too {matchedCalc.tdee < currentCalc.tdee ? 'high' : 'low'}</h2>
+            <p className="text-[13px] text-muted mt-1 leading-relaxed">
+              It is set to {ACTIVITY_LABELS[currentActivity].label}, but you logged about {activityMismatch.workoutDaysPerWeek} workout{' '}
+              {activityMismatch.workoutDaysPerWeek === 1 ? 'day' : 'days'} a week over the last {activityMismatch.weeks} weeks.{' '}
+              {ACTIVITY_LABELS[activityMismatch.level].label} fits better and changes your target to{' '}
+              <span className="font-bold text-fg tabular-nums">{matchedCalc.calorie_target.toLocaleString()} kcal</span>. Keep it if your job keeps you
+              moving or you train without logging.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                const next = `${currentActivity}>${activityMismatch.level}`;
+                try {
+                  localStorage.setItem(keptActivityKey(user?.id), next);
+                } catch {
+                  /* storage unavailable */
+                }
+                setKeptLevel(next);
+              }}
+              className="h-12 px-5 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm transition-colors cursor-pointer"
+            >
+              Keep mine
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => handleSavePlan({ activity_level: activityMismatch.level })}
+              className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+            >
+              {saving ? 'Updating…' : `Use ${ACTIVITY_LABELS[activityMismatch.level].label}`}
+            </button>
+          </div>
         </Card>
       )}
 
@@ -652,7 +721,7 @@ export function GoalsView({ onNavigateTab }: GoalsViewProps) {
           </div>
 
           <p className="text-xs text-muted leading-relaxed">
-            Your targets update when you change your goal, pace or activity level here, or save new body details in Profile. Calories burned in workouts are not added back, because your activity level already covers them.
+            Your targets update when you change your goal, pace or activity level here, or save new body details in Profile. Calories burned in workouts are not added back, because your activity level already covers them. The formula is usually within about 10%. Weigh in every week and log every meal, and Nuvia corrects it from your real results.
           </p>
         </GoalSheet>
       )}

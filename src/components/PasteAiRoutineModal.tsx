@@ -25,7 +25,8 @@ import { NuviaBottomSheet } from './NuviaBottomSheet';
 interface PasteAiRoutineModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onRoutinesSaved: (routines: WorkoutRoutine[]) => void;
+  /** Throws a message for the user when they couldn't be saved. */
+  onRoutinesSaved: (routines: WorkoutRoutine[]) => Promise<void> | void;
   triggerRef?: React.RefObject<HTMLElement | null>;
 }
 
@@ -205,8 +206,8 @@ export function PasteAiRoutineModal({
     setCatalogSearch('');
   };
 
-  const handleConfirmSave = () => {
-    if (!parsedPreview || parsedPreview.length === 0) return;
+  const handleConfirmSave = async () => {
+    if (!parsedPreview || parsedPreview.length === 0 || loading) return;
 
     // Ensure all routines have at least one day and current user ID
     const validated = parsedPreview.map((r) => ({
@@ -215,7 +216,16 @@ export function PasteAiRoutineModal({
       days: r.days && r.days.length > 0 && !r.days.includes('Any Day') ? r.days : ['Monday', 'Wednesday', 'Friday'],
     }));
 
-    onRoutinesSaved(validated);
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      await onRoutinesSaved(validated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'These routines weren’t saved. Try again.');
+      return;
+    } finally {
+      setLoading(false);
+    }
     onClose();
     setText('');
     setParsedPreview(null);
@@ -518,9 +528,9 @@ export function PasteAiRoutineModal({
                 Back
               </button>
 
-              <button type="button" onClick={handleConfirmSave} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+              <button type="button" onClick={handleConfirmSave} disabled={loading} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
                 <Check className="w-4 h-4 stroke-[2.5]" />
-                <span>Save to my routines</span>
+                <span>{loading ? 'Saving…' : 'Save to my routines'}</span>
               </button>
             </div>
           </div>

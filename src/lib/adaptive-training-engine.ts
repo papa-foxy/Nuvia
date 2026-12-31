@@ -28,6 +28,8 @@ import type {
   RoutineReadiness,
 } from '../types/adaptive-training';
 
+import { isRoutineLog, logDay, workoutCompletion } from './workout-log';
+
 /** Muscles at or above this are treated as recovered. */
 const READY_AT = 90;
 
@@ -76,16 +78,11 @@ export class AdaptiveTrainingEngine {
     }
 
     // 2. Check logs recorded on this target date
-    const dayLogs = logs.filter((l) => (l.created_at || '').startsWith(targetDate));
-    const routineLog = dayLogs.find((l) => l.source === 'routine');
+    const dayLogs = logs.filter((l) => logDay(l) === targetDate);
+    const routineLogs = dayLogs.filter(isRoutineLog);
 
-    if (routineLog) {
-      const executed = routineLog.ai_analysis?.executed_count;
-      const total = routineLog.ai_analysis?.total_exercises;
-      if (typeof executed === 'number' && typeof total === 'number' && total > 0 && executed < total) {
-        return 'partial_workout';
-      }
-      return 'completed_workout';
+    if (routineLogs.length > 0) {
+      return routineLogs.every((l) => workoutCompletion(l)?.isPartial) ? 'partial_workout' : 'completed_workout';
     }
 
     // Check if other workouts/exercises were logged
@@ -196,12 +193,17 @@ export class AdaptiveTrainingEngine {
     }
 
     // Inspect actual logs
-    const dayLogs = logs.filter((l) => (l.created_at || '').startsWith(date));
+    const dayLogs = logs.filter((l) => logDay(l) === date);
     const totalDuration = dayLogs.reduce((acc, l) => acc + (Number(l.duration_minutes) || 0), 0);
     const totalCalories = dayLogs.reduce((acc, l) => acc + (Number(l.calories_burned) || 0), 0);
     const exerciseNames = dayLogs.map((l) => cleanActivityTitle(l.exercise_type).title);
 
-    const routineLog = dayLogs.find((l) => l.source === 'routine');
+    // The planned routine counts first, then the most complete one.
+    const routineLogs = dayLogs.filter(isRoutineLog);
+    const routineLog =
+      routineLogs.find((l) => l.ai_analysis?.routine_id === plannedRoutine?.id && !workoutCompletion(l)?.isPartial) ??
+      routineLogs.find((l) => !workoutCompletion(l)?.isPartial) ??
+      routineLogs[0];
 
     let actualStatus: 'none' | 'partial' | 'completed' | 'alternative_activity' | 'rest_taken' = 'none';
     let difference: PlannedVsActualComparison['difference'] = 'rest_as_planned';
@@ -209,12 +211,11 @@ export class AdaptiveTrainingEngine {
     let totalExercisesCount: number | undefined;
 
     if (routineLog) {
-      const executed = routineLog.ai_analysis?.executed_count;
-      const total = routineLog.ai_analysis?.total_exercises;
-      completedExercisesCount = executed;
-      totalExercisesCount = total;
+      const completion = workoutCompletion(routineLog);
+      completedExercisesCount = completion?.doneExercises;
+      totalExercisesCount = completion?.totalExercises;
 
-      if (typeof executed === 'number' && typeof total === 'number' && total > 0 && executed < total) {
+      if (completion?.isPartial) {
         actualStatus = 'partial';
         difference = 'partial_completed';
       } else {
@@ -544,11 +545,10 @@ export class AdaptiveTrainingEngine {
 
     // A) Partial workout earlier today
     if (todayState === 'partial_workout') {
-      const routineLog = logs.find(
-        (l) => (l.created_at || '').startsWith(todayStr) && l.source === 'routine'
-      );
-      const executed = routineLog?.ai_analysis?.executed_count || 3;
-      const total = routineLog?.ai_analysis?.total_exercises || 6;
+      const routineLog = logs.find((l) => logDay(l) === todayStr && isRoutineLog(l));
+      const completion = routineLog ? workoutCompletion(routineLog) : null;
+      const executed = completion?.doneExercises ?? 0;
+      const total = completion?.totalExercises || 1;
       const pct = Math.round((executed / total) * 100);
 
       return {
@@ -559,7 +559,8 @@ export class AdaptiveTrainingEngine {
         totalExercises: total,
         remainingExercises: Math.max(0, total - executed),
         percentage: pct,
-        reason: `You completed ${executed} of ${total} exercises (${pct}%). You can resume now or save remaining sets.`,
+        saved: true,
+        reason: `You did ${executed} of ${total} exercises, and they’re saved. You can do the others as a new workout, or leave it for today.`,
       };
     }
 

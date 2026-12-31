@@ -78,7 +78,7 @@ export function CheckinSheet({
         </div>
         <label className="block">
           <span className="block text-[13px] font-semibold text-fg-soft mb-1.5">
-            Waist <span className="font-normal text-subtle">(optional)</span>
+            Waist <span className="font-normal text-subtle">(optional, estimates your body fat)</span>
           </span>
           <span className="relative block">
             <input type="number" inputMode="decimal" step="0.5" min={40} max={250} value={waist} onChange={(e) => setWaist(e.target.value)} placeholder="At the belly button" className={field} />

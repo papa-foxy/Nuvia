@@ -13,7 +13,8 @@ import { getFallbackSvg } from '@/lib/exercise-media';
 interface ManualRoutineModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onRoutineSaved: (routine: WorkoutRoutine) => void;
+  /** Throws a message for the user when it couldn't be saved. */
+  onRoutineSaved: (routine: WorkoutRoutine) => Promise<void> | void;
 }
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -44,6 +45,10 @@ export function ManualRoutineModal({
 }: ManualRoutineModalProps) {
   const { user } = useAuth();
   const [title, setTitle] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  // Kept between tries, so trying again can't make a second routine.
+  const [routineId, setRoutineId] = useState(() => `routine-${Date.now()}`);
   const [selectedDays, setSelectedDays] = useState<string[]>(['Monday']);
   const [focus, setFocus] = useState('Full Body');
   const [exercises, setExercises] = useState<RoutineExercise[]>([]);
@@ -146,12 +151,12 @@ export function ManualRoutineModal({
     );
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || exercises.length === 0) return;
+    if (!title.trim() || exercises.length === 0 || saving) return;
 
     const routine: WorkoutRoutine = {
-      id: `routine-${Date.now()}`,
+      id: routineId,
       user_id: user?.id || 'demo-user-001',
       title: title.trim(),
       days: selectedDays,
@@ -160,8 +165,18 @@ export function ManualRoutineModal({
       created_at: new Date().toISOString(),
     };
 
-    onRoutineSaved(routine);
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onRoutineSaved(routine);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'This routine wasn’t saved. Try again.');
+      return;
+    } finally {
+      setSaving(false);
+    }
     // Reset form
+    setRoutineId(`routine-${Date.now()}`);
     setTitle('');
     setSelectedDays(['Monday']);
     setFocus('Full Body');
@@ -352,12 +367,17 @@ export function ManualRoutineModal({
           </div>
 
           <div className="sticky bottom-0 -mx-5 px-5 pt-3 bg-card border-t border-line/60">
+            {saveError && (
+              <p role="alert" className="mb-3 p-3.5 rounded-2xl bg-danger/20 text-red-ink text-[13px] font-medium">
+                {saveError}
+              </p>
+            )}
             <button
               type="submit"
-              disabled={!title.trim() || exercises.length === 0}
+              disabled={!title.trim() || exercises.length === 0 || saving}
               className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-50 text-on-accent font-bold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
             >
-              Save routine
+              {saving ? 'Saving…' : saveError ? 'Try again' : 'Save routine'}
             </button>
           </div>
         </form>

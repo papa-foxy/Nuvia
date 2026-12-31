@@ -64,6 +64,7 @@ export function weightContextForCoach(params: {
   report: ProgressReport;
   targetKg: number | null;
   today: string;
+  bodyFat?: { latest: number; change: number | null } | null;
 }): string | null {
   const { checkins, report, targetKg, today } = params;
   const { latest, daysSince } = weighInStatus(checkins, today);
@@ -77,6 +78,9 @@ export function weightContextForCoach(params: {
     `Planned change: ${signed(report.expectedKgPerWeek)} kg a week.${report.actualKgPerWeek !== null ? ` Actual: ${signed(report.actualKgPerWeek)} kg a week.` : ''}`,
   ];
   if (report.projectedGoalDate && report.weeksToGoal) lines.push(`Goal weight at the current pace: around ${report.projectedGoalDate}.`);
+  if (params.bodyFat) {
+    lines.push(`Body fat, estimated from waist: about ${params.bodyFat.latest}%${params.bodyFat.change !== null ? ` (${signed(params.bodyFat.change)} points since the first measurement)` : ''}. It can be several points off, so discuss the change, not the number.`);
+  }
   if (latest.energy) lines.push(`Energy at the last weigh-in: ${latest.energy} out of 5.`);
   const advice = report.recommendations.filter((r) => r.kind !== 'weigh_in').map((r) => r.title);
   if (advice.length) lines.push(`Nuvia's own suggestions: ${advice.join('; ')}.`);

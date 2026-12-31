@@ -107,6 +107,8 @@ export interface ExerciseLog {
   confidence: ConfidenceLevel | null;
   ai_analysis: any | null;
   created_at?: string;
+  /** Only on this phone so far; never stored in the account. */
+  waiting_upload?: boolean;
 }
 
 export interface DailySummary {

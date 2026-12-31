@@ -14,12 +14,14 @@ import { ExerciseLog } from '@/types/database';
 import { NuviaBottomSheet } from './NuviaBottomSheet';
 import { Card } from '@/components/ui';
 import { getActivityDisplayData } from '@/lib/activity-utils';
+import { dumbbellsUsed, weightLabel } from '@/lib/weight-suggestion';
 
 interface ActivityDetailsModalProps {
   log: ExerciseLog | null;
   isOpen: boolean;
   onClose: () => void;
-  onDelete?: (id: string) => Promise<void> | void;
+  /** Asks before deleting. */
+  onDelete?: (id: string) => void;
 }
 
 export function ActivityDetailsModal({
@@ -28,8 +30,6 @@ export function ActivityDetailsModal({
   onClose,
   onDelete,
 }: ActivityDetailsModalProps) {
-  const [deleting, setDeleting] = useState(false);
-
   if (!isOpen || !log) return null;
 
   const data = getActivityDisplayData(log);
@@ -37,24 +37,16 @@ export function ActivityDetailsModal({
     exercise_id: string;
     name: string;
     target_muscle?: string;
+    unit?: 'reps' | 'sec';
+    pain?: boolean;
     sets?: Array<{ set_number: number; reps: number | string; weight_kg?: number; completed: boolean }>;
   }> | undefined;
 
-  const handleDelete = async () => {
-    if (!onDelete) return;
-    if (confirm(`Delete activity entry "${data.cleanTitle}"?`)) {
-      setDeleting(true);
-      await onDelete(log.id);
-      setDeleting(false);
-      onClose();
-    }
-  };
 
   const headerAction = onDelete ? (
     <button
       type="button"
-      onClick={handleDelete}
-      disabled={deleting}
+      onClick={() => onDelete(log.id)}
       className="w-10 h-10 rounded-full bg-elevated hover:bg-danger/20 flex items-center justify-center text-muted hover:text-red-ink transition-colors cursor-pointer disabled:opacity-50"
       title="Delete activity record"
       aria-label="Delete activity"
@@ -170,7 +162,12 @@ export function ActivityDetailsModal({
                         )}
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-fg leading-snug break-words">{item.name}</p>
-                          {item.target_muscle && <p className="text-xs text-muted">{item.target_muscle}</p>}
+                          {item.target_muscle && (
+                            <p className="text-xs text-muted">
+                              {item.target_muscle}
+                              {item.pain && <span className="text-red-ink font-semibold"> · hurt</span>}
+                            </p>
+                          )}
                         </div>
                       </div>
                       <span className="shrink-0 text-xs font-semibold text-fg-soft tabular-nums">
@@ -188,8 +185,8 @@ export function ActivityDetailsModal({
                               s.completed ? 'bg-activity/20 text-activity-ink' : 'bg-elevated text-muted'
                             }`}
                           >
-                            Set {s.set_number || sIdx + 1}: {s.reps} reps
-                            {s.weight_kg ? ` · ${s.weight_kg}kg` : ''}
+                            Set {s.set_number || sIdx + 1}: {s.reps} {item.unit === 'sec' ? 'sec' : 'reps'}
+                            {s.weight_kg ? ` · ${weightLabel(Number(s.weight_kg), dumbbellsUsed(item.name))}` : ''}
                           </span>
                         ))}
                       </div>

@@ -13,10 +13,12 @@ import {
   getUserCalculationContext,
   storeCalorieCorrection,
 } from '@/lib/calculator';
+import { bodyFatProgress } from '@/lib/body-fat';
 import { buildProgressReport } from '@/lib/progress-report';
 import { trendWeights, type ProgressRecommendation, type ProgressReport } from '@/lib/progress-tracker';
 import type { BodyCheckin, ExerciseLog, Goal, Profile } from '@/types/database';
 import type { WorkoutRoutine } from '@/types/routine';
+import { saveProblem } from '@/lib/save-messages';
 
 interface Props {
   userId?: string;
@@ -171,18 +173,21 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
     // Store it as a correction on the formula target (which already includes any
     // earlier correction), so every screen and later recalculations land on the
     // number the user accepted.
-    storeCalorieCorrection(userId, getCalorieCorrection(userId) + (r.newCalorieTarget - calc.calorie_target));
+    const before = getCalorieCorrection(userId);
+    storeCalorieCorrection(userId, before + (r.newCalorieTarget - calc.calorie_target));
     const next = calculateTargets(getUserCalculationContext(profile, goals));
-    await DataService.saveGoals({
-      id: goals?.id || '',
-      user_id: userId,
+    try {
+      await DataService.updateGoals(userId, {
       calorie_target: next.calorie_target,
       protein_target: next.protein_target,
       carbohydrate_target: next.carbohydrate_target,
       fat_target: next.fat_target,
-      exercise_minutes_target: goals?.exercise_minutes_target || next.exercise_minutes_target,
-      target_weight_kg: goals?.target_weight_kg ?? profile?.target_weight_kg ?? null,
-    });
+      });
+    } catch (err) {
+      storeCalorieCorrection(userId, before);
+      setNotice(saveProblem(err, 'Your daily target wasn’t changed'));
+      return;
+    }
     NuviaCache.invalidatePrefix('today-');
     dismiss(r);
     setNotice(`Daily target is now ${next.calorie_target.toLocaleString()} kcal.`);
@@ -191,6 +196,7 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
 
   const series = useMemo(() => trendWeights(checkins || []).slice(-30), [checkins]);
   const target = Number(goals?.target_weight_kg) || Number(profile?.target_weight_kg) || null;
+  const bodyFat = bodyFatProgress(checkins || [], profile?.sex, profile?.height_cm);
   const status = report ? STATUS_STYLE[report.status] : null;
 
   return (
@@ -228,6 +234,14 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
           ) : null}
         </div>
 
+        {bodyFat && (
+          <p className="text-[13px] text-muted">
+            <span className="font-bold text-fg tabular-nums">About {bodyFat.latest}% body fat</span>
+            {bodyFat.change !== null && bodyFat.change !== 0 && `, ${bodyFat.change < 0 ? 'down' : 'up'} ${Math.abs(bodyFat.change)} points since you started`}. Estimated from
+            your waist, so watch the change more than the number.
+          </p>
+        )}
+
         {series.length >= 2 && <WeightChart series={series} target={target} />}
 
         <button
@@ -252,7 +266,7 @@ export function BodyProgressSection({ userId, profile, goals, routines, logs, on
               <Stat label="Your pace" value={`${signed(report.actualKgPerWeek)} kg/wk`} />
               <Stat label="Planned" value={`${signed(report.expectedKgPerWeek)} kg/wk`} />
               {report.estimatedTdee && <Stat label="Your real burn" value={`~${report.estimatedTdee.toLocaleString()} kcal`} hint="from food vs weight" />}
-              <Stat label="Meals logged" value={`${Math.round(report.loggingRate * 100)}%`} hint="last 3 weeks" />
+              <Stat label="Meals logged" value={`${Math.round(report.loggingRate * 100)}%`} hint="full days, last 3 weeks" />
             </div>
           )}
 

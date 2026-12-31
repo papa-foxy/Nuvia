@@ -1,4 +1,5 @@
 import { createClient, isSupabaseConfigured } from './supabase/client';
+import { detectMealType } from './meal-time';
 import type { ScreenshotActivity } from './activity-screenshot';
 import type {
   NaturalLanguageLoggingContext,
@@ -194,6 +195,11 @@ export const AiService = {
     text: string;
     context?: NaturalLanguageLoggingContext;
   }): Promise<NaturalLanguageParseResult> {
+    // The meal is decided here: the phone knows the local time, the server does not.
+    const withMealType = (result: NaturalLanguageParseResult): NaturalLanguageParseResult =>
+      result.meal_data
+        ? { ...result, meal_data: { ...result.meal_data, meal_type: detectMealType(params.text) } }
+        : result;
     try {
       const res = await fetch('/api/ai/parse-natural-input', {
         method: 'POST',
@@ -210,11 +216,11 @@ export const AiService = {
         throw new Error(json.error || 'Failed to interpret natural language input');
       }
 
-      return json.data;
+      return withMealType(json.data);
     } catch (err: any) {
       console.warn('parseNaturalInput error, falling back to local engine:', err);
       const { parseNaturalLanguageLocally } = await import('./natural-language-parser');
-      return parseNaturalLanguageLocally(params.text, params.context);
+      return withMealType(parseNaturalLanguageLocally(params.text, params.context));
     }
   },
 };

@@ -7,7 +7,7 @@
 //   on a slow connection (and when offline).
 // - API calls and other sites (Supabase, Gemini) are never cached here: the
 //   app keeps its own data cache, and responses can hold private data.
-const CACHE_NAME = 'nuvia-pwa-v14';
+const CACHE_NAME = 'nuvia-pwa-v15';
 const ASSETS_TO_CACHE = [
   '/',
   '/manifest.json',

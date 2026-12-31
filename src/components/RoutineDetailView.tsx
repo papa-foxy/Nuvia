@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Timer,
   ArrowLeft,
@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Flame,
   Trash2,
-  Award,
   Minus,
   Plus,
   Pencil,
@@ -19,556 +18,347 @@ import {
   Check,
   History,
 } from 'lucide-react';
-import { WorkoutRoutine, RoutineExercise, LoggedSet, ExercisePerformance, RoutineWorkoutStats } from '@/types/routine';
+import type { LoggedSet, RoutineExercise, WorkoutRoutine } from '@/types/routine';
+import type { ExerciseLog } from '@/types/database';
 import { ExerciseVideoModal } from './ExerciseVideoModal';
 import { ExerciseReplaceModal } from './ExerciseReplaceModal';
-import { calculateWorkoutCalories } from '@/lib/calorie-calculator';
-import { DataService, getLocalDateString } from '@/lib/data-service';
-import { useAuth } from '@/lib/auth-context';
 import { ExerciseThumbnail } from './ExerciseThumbnail';
+import { ConfirmSheet } from './ConfirmSheet';
+import { NuviaBottomSheet } from './NuviaBottomSheet';
 import { RoutineMuscleStrip } from './workout/RoutineMuscleStrip';
-import type { ExerciseLog } from '@/types/database';
+import { HoldTimer } from './workout/HoldTimer';
+import { FinishWorkoutSheet } from './workout/FinishWorkoutSheet';
+import { DumbbellSheet } from './workout/DumbbellSheet';
+import { SuggestionCard } from './workout/SuggestionCard';
+import { useWorkoutSession } from './workout/useWorkoutSession';
 import { Card, ProgressBar, Skeleton } from './ui';
+import { useAuth } from '@/lib/auth-context';
 import { cleanActivityTitle } from '@/lib/activity-utils';
+import { FitnessContextService } from '@/lib/fitness-context-service';
+import { NuviaCache } from '@/lib/nuvia-cache';
+import { formatAmount, parseRepTarget } from '@/lib/rep-target';
+import { prepareSound } from '@/lib/workout-signals';
+import { performancesOf } from '@/lib/workout-log';
+import { clearActiveWorkout, readActiveWorkout, workoutCalories, workoutProgress } from '@/lib/workout-session';
 import {
-  NuviaCache,
-  todaySummaryKey,
-  todayActivityKey,
-  exerciseLogsKey,
-} from '@/lib/nuvia-cache';
+  dumbbellsUsed,
+  exerciseHistory,
+  lastTimeLabel,
+  loggedDumbbells,
+  suggestNext,
+  totalLabel,
+  weightLabel,
+  workingWeight,
+  type Suggestion,
+} from '@/lib/weight-suggestion';
+
+export type RoutineStartMode = 'overview' | 'workout' | 'finish';
 
 interface RoutineDetailViewProps {
   routine: WorkoutRoutine;
+  /** Every routine, to say what comes next. */
+  routines?: WorkoutRoutine[];
   onBack: () => void;
   onDeleteRoutine: (id: string) => void;
   onEditRoutine?: (routine: WorkoutRoutine) => void;
   onDuplicateRoutine?: (routineId: string) => void;
   onWorkoutFinished?: () => void;
   onNavigateHome?: () => void;
-  initialMode?: 'overview' | 'workout';
-  /** Recent exercise logs, for the muscle recovery strip. */
+  /** Opens another unfinished workout: to continue it, or to finish and save it. */
+  onOpenUnfinished?: (routine: WorkoutRoutine, mode: 'workout' | 'finish') => void;
+  initialMode?: RoutineStartMode;
+  /** The user's activities: past weights, totals and muscle recovery come from these. */
   recentLogs?: ExerciseLog[];
+  logsLoading?: boolean;
+  /** Message from the page around it (saved, removed, failed). */
+  banner?: React.ReactNode;
 }
 
-type WorkoutStatus = 'idle' | 'active' | 'paused' | 'finished';
+const askedKey = (userId?: string) => `nuvia_dumbbells_asked_${userId || 'demo'}`;
 
-function parseTargetReps(repsStr: string): number {
-  const match = repsStr.match(/\d+/);
-  return match ? parseInt(match[0], 10) : 10;
-}
+const formatTimer = (seconds: number): string =>
+  `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+
+const shortName = (name: string) => name.replace(/\s*\(.*?\)\s*/g, ' ').trim();
 
 export function RoutineDetailView({
-  routine: initialRoutine,
+  routine,
+  routines = [],
   onBack,
   onDeleteRoutine,
   onEditRoutine,
   onDuplicateRoutine,
   onWorkoutFinished,
   onNavigateHome,
+  onOpenUnfinished,
   initialMode = 'overview',
   recentLogs = [],
+  logsLoading = false,
+  banner,
 }: RoutineDetailViewProps) {
-  const { user, profile, refreshProfileAndGoals } = useAuth();
+  const { user, profile, signOut } = useAuth();
+  const userId = user?.id;
+  const [openedAt] = useState(() => Date.now());
 
-  // Active routine (can be updated if exercises are replaced in session)
-  const [currentRoutine, setCurrentRoutine] = useState<WorkoutRoutine>(initialRoutine);
-  useEffect(() => {
-    setCurrentRoutine(initialRoutine);
-  }, [initialRoutine]);
+  // Another workout that was never finished. It is never overwritten without asking.
+  const [unfinished, setUnfinished] = useState(() => {
+    const saved = readActiveWorkout(userId);
+    return saved && saved.routine.id !== routine.id ? saved : null;
+  });
+  const [askUnfinished, setAskUnfinished] = useState(initialMode === 'workout' && !!unfinished);
 
-  // View mode: 'overview' (Apple-inspired summary & stats) vs 'workout' (live session player)
-  const [viewMode, setViewMode] = useState<'overview' | 'workout'>(initialMode);
+  const session = useWorkoutSession(routine, userId, initialMode);
+  const { workout, status, started, elapsedSeconds, restSeconds } = session;
+  const currentRoutine = workout.routine;
 
-  // Lifetime stats from actual previous logs
-  const [stats, setStats] = useState<RoutineWorkoutStats | null>(null);
-  const [loadingStats, setLoadingStats] = useState(true);
-
-  // Recovery awareness: muscles trained in last 48h
-  const [recentMuscles, setRecentMuscles] = useState<string[]>([]);
-
-  // Progressive overload history: exercise name -> last session string
-  const [exerciseHistoryMap, setExerciseHistoryMap] = useState<Record<string, string>>({});
-  // Last session's completed sets per exercise (by lower-cased name), shown beside each set row.
-  const [previousSetsMap, setPreviousSetsMap] = useState<Record<string, LoggedSet[]>>({});
-
-  // Active workout session state
-  const [status, setStatus] = useState<WorkoutStatus>('idle');
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-  // Set-by-set tracking state: exerciseId -> LoggedSet[]
-  const [sessionSets, setSessionSets] = useState<Record<string, LoggedSet[]>>({});
-
-  // Rest countdown timer state
-  const [restSecondsRemaining, setRestSecondsRemaining] = useState<number | null>(null);
-  const [isRestTimerActive, setIsRestTimerActive] = useState(false);
-  const restTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Duration in minutes
-  const defaultEstMinutes = Math.max(10, currentRoutine.exercises.length * 3);
-  const [durationMinutes, setDurationMinutes] = useState<number>(defaultEstMinutes);
-  const [hasManuallyAdjusted, setHasManuallyAdjusted] = useState<boolean>(false);
-
-  // Modals
+  const [viewMode, setViewMode] = useState<'overview' | 'workout'>(
+    started && initialMode !== 'overview' ? 'workout' : 'overview',
+  );
+  const [finishing, setFinishing] = useState(initialMode === 'finish' && started);
+  // Whether to run the clock again when the user goes back from the review.
+  const resumeAfterReview = useRef(initialMode === 'finish');
+  const [discarding, setDiscarding] = useState(false);
   const [selectedVideoExercise, setSelectedVideoExercise] = useState<RoutineExercise | null>(null);
   const [replacingExercise, setReplacingExercise] = useState<RoutineExercise | null>(null);
-  const [showCompletionModal, setShowCompletionModal] = useState(false);
+  const [hold, setHold] = useState<{ exercise: RoutineExercise; index: number; goal: number } | null>(null);
 
-  // Stopwatch timer ref
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  // Guard against double-save (e.g. rapid taps on Finish)
-  const isSavingRef = useRef(false);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const ACTIVE_STORAGE_KEY = `nuvia_active_workout_${user?.id || 'demo'}`;
-
-  // Initialize or restore active workout session
-  useEffect(() => {
-    let restored = false;
+  // Dumbbells: asked once, and always changeable from the overview.
+  const [owned, setOwned] = useState<number[] | null>(
+    () => FitnessContextService.getStoredPreferences(userId).owned_dumbbells_kg ?? null,
+  );
+  const [dumbbellsOpen, setDumbbellsOpen] = useState(false);
+  const [dumbbellsAsked, setDumbbellsAsked] = useState(() => {
     try {
-      const savedRaw = localStorage.getItem(ACTIVE_STORAGE_KEY);
-      if (savedRaw) {
-        const saved = JSON.parse(savedRaw);
-        const age = Date.now() - (saved.lastSavedAt || 0);
-        const isFresh = age < 18 * 60 * 60 * 1000; // within 18h
-        if (isFresh && saved.routineId === currentRoutine.id && saved.sessionSets) {
-          setSessionSets(saved.sessionSets);
-          if (typeof saved.durationMinutes === 'number') setDurationMinutes(saved.durationMinutes);
-          if (typeof saved.hasManuallyAdjusted === 'boolean') setHasManuallyAdjusted(saved.hasManuallyAdjusted);
-
-          const timePassed = Math.floor(age / 1000);
-          if (saved.status === 'active') {
-            // Add background time elapsed (capped at 1 hour to prevent runaway timer if left open)
-            setElapsedSeconds((saved.elapsedSeconds || 0) + Math.min(Math.max(0, timePassed), 3600));
-            setStatus('active');
-            setViewMode('workout');
-          } else if (saved.status === 'paused') {
-            setElapsedSeconds(saved.elapsedSeconds || 0);
-            setStatus('paused');
-            setViewMode('workout');
-          }
-          restored = true;
-        }
-      }
-    } catch (e) {
-      console.warn('Could not restore active session from localStorage:', e);
+      return localStorage.getItem(askedKey(userId)) === '1';
+    } catch {
+      return true;
     }
-
-    if (!restored) {
-      const initialSetsMap: Record<string, LoggedSet[]> = {};
-      currentRoutine.exercises.forEach((ex) => {
-        const targetReps = parseTargetReps(ex.reps);
-        const setCount = Math.max(1, ex.sets || 3);
-        initialSetsMap[ex.id] = Array.from({ length: setCount }, (_, i) => ({
-          set_number: i + 1,
-          reps: targetReps,
-          weight_kg: ex.target_weight_kg || undefined,
-          completed: false,
-        }));
-      });
-      setSessionSets(initialSetsMap);
+  });
+  const usedDumbbells = useMemo(() => loggedDumbbells(recentLogs), [recentLogs]);
+  const hasDumbbells = currentRoutine.exercises.some((ex) => dumbbellsUsed(ex.name) > 0);
+  const stopAsking = () => {
+    setDumbbellsAsked(true);
+    try {
+      localStorage.setItem(askedKey(userId), '1');
+    } catch {
+      /* asked again next time */
     }
-  }, [currentRoutine.id, user?.id, ACTIVE_STORAGE_KEY]);
+  };
 
-  // Continuous autosave of active workout state to localStorage
-  useEffect(() => {
-    if (status === 'active' || status === 'paused') {
-      try {
-        localStorage.setItem(
-          ACTIVE_STORAGE_KEY,
-          JSON.stringify({
-            routineId: currentRoutine.id,
-            routineTitle: currentRoutine.title,
-            routine: currentRoutine,
-            sessionSets,
-            elapsedSeconds,
-            durationMinutes,
-            hasManuallyAdjusted,
-            status,
-            lastSavedAt: Date.now(),
-          })
-        );
-      } catch (err) {
-        console.warn('Failed to autosave active workout:', err);
-      }
-    }
-  }, [status, sessionSets, elapsedSeconds, durationMinutes, hasManuallyAdjusted, currentRoutine, ACTIVE_STORAGE_KEY]);
+  // What happened last time, and what that means for today.
+  const past = useMemo(
+    () => new Map(currentRoutine.exercises.map((ex) => [ex.id, exerciseHistory(recentLogs, ex.name)])),
+    [currentRoutine.exercises, recentLogs],
+  );
+  const suggestions = useMemo(
+    () =>
+      new Map<string, Suggestion | null>(
+        currentRoutine.exercises.map((ex) => [
+          ex.id,
+          suggestNext({ name: ex.name, reps: ex.reps, history: past.get(ex.id) || [], owned, logged: usedDumbbells }),
+        ]),
+      ),
+    [currentRoutine.exercises, past, owned, usedDumbbells],
+  );
 
-  // Flush active workout state on visibilitychange (tab switch) or beforeunload (window close)
-  useEffect(() => {
-    const handleFlush = () => {
-      if (status === 'active' || status === 'paused') {
-        try {
-          localStorage.setItem(
-            ACTIVE_STORAGE_KEY,
-            JSON.stringify({
-              routineId: currentRoutine.id,
-              routineTitle: currentRoutine.title,
-              routine: currentRoutine,
-              sessionSets,
-              elapsedSeconds,
-              durationMinutes,
-              hasManuallyAdjusted,
-              status,
-              lastSavedAt: Date.now(),
-            })
-          );
-        } catch {
-          // ignore
-        }
-      }
+  // Totals for this routine, from the same logs.
+  const stats = useMemo(() => {
+    const title = cleanActivityTitle(currentRoutine.title).title.toLowerCase();
+    const mine = recentLogs.filter(
+      (l) => l.ai_analysis?.routine_id === currentRoutine.id || (l.exercise_type || '').toLowerCase() === title,
+    );
+    return {
+      count: mine.length,
+      last: mine[0]?.created_at ?? null,
+      minutes: mine.reduce((n, l) => n + (Number(l.duration_minutes) || 0), 0),
+      kcal: mine.reduce((n, l) => n + (Number(l.calories_burned) || 0), 0),
     };
+  }, [recentLogs, currentRoutine.id, currentRoutine.title]);
 
-    window.addEventListener('beforeunload', handleFlush);
-    document.addEventListener('visibilitychange', handleFlush);
-    return () => {
-      window.removeEventListener('beforeunload', handleFlush);
-      document.removeEventListener('visibilitychange', handleFlush);
-    };
-  }, [status, currentRoutine, sessionSets, elapsedSeconds, durationMinutes, hasManuallyAdjusted, ACTIVE_STORAGE_KEY]);
-
-  // Load real routine stats, recovery info, and progressive overload history
+  // Start each exercise at the weight used last time. Done once per exercise, so clearing it sticks.
+  const prefilled = useRef(new Set<string>());
+  const { editSets } = session;
   useEffect(() => {
-    let isMounted = true;
-
-    async function loadData() {
-      setLoadingStats(true);
-      try {
-        const [statsData, recentMuscleData] = await Promise.all([
-          DataService.getRoutineWorkoutStats(currentRoutine.id, currentRoutine.title, user?.id),
-          DataService.getRecentMuscleTrainingHistory(user?.id),
-        ]);
-
-        if (!isMounted) return;
-        setStats(statsData);
-        setRecentMuscles(recentMuscleData.map((m) => m.muscle.toLowerCase()));
-
-        // Fetch previous performance for each exercise
-        const historyMap: Record<string, string> = {};
-        const previousMap: Record<string, LoggedSet[]> = {};
-        for (const ex of currentRoutine.exercises) {
-          const prev = await DataService.getExercisePerformanceHistory(ex.name, user?.id);
-          if (prev && prev.sets.length > 0) {
-            const completedSets = prev.sets.filter((s) => s.completed);
-            const repSummary = completedSets.map((s) => s.reps).join(', ');
-            const weightPrefix = prev.sets[0]?.weight_kg ? `${prev.sets[0].weight_kg}kg · ` : '';
-            historyMap[ex.name.toLowerCase()] = `${weightPrefix}${repSummary} reps`;
-            previousMap[ex.name.toLowerCase()] = completedSets;
-
-            // Pre-fill working weight from previous session if sets are unassigned
-            if (prev.sets[0]?.weight_kg) {
-              const lastWeight = prev.sets[0].weight_kg;
-              setSessionSets((prevSets) => {
-                const currentSets = prevSets[ex.id];
-                if (!currentSets) return prevSets;
-                const needsPrefill = currentSets.every((s) => !s.weight_kg);
-                if (!needsPrefill) return prevSets;
-                return {
-                  ...prevSets,
-                  [ex.id]: currentSets.map((s) => ({ ...s, weight_kg: lastWeight })),
-                };
-              });
-            }
-          }
-        }
-        if (isMounted) {
-          setExerciseHistoryMap(historyMap);
-          setPreviousSetsMap(previousMap);
-        }
-      } catch (err) {
-        console.warn('Failed to load routine stats:', err);
-      } finally {
-        if (isMounted) setLoadingStats(false);
-      }
+    if (logsLoading) return;
+    for (const ex of currentRoutine.exercises) {
+      if (prefilled.current.has(ex.id)) continue;
+      prefilled.current.add(ex.id);
+      const weight = workingWeight(past.get(ex.id)?.[0]?.done || []);
+      if (!weight) continue;
+      editSets(ex.id, (sets) =>
+        sets.some((s) => s.weight_kg || s.completed) ? sets : sets.map((s) => ({ ...s, weight_kg: weight })),
+      );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logsLoading, past]);
 
-    loadData();
-    return () => {
-      isMounted = false;
-    };
-  }, [currentRoutine.id, currentRoutine.title, user?.id]);
-
-  // Stopwatch timer interval
-  useEffect(() => {
-    if (status === 'active') {
-      timerRef.current = setInterval(() => {
-        setElapsedSeconds((prev) => {
-          const next = prev + 1;
-          if (!hasManuallyAdjusted && next >= 60) {
-            setDurationMinutes(Math.max(1, Math.round(next / 60)));
-          }
-          return next;
-        });
-      }, 1000);
-    } else {
-      if (timerRef.current) {
-        clearInterval(timerRef.current);
-        timerRef.current = null;
-      }
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [status, hasManuallyAdjusted]);
-
-  // Rest countdown timer interval
-  useEffect(() => {
-    if (isRestTimerActive && restSecondsRemaining !== null && restSecondsRemaining > 0) {
-      restTimerRef.current = setInterval(() => {
-        setRestSecondsRemaining((prev) => {
-          if (prev === null || prev <= 1) {
-            setIsRestTimerActive(false);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    } else {
-      if (restTimerRef.current) {
-        clearInterval(restTimerRef.current);
-        restTimerRef.current = null;
-      }
-    }
-
-    return () => {
-      if (restTimerRef.current) clearInterval(restTimerRef.current);
-    };
-  }, [isRestTimerActive, restSecondsRemaining]);
-
-  // Set-level management
-  const handleToggleSetComplete = (exId: string, setIndex: number, restSeconds: number = 90) => {
-    setSessionSets((prev) => {
-      const sets = prev[exId] ? [...prev[exId]] : [];
-      if (sets[setIndex]) {
-        const nextComplete = !sets[setIndex].completed;
-        sets[setIndex] = { ...sets[setIndex], completed: nextComplete };
-
-        // If completing a set and workout is active, start rest timer!
-        if (nextComplete && (status === 'active' || status === 'paused')) {
-          setRestSecondsRemaining(restSeconds);
-          setIsRestTimerActive(true);
-        }
-      }
-      return { ...prev, [exId]: sets };
-    });
-  };
-
-  const handleUpdateSetReps = (exId: string, setIndex: number, delta: number) => {
-    setSessionSets((prev) => {
-      const sets = prev[exId] ? [...prev[exId]] : [];
-      if (sets[setIndex]) {
-        const newReps = Math.max(1, sets[setIndex].reps + delta);
-        sets[setIndex] = { ...sets[setIndex], reps: newReps };
-      }
-      return { ...prev, [exId]: sets };
-    });
-  };
-
-  const handleUpdateSetWeight = (exId: string, setIndex: number, weight: number | undefined) => {
-    setSessionSets((prev) => {
-      const sets = prev[exId] ? [...prev[exId]] : [];
-      if (sets[setIndex]) {
-        sets[setIndex] = { ...sets[setIndex], weight_kg: weight };
-      }
-      return { ...prev, [exId]: sets };
-    });
-  };
-
-  const handleAddSet = (exId: string, targetReps: number = 10) => {
-    setSessionSets((prev) => {
-      const sets = prev[exId] ? [...prev[exId]] : [];
-      const newSetNumber = sets.length + 1;
-      const lastSet = sets[sets.length - 1];
-      const newSet: LoggedSet = {
-        set_number: newSetNumber,
-        reps: lastSet ? lastSet.reps : targetReps,
-        weight_kg: lastSet?.weight_kg,
-        completed: false,
-      };
-      return { ...prev, [exId]: [...sets, newSet] };
-    });
-  };
-
-  const handleRemoveSet = (exId: string, setIndex: number) => {
-    setSessionSets((prev) => {
-      const sets = prev[exId] ? [...prev[exId]] : [];
-      if (sets.length <= 1) return prev; // keep at least 1 set
-      const filtered = sets.filter((_, i) => i !== setIndex).map((s, idx) => ({ ...s, set_number: idx + 1 }));
-      return { ...prev, [exId]: filtered };
-    });
-  };
-
-  // Skip & Replace Exercise in session
-  const handleReplaceExercise = (originalExId: string, replacement: RoutineExercise) => {
-    setCurrentRoutine((prev) => ({
-      ...prev,
-      exercises: prev.exercises.map((e) => (e.id === originalExId ? replacement : e)),
-    }));
-
-    // Transfer sets to new exercise id
-    setSessionSets((prev) => {
-      const existingSets = prev[originalExId] || [];
-      const next = { ...prev };
-      delete next[originalExId];
-      next[replacement.id] = existingSets;
-      return next;
-    });
-  };
-
-  const handleAdjustDuration = (delta: number) => {
-    setHasManuallyAdjusted(true);
-    setDurationMinutes((prev) => Math.max(1, Math.min(180, prev + delta)));
-  };
-
-  const formatTimer = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
+  const defaultEstMinutes = Math.max(10, currentRoutine.exercises.length * 3);
+  const progress = workoutProgress(workout);
+  const completedSetsCount = progress.doneSets;
+  const totalSetsCount = progress.totalSets;
+  const progressPercent = totalSetsCount > 0 ? Math.round((completedSetsCount / totalSetsCount) * 100) : 0;
+  const currentCaloriesBurned = workoutCalories(workout, profile?.weight_kg, session.now);
 
   const handleStartWorkout = () => {
+    if (unfinished && !started) {
+      setAskUnfinished(true);
+      return;
+    }
     setViewMode('workout');
-    setStatus('active');
+    if (!started) session.resume();
   };
 
-  const handlePauseWorkout = () => {
-    setStatus('paused');
+  const openFinish = () => {
+    resumeAfterReview.current = status === 'active';
+    session.pause();
+    setFinishing(true);
   };
 
-  const handleResumeWorkout = () => {
-    setStatus('active');
+  const discard = () => {
+    session.reset();
+    setFinishing(false);
+    setViewMode('overview');
   };
 
-  // Execution calculations
-  let totalSetsCount = 0;
-  let completedSetsCount = 0;
-  let completedExercisesCount = 0;
-
-  currentRoutine.exercises.forEach((ex) => {
-    const sets = sessionSets[ex.id] || [];
-    totalSetsCount += sets.length;
-    const finishedSets = sets.filter((s) => s.completed).length;
-    completedSetsCount += finishedSets;
-    if (sets.length > 0 && finishedSets === sets.length) {
-      completedExercisesCount++;
-    }
-  });
-
-  const progressPercent = totalSetsCount > 0 ? Math.round((completedSetsCount / totalSetsCount) * 100) : 0;
-
-  // Dynamic live calories burned calculation
-  const userWeight = profile?.weight_kg || 70;
-  const currentCaloriesBurned = calculateWorkoutCalories({
-    userWeightKg: userWeight,
-    durationMinutes: durationMinutes,
-    focus: currentRoutine.focus,
-    executedExercisesCount: Math.max(1, completedExercisesCount),
-    totalSetsExecuted: Math.max(currentRoutine.exercises.length * 2, completedSetsCount),
-  });
-
-  // Finish Workout: save session snapshot without modifying base routine definition
-  const handleSaveAndConfirm = async (navigateHome: boolean) => {
-    // ── Duplicate-save guard ────────────────────────────────────────────
-    if (isSavingRef.current) return;
-    isSavingRef.current = true;
-    setIsSaving(true);
-
-    // Construct actual set-by-set performance
-    const actualPerformance: ExercisePerformance[] = currentRoutine.exercises.map((ex) => {
-      const logged = sessionSets[ex.id] || [];
-      return {
-        exercise_id: ex.id,
-        name: ex.name,
-        target_muscle: ex.target_muscle,
-        sets: logged,
-      };
-    });
-
-    const completedNames = currentRoutine.exercises
-      .filter((ex) => (sessionSets[ex.id] || []).some((s) => s.completed))
-      .map((ex) => ex.name)
-      .join(', ');
-
-    // Log workout session to database with exact sets, duration, and calories
-    await DataService.addExerciseLog({
-      user_id: user?.id || 'demo-user-001',
-      exercise_type: cleanActivityTitle(currentRoutine.title).title,
-      duration_minutes: durationMinutes,
-      intensity: 'moderate',
-      calories_burned: currentCaloriesBurned,
-      distance_km: null,
-      source: 'routine',
-      description: `Completed ${completedSetsCount}/${totalSetsCount} sets (${completedExercisesCount}/${currentRoutine.exercises.length} exercises) in ${durationMinutes} mins: ${completedNames || currentRoutine.title}`,
-      confidence: 'high',
-      ai_analysis: {
-        routine_id: currentRoutine.id,
-        routine_title: currentRoutine.title,
-        executed_count: completedExercisesCount,
-        total_exercises: currentRoutine.exercises.length,
-        calories: currentCaloriesBurned,
-        user_adjusted_duration: hasManuallyAdjusted,
-        actual_performance: actualPerformance,
-      },
-    });
-
-    // Clear in-progress workout snapshot
-    try {
-      localStorage.removeItem(ACTIVE_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-
-    // Invalidate caches so other tabs/screens immediately see newly recorded exercises & calories
-    const uid = user?.id || 'demo-user-001';
-    const dateStr = getLocalDateString(new Date());
-    NuviaCache.invalidate(todaySummaryKey(uid, dateStr));
-    NuviaCache.invalidate(todayActivityKey(uid, dateStr));
-    NuviaCache.invalidate(exerciseLogsKey(uid));
-    NuviaCache.invalidatePrefix('today-summary:');
-    NuviaCache.invalidatePrefix('today-activity:');
-    NuviaCache.invalidatePrefix('exercise-logs:');
-
-    await refreshProfileAndGoals();
-    setShowCompletionModal(false);
-    setIsSaving(false);
-    isSavingRef.current = false;
+  const handleStored = () => {
+    session.end();
+    for (const prefix of ['today-', 'exercise-logs:']) NuviaCache.invalidatePrefix(prefix);
+    FitnessContextService.invalidateFitnessContext(userId);
     onWorkoutFinished?.();
-
-    if (navigateHome && onNavigateHome) {
-      onNavigateHome();
-    } else {
-      onBack();
-    }
   };
 
-  const handleDiscardWorkout = () => {
-    if (confirm('Discard this in-progress workout session? Tracked progress for this session will be reset.')) {
-      try {
-        localStorage.removeItem(ACTIVE_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-      setStatus('idle');
-      setElapsedSeconds(0);
-      setViewMode('overview');
-      const initialSetsMap: Record<string, LoggedSet[]> = {};
-      currentRoutine.exercises.forEach((ex) => {
-        const targetReps = parseTargetReps(ex.reps);
-        const setCount = Math.max(1, ex.sets || 3);
-        initialSetsMap[ex.id] = Array.from({ length: setCount }, (_, i) => ({
-          set_number: i + 1,
-          reps: targetReps,
-          weight_kg: ex.target_weight_kg || undefined,
-          completed: false,
-        }));
-      });
-      setSessionSets(initialSetsMap);
-    }
+  const changeAmount = (exId: string, index: number, delta: number) =>
+    session.editSets(exId, (sets) =>
+      sets.map((s, i) => (i === index ? { ...s, reps: Math.max(1, s.reps + delta), left_sec: undefined, right_sec: undefined } : s)),
+    );
+
+  const changeWeight = (exId: string, index: number, weight: number | undefined) =>
+    session.editSets(exId, (sets) => sets.map((s, i) => (i === index ? { ...s, weight_kg: weight } : s)));
+
+  const addSet = (exId: string, amount: number) =>
+    session.editSets(exId, (sets) => {
+      const last = sets[sets.length - 1];
+      return [...sets, { set_number: sets.length + 1, reps: last?.reps ?? amount, weight_kg: last?.weight_kg, completed: false }];
+    });
+
+  const removeLastSet = (exId: string) => session.editSets(exId, (sets) => (sets.length > 1 ? sets.slice(0, -1) : sets));
+
+  const applySuggestion = (exId: string, s: Suggestion) =>
+    session.answer(exId, 'used', (sets: LoggedSet[]) =>
+      sets.map((x) => (x.completed ? x : { ...x, reps: s.amount, weight_kg: s.weightKg ?? x.weight_kg })),
+    );
+
+  const startHold = (exercise: RoutineExercise, index: number) => {
+    prepareSound();
+    session.skipRest();
+    session.resume();
+    const s = suggestions.get(exercise.id);
+    const goal = workout.answered[exercise.id] === 'used' && s ? s.amount : parseRepTarget(exercise.reps).max;
+    setHold({ exercise, index, goal });
   };
 
+  const dumbbellQuestion = hasDumbbells && !owned && !dumbbellsAsked && !logsLoading && (
+    <Card className="p-4">
+      <h2 className="text-sm font-bold text-fg">Which dumbbells do you have?</h2>
+      <p className="mt-0.5 text-[13px] text-fg-soft leading-snug">Nuvia then only suggests weights you own.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" onClick={stopAsking} className="h-11 rounded-[var(--radius-control)] bg-elevated text-fg text-[13px] font-semibold cursor-pointer">
+          Not now
+        </button>
+        <button type="button" onClick={() => setDumbbellsOpen(true)} className="h-11 rounded-[var(--radius-control)] bg-accent text-on-accent text-[13px] font-bold cursor-pointer">
+          Choose
+        </button>
+      </div>
+    </Card>
+  );
+
+  const sheets = (
+    <>
+      <DumbbellSheet
+        isOpen={dumbbellsOpen}
+        initial={owned ?? usedDumbbells}
+        onClose={() => setDumbbellsOpen(false)}
+        onSave={(weights) => {
+          FitnessContextService.saveStoredPreferences({ owned_dumbbells_kg: weights }, userId);
+          setOwned(weights);
+          stopAsking();
+          setDumbbellsOpen(false);
+        }}
+      />
+
+      <ExerciseVideoModal
+        exercise={selectedVideoExercise}
+        isOpen={!!selectedVideoExercise}
+        onClose={() => setSelectedVideoExercise(null)}
+      />
+
+      <ConfirmSheet
+        request={
+          discarding
+            ? {
+                title: 'Discard this workout?',
+                body: `${completedSetsCount} ticked ${completedSetsCount === 1 ? 'set' : 'sets'} will be thrown away. This can't be undone.`,
+                confirmLabel: 'Discard',
+                cancelLabel: 'Keep it',
+                onConfirm: discard,
+              }
+            : null
+        }
+        onClose={() => setDiscarding(false)}
+      />
+
+      {/* Another workout is still open: decide what happens to it first */}
+      <NuviaBottomSheet isOpen={askUnfinished && !!unfinished} onClose={() => setAskUnfinished(false)} title="You have an unfinished workout">
+        {unfinished && (
+          <>
+            <p className="text-sm text-fg-soft leading-relaxed tabular-nums">
+              <strong className="text-fg">{cleanActivityTitle(unfinished.routine.title).title}</strong> has {workoutProgress(unfinished).doneSets} of{' '}
+              {workoutProgress(unfinished).totalSets} sets done. What should happen to it?
+            </p>
+            <div className="mt-5 space-y-2">
+              <button
+                type="button"
+                onClick={() => onOpenUnfinished?.(unfinished.routine, 'workout')}
+                className="w-full h-12 rounded-[var(--radius-control)] bg-accent text-on-accent font-bold text-sm cursor-pointer"
+              >
+                Resume it
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenUnfinished?.(unfinished.routine, 'finish')}
+                className="w-full h-12 rounded-[var(--radius-control)] bg-elevated text-fg font-semibold text-sm cursor-pointer"
+              >
+                Finish and save it
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearActiveWorkout(userId);
+                  setUnfinished(null);
+                  setAskUnfinished(false);
+                  setViewMode('workout');
+                  session.resume();
+                }}
+                className="w-full h-12 rounded-[var(--radius-control)] bg-elevated text-red-ink font-semibold text-sm cursor-pointer"
+              >
+                Discard it and start {shortName(cleanActivityTitle(currentRoutine.title).title)}
+              </button>
+            </div>
+          </>
+        )}
+      </NuviaBottomSheet>
+    </>
+  );
 
   // Recovery warning calculation
   const routineFocusLower = (currentRoutine.focus || '').toLowerCase();
+  const recentMuscles = useMemo(() => {
+    const since = openedAt - 48 * 60 * 60 * 1000;
+    return recentLogs
+      .filter((l) => new Date(l.created_at || 0).getTime() > since)
+      .flatMap((l) => performancesOf(l).filter((p) => p.target_muscle && p.sets.some((x) => x.completed)))
+      .map((p) => p.target_muscle.toLowerCase());
+  }, [recentLogs, openedAt]);
   const hasRecentlyTrained = recentMuscles.some(
     (m) => routineFocusLower.includes(m) || currentRoutine.exercises.some((e) => e.target_muscle.toLowerCase() === m)
   );
@@ -623,6 +413,8 @@ export function RoutineDetailView({
           </div>
         </div>
 
+        {banner}
+
         {/* Title, focus and training days */}
         <div>
           <span className="inline-flex items-center text-activity-ink text-xs font-semibold">
@@ -633,7 +425,7 @@ export function RoutineDetailView({
             {currentRoutine.title}
           </h1>
           <p className="mt-1 text-sm text-muted tabular-nums">
-            {currentRoutine.exercises.length} exercises · about {defaultEstMinutes} min
+            {currentRoutine.exercises.length} {currentRoutine.exercises.length === 1 ? 'exercise' : 'exercises'} · about {defaultEstMinutes} min
           </p>
 
           {currentRoutine.description && (
@@ -668,17 +460,21 @@ export function RoutineDetailView({
           className="w-full h-13 rounded-2xl bg-accent hover:bg-accent-hover active:scale-[0.98] text-on-accent font-bold text-[15px] transition-[transform,background-color] flex items-center justify-center gap-2 cursor-pointer"
         >
           <Play className="w-5 h-5 fill-current" />
-          <span>Start workout</span>
+          <span className="tabular-nums">
+            {started ? `Resume workout · ${completedSetsCount} of ${totalSetsCount} sets` : 'Start workout'}
+          </span>
         </button>
+
+        {dumbbellQuestion}
 
         {/* Real Lifetime Performance Statistics (Phase 3) */}
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-bold text-fg">Your history</h2>
-            {stats?.lastCompletedDate && (
+            {stats.last && (
               <span className="text-xs text-muted tabular-nums">
                 Last done{' '}
-                {new Date(stats.lastCompletedDate).toLocaleDateString('en-US', {
+                {new Date(stats.last).toLocaleDateString('en-US', {
                   month: 'short',
                   day: 'numeric',
                 })}
@@ -686,25 +482,25 @@ export function RoutineDetailView({
             )}
           </div>
 
-          {loadingStats ? (
+          {logsLoading ? (
             <div className="grid grid-cols-3 gap-2">
               <Skeleton className="h-16" />
               <Skeleton className="h-16" />
               <Skeleton className="h-16" />
             </div>
-          ) : stats && stats.completedCount > 0 ? (
+          ) : stats.count > 0 ? (
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: 'Workouts', value: String(stats.completedCount), dot: 'bg-activity' },
+                { label: 'Workouts', value: String(stats.count), dot: 'bg-activity' },
                 {
                   label: 'Time',
                   value:
-                    stats.totalDurationMinutes >= 60
-                      ? `${Math.floor(stats.totalDurationMinutes / 60)}h ${stats.totalDurationMinutes % 60}m`
-                      : `${stats.totalDurationMinutes}m`,
+                    stats.minutes >= 60
+                      ? `${Math.floor(stats.minutes / 60)}h ${stats.minutes % 60}m`
+                      : `${stats.minutes}m`,
                   dot: 'bg-activity',
                 },
-                { label: 'kcal', value: String(stats.totalCaloriesBurned), dot: 'bg-calories' },
+                { label: 'kcal', value: String(Math.round(stats.kcal)), dot: 'bg-calories' },
               ].map((s) => (
                 <div key={s.label}>
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
@@ -749,13 +545,7 @@ export function RoutineDetailView({
                     {ex.target_weight_kg ? ` · ${ex.target_weight_kg} kg` : ''} · {ex.target_muscle}
                   </p>
 
-                  {/* Progressive Overload Insight Badge (Phase 10) */}
-                  {exerciseHistoryMap[ex.name.toLowerCase()] && (
-                    <p className="text-xs text-subtle mt-0.5 flex items-center gap-1">
-                      <History className="w-3 h-3 shrink-0" />
-                      <span className="truncate">Last: {exerciseHistoryMap[ex.name.toLowerCase()]}</span>
-                    </p>
-                  )}
+                  <LastTime label={lastTimeLabel(past.get(ex.id)?.[0], ex.name, ex.reps)} />
                 </div>
 
                 <span
@@ -769,12 +559,18 @@ export function RoutineDetailView({
           </Card>
         </section>
 
-        {/* Video Modal */}
-        <ExerciseVideoModal
-          exercise={selectedVideoExercise}
-          isOpen={!!selectedVideoExercise}
-          onClose={() => setSelectedVideoExercise(null)}
-        />
+        {hasDumbbells && owned && (
+          <button
+            type="button"
+            onClick={() => setDumbbellsOpen(true)}
+            className="w-full min-h-11 flex items-center justify-between gap-3 text-[13px] text-muted text-left cursor-pointer"
+          >
+            <span className="min-w-0 truncate tabular-nums">Your dumbbells: {owned.join(', ')} kg</span>
+            <span className="shrink-0 font-bold text-green-ink">Change</span>
+          </button>
+        )}
+
+        {sheets}
       </div>
     );
   }
@@ -786,7 +582,7 @@ export function RoutineDetailView({
     <div className="flex-1 flex flex-col pb-28 px-5 pt-3 w-full max-w-md mx-auto space-y-4 animate-fadeIn">
       {/* Active Workout Header */}
       <div className="flex items-center justify-between gap-3 pt-1">
-        <button type="button" onClick={() => setViewMode('overview')} className="h-10 pl-2.5 pr-3.5 rounded-full bg-card border border-line/60 flex items-center gap-1.5 text-[13px] font-semibold text-fg-soft hover:text-fg transition-colors cursor-pointer">
+        <button type="button" onClick={() => (session.isOver() ? onBack() : setViewMode('overview'))} className="h-10 pl-2.5 pr-3.5 rounded-full bg-card border border-line/60 flex items-center gap-1.5 text-[13px] font-semibold text-fg-soft hover:text-fg transition-colors cursor-pointer">
           <ArrowLeft className="w-4 h-4" />
           <span>Overview</span>
         </button>
@@ -832,35 +628,18 @@ export function RoutineDetailView({
           <ProgressBar value={progressPercent} max={100} tone="activity" label="Sets done" className="mt-2 !h-2" />
         </div>
 
-        {/* Adjustable Duration Controls */}
-        <div className="pl-3.5 pr-1.5 py-1.5 rounded-2xl bg-elevated flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-muted">Duration</span>
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => handleAdjustDuration(-5)} aria-label="5 minutes less" className="h-10 px-3 rounded-[12px] bg-card text-fg text-xs font-bold tabular-nums cursor-pointer active:scale-95 transition-transform">
-              −5
-            </button>
-            <span className="min-w-[60px] text-center text-sm font-bold text-fg tabular-nums">{durationMinutes} min</span>
-            <button type="button" onClick={() => handleAdjustDuration(5)} aria-label="5 minutes more" className="h-10 px-3 rounded-[12px] bg-card text-fg text-xs font-bold tabular-nums cursor-pointer active:scale-95 transition-transform">
-              +5
-            </button>
-          </div>
-        </div>
-
         {/* Play/Pause/Finish Buttons */}
         <div className="flex gap-2">
           {status === 'active' ? (
             <>
-              <button type="button" onClick={handlePauseWorkout} className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+              <button type="button" onClick={session.pause} className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
                 <Pause className="w-4 h-4 fill-current" />
                 <span>Pause</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  setStatus('finished');
-                  setShowCompletionModal(true);
-                }}
+                onClick={openFinish}
                 className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
@@ -871,17 +650,14 @@ export function RoutineDetailView({
             <>
               <button
                 type="button"
-                onClick={() => {
-                  setStatus('finished');
-                  setShowCompletionModal(true);
-                }}
+                onClick={openFinish}
                 className="flex-1 h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 text-fg font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Finish early</span>
+                <span>Finish</span>
               </button>
 
-              <button type="button" onClick={handleResumeWorkout} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
+              <button type="button" onClick={session.resume} className="flex-1 h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer">
                 <Play className="w-4 h-4 fill-current" />
                 <span>Resume</span>
               </button>
@@ -892,7 +668,7 @@ export function RoutineDetailView({
         {status === 'paused' && (
           <button
             type="button"
-            onClick={handleDiscardWorkout}
+            onClick={() => setDiscarding(true)}
             className="w-full h-10 -mb-2 rounded-[var(--radius-control)] text-[13px] font-semibold text-red-ink hover:bg-danger/15 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Trash2 className="w-4 h-4" />
@@ -900,6 +676,14 @@ export function RoutineDetailView({
           </button>
         )}
       </Card>
+
+      {session.notStored && (
+        <p role="alert" className="p-3.5 rounded-2xl bg-warn/25 text-orange-ink text-[13px] font-medium leading-relaxed">
+          This phone has no room to keep your workout while it&apos;s closed. Leave Nuvia open until you finish.
+        </p>
+      )}
+
+      {dumbbellQuestion}
 
       {/* Exercises with Set-by-Set Logging (Phase 4) */}
       <div className="space-y-3 pt-1">
@@ -909,7 +693,13 @@ export function RoutineDetailView({
         </div>
 
         {currentRoutine.exercises.map((ex, exIdx) => {
-          const sets = sessionSets[ex.id] || [];
+          const sets = workout.sets[ex.id] || [];
+          const target = parseRepTarget(ex.reps);
+          const timed = target.unit === 'sec';
+          const hands = dumbbellsUsed(ex.name);
+          const previous = past.get(ex.id)?.[0]?.done;
+          const suggestion = suggestions.get(ex.id);
+          const total = totalLabel(workingWeight(sets), hands);
           const allSetsDone = sets.length > 0 && sets.every((s) => s.completed);
           const doneCount = sets.filter((s) => s.completed).length;
           const nextSetIdx = sets.findIndex((s) => !s.completed);
@@ -940,13 +730,7 @@ export function RoutineDetailView({
                     {ex.sets} × {ex.reps} · {ex.target_muscle}
                   </p>
 
-                  {/* Progressive Overload Badge */}
-                  {exerciseHistoryMap[ex.name.toLowerCase()] && (
-                    <p className="text-xs text-subtle mt-0.5 flex items-center gap-1">
-                      <History className="w-3 h-3 shrink-0" />
-                      <span className="truncate">Last: {exerciseHistoryMap[ex.name.toLowerCase()]}</span>
-                    </p>
-                  )}
+                  <LastTime label={lastTimeLabel(past.get(ex.id)?.[0], ex.name, ex.reps)} />
                 </div>
 
                 {/* Replace Exercise Button (Phase 5) */}
@@ -976,12 +760,20 @@ export function RoutineDetailView({
                 </span>
               </div>
 
+              {suggestion && !workout.answered[ex.id] && doneCount === 0 && (
+                <SuggestionCard
+                  suggestion={suggestion}
+                  onUse={() => applySuggestion(ex.id, suggestion)}
+                  onKeep={() => session.answer(ex.id, 'kept')}
+                />
+              )}
+
               {/* Set-by-Set Table (Phase 4) */}
               <div className="space-y-1.5">
                 <div className="grid grid-cols-[46px_minmax(0,1fr)_64px_44px] gap-2 px-2 text-[11px] text-muted font-semibold">
                   <span>Set</span>
-                  <span className="text-center">Reps</span>
-                  <span className="text-center">kg</span>
+                  <span className="text-center">{timed ? 'Seconds' : 'Reps'}</span>
+                  <span className="text-center whitespace-nowrap">{timed ? '' : hands === 2 ? 'kg each' : 'kg'}</span>
                   <span className="text-center">Done</span>
                 </div>
 
@@ -1009,14 +801,14 @@ export function RoutineDetailView({
                         {set.set_number}
                       </span>
                       {(() => {
-                        const prev = previousSetsMap[ex.name.toLowerCase()]?.[sIdx];
+                        const prev = previous?.[sIdx];
                         if (!prev) return null;
                         return (
                           <span
                             className="mt-0.5 text-[11px] font-medium text-muted tabular-nums whitespace-nowrap"
                             title="Last session"
                           >
-                            {prev.weight_kg ? `${prev.weight_kg}×${prev.reps}` : `×${prev.reps}`}
+                            {timed ? `${prev.reps} sec` : prev.weight_kg ? `${prev.weight_kg}×${prev.reps}` : `×${prev.reps}`}
                           </span>
                         );
                       })()}
@@ -1026,48 +818,57 @@ export function RoutineDetailView({
                     <div className="flex items-center justify-center gap-0.5 min-w-0">
                       <button
                         type="button"
-                        onClick={() => handleUpdateSetReps(ex.id, sIdx, -1)}
-                        aria-label={`One rep less for set ${set.set_number}`}
+                        onClick={() => changeAmount(ex.id, sIdx, timed && !set.completed ? -5 : -1)}
+                        aria-label={`${timed ? 'Fewer seconds' : 'One rep less'} for set ${set.set_number}`}
                         className="w-9 min-w-0 h-10 rounded-[12px] bg-card text-fg flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                       >
                         <Minus className="w-4 h-4" />
                       </button>
-                      <span className="font-bold tabular-nums text-fg text-[15px] w-7 text-center shrink-0">
+                      <span className="font-bold tabular-nums text-fg text-[15px] min-w-7 text-center shrink-0">
                         {set.reps}
                       </span>
                       <button
                         type="button"
-                        onClick={() => handleUpdateSetReps(ex.id, sIdx, 1)}
-                        aria-label={`One rep more for set ${set.set_number}`}
+                        onClick={() => changeAmount(ex.id, sIdx, timed && !set.completed ? 5 : 1)}
+                        aria-label={`${timed ? 'More seconds' : 'One rep more'} for set ${set.set_number}`}
                         className="w-9 min-w-0 h-10 rounded-[12px] bg-card text-fg flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
                       >
                         <Plus className="w-4 h-4" />
                       </button>
                     </div>
 
-                    {/* Weight input */}
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.5}
-                      value={set.weight_kg ?? ''}
-                      placeholder="–"
-                      onChange={(e) =>
-                        handleUpdateSetWeight(
-                          ex.id,
-                          sIdx,
-                          e.target.value ? Number(e.target.value) : undefined
-                        )
-                      }
-                      inputMode="decimal"
-                      aria-label={`Weight for set ${set.set_number} in kilograms`}
-                      className="w-full h-10 px-1 text-center tabular-nums text-[15px] font-bold rounded-[12px] bg-card border border-line/60 text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
-                    />
+                    {/* Weight, or the timer again for a hold */}
+                    {timed ? (
+                      set.completed ? (
+                        <button
+                          type="button"
+                          onClick={() => startHold(ex, sIdx)}
+                          aria-label={`Do set ${set.set_number} again with the timer`}
+                          className="h-10 text-[13px] font-semibold text-green-ink cursor-pointer"
+                        >
+                          Redo
+                        </button>
+                      ) : (
+                        <span />
+                      )
+                    ) : (
+                      <input
+                        type="number"
+                        min={0}
+                        step={0.5}
+                        value={set.weight_kg ?? ''}
+                        placeholder="–"
+                        onChange={(e) => changeWeight(ex.id, sIdx, e.target.value ? Number(e.target.value) : undefined)}
+                        inputMode="decimal"
+                        aria-label={`Weight for set ${set.set_number} in kilograms${hands === 2 ? ', one dumbbell' : ''}`}
+                        className="w-full h-10 px-1 text-center tabular-nums text-[15px] font-bold rounded-[12px] bg-card border border-line/60 text-fg placeholder:text-subtle focus:outline-none focus:border-accent"
+                      />
+                    )}
 
                     {/* Completion Toggle */}
                     <button
                       type="button"
-                      onClick={() => handleToggleSetComplete(ex.id, sIdx, ex.rest_seconds ?? 90)}
+                      onClick={() => (set.completed ? session.uncompleteSet(ex.id, sIdx) : session.completeSet(ex.id, sIdx, restSec))}
                       aria-label={`${set.completed ? 'Unmark' : 'Complete'} set ${set.set_number}`}
                       aria-pressed={set.completed}
                       className={`w-11 h-11 rounded-[var(--radius-control)] flex items-center justify-center transition-[transform,background-color] cursor-pointer active:scale-95 ${
@@ -1079,27 +880,32 @@ export function RoutineDetailView({
                   </div>
                 ))}
 
-                {/* Log the next set in one tap */}
-                {nextSetIdx >= 0 ? (
+                {total && <p className="px-2 pt-1 text-xs text-muted tabular-nums">{total}</p>}
+
+                {/* Log the next set in one tap; a hold starts its timer instead */}
+                {nextSetIdx >= 0 && (
                   <button
                     type="button"
-                    onClick={() => handleToggleSetComplete(ex.id, nextSetIdx, restSec)}
-                    className="mt-3 w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent text-sm font-bold tabular-nums flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
+                    onClick={() => (timed ? startHold(ex, nextSetIdx) : session.completeSet(ex.id, nextSetIdx, restSec))}
+                    className="mt-3 w-full h-12 px-3 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover text-on-accent text-sm font-bold tabular-nums flex items-center justify-center gap-2 active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
                   >
-                    <Check className="w-4 h-4 stroke-[3]" />
-                    <span>
-                      Log set {sets[nextSetIdx].set_number} · {sets[nextSetIdx].reps} reps
-                      {sets[nextSetIdx].weight_kg ? ` × ${sets[nextSetIdx].weight_kg} kg` : ''}
+                    {timed ? <Timer className="w-4 h-4" /> : <Check className="w-4 h-4 stroke-[3]" />}
+                    <span className="truncate">
+                      {timed
+                        ? `Start ${shortName(ex.name).toLowerCase()} · set ${sets[nextSetIdx].set_number}`
+                        : `Log set ${sets[nextSetIdx].set_number} · ${formatAmount(sets[nextSetIdx].reps, 'reps')}${
+                            sets[nextSetIdx].weight_kg ? ` × ${weightLabel(sets[nextSetIdx].weight_kg, hands)}` : ''
+                          }`}
                     </span>
                   </button>
-                ) : null}
+                )}
               </div>
 
               {/* Add / Remove Set Row */}
               <div className="flex items-center justify-between -my-1.5">
                 <button
                   type="button"
-                  onClick={() => handleAddSet(ex.id, parseTargetReps(ex.reps))}
+                  onClick={() => addSet(ex.id, target.min)}
                   className="h-10 text-[13px] font-semibold text-green-ink flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
@@ -1109,7 +915,7 @@ export function RoutineDetailView({
                 {sets.length > 1 && (
                   <button
                     type="button"
-                    onClick={() => handleRemoveSet(ex.id, sets.length - 1)}
+                    onClick={() => removeLastSet(ex.id)}
                     className="h-10 text-[13px] font-medium text-muted hover:text-red-ink transition-colors cursor-pointer"
                   >
                     Remove last set
@@ -1122,7 +928,16 @@ export function RoutineDetailView({
       </div>
 
       {/* Docked rest timer: stays above the bottom bar while you scroll (auto-starts when a set is ticked) */}
-      {isRestTimerActive && restSecondsRemaining !== null && restSecondsRemaining > 0 && (
+      {session.notice && (
+        <p
+          role="status"
+          className="sticky z-30 floating rounded-2xl px-4 py-3 text-center text-sm font-semibold text-fg animate-fadeIn"
+          style={{ bottom: `calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + ${restSeconds > 0 ? 100 : 12}px)` }}
+        >
+          {session.notice}
+        </p>
+      )}
+      {restSeconds > 0 && !hold && (
         <div
           role="timer"
           aria-label="Rest timer"
@@ -1130,32 +945,29 @@ export function RoutineDetailView({
           style={{ bottom: 'calc(var(--bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 12px)' }}
         >
           <div>
-            <p className="text-xs font-semibold text-fg-soft">Rest</p>
+            <p className="text-xs font-semibold text-fg-soft">{status === 'paused' ? 'Rest paused' : 'Rest'}</p>
             <p className="mt-0.5 text-[28px] leading-none font-extrabold tabular-nums text-fg">
-              {formatTimer(restSecondsRemaining)}
+              {formatTimer(restSeconds)}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setRestSecondsRemaining((prev) => Math.max(1, (prev ?? 0) - 15))}
+              onClick={() => session.adjustRest(-15)}
               className="h-11 min-w-[48px] px-2.5 rounded-[var(--radius-control)] bg-card text-fg text-sm font-bold tabular-nums cursor-pointer"
             >
               −15
             </button>
             <button
               type="button"
-              onClick={() => setRestSecondsRemaining((prev) => (prev ?? 0) + 15)}
+              onClick={() => session.adjustRest(15)}
               className="h-11 min-w-[48px] px-2.5 rounded-[var(--radius-control)] bg-card text-fg text-sm font-bold tabular-nums cursor-pointer"
             >
               +15
             </button>
             <button
               type="button"
-              onClick={() => {
-                setIsRestTimerActive(false);
-                setRestSecondsRemaining(0);
-              }}
+              onClick={session.skipRest}
               className="h-11 px-4 rounded-[var(--radius-control)] bg-accent text-on-accent text-sm font-bold hover:bg-accent-hover cursor-pointer"
             >
               Skip
@@ -1164,82 +976,65 @@ export function RoutineDetailView({
         </div>
       )}
 
-      {/* Completion Dialog */}
-      {showCompletionModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-5 animate-fadeIn">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Workout complete"
-            className="w-full max-w-sm bg-card border border-line/60 rounded-[28px] p-6 text-center"
-          >
-            <div className="w-16 h-16 rounded-full bg-success/30 text-activity-ink flex items-center justify-center mx-auto">
-              <Award className="w-8 h-8" />
-            </div>
-
-            <h3 className="mt-4 text-xl font-extrabold tracking-tight text-fg">Workout complete</h3>
-            <p className="text-sm text-muted mt-1">
-              {completedSetsCount} sets across {completedExercisesCount} exercises
-            </p>
-
-            <div className="mt-5 grid grid-cols-2 gap-2 text-left">
-              <div>
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  <span className="w-2 h-2 rounded-full bg-activity" aria-hidden="true" />
-                  Duration
-                </p>
-                <p className="mt-1.5 text-xl font-extrabold text-fg tabular-nums leading-none">
-                  {durationMinutes} <span className="text-xs font-semibold text-muted">min</span>
-                </p>
-              </div>
-              <div>
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  <span className="w-2 h-2 rounded-full bg-calories" aria-hidden="true" />
-                  Burned
-                </p>
-                <p className="mt-1.5 text-xl font-extrabold text-fg tabular-nums leading-none">
-                  {currentCaloriesBurned} <span className="text-xs font-semibold text-muted">kcal</span>
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-2">
-              <button
-                type="button"
-                onClick={() => handleSaveAndConfirm(true)}
-                disabled={isSaving}
-                className="w-full h-12 rounded-[var(--radius-control)] bg-accent hover:bg-accent-hover disabled:opacity-60 disabled:cursor-not-allowed text-on-accent font-bold text-sm active:scale-[0.98] transition-[transform,background-color] cursor-pointer"
-              >
-                {isSaving ? 'Saving…' : 'Save and see today'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSaveAndConfirm(false)}
-                disabled={isSaving}
-                className="w-full h-12 rounded-[var(--radius-control)] bg-elevated hover:bg-elevated-2 disabled:opacity-60 disabled:cursor-not-allowed text-fg font-semibold text-sm transition-colors cursor-pointer"
-              >
-                {isSaving ? 'Saving…' : 'Save and go to routines'}
-              </button>
-            </div>
-          </div>
-        </div>
+      {hold && (
+        <HoldTimer
+          key={`${hold.exercise.id}-${hold.index}`}
+          name={shortName(hold.exercise.name)}
+          setNumber={hold.index + 1}
+          target={parseRepTarget(hold.exercise.reps)}
+          goal={hold.goal}
+          onDone={(result) => {
+            session.completeSet(hold.exercise.id, hold.index, hold.exercise.rest_seconds ?? 90, result);
+            setHold(null);
+          }}
+          onCancel={() => setHold(null)}
+        />
       )}
 
-      {/* Video Modal */}
-      <ExerciseVideoModal
-        exercise={selectedVideoExercise}
-        isOpen={!!selectedVideoExercise}
-        onClose={() => setSelectedVideoExercise(null)}
+      <FinishWorkoutSheet
+        isOpen={finishing}
+        workout={workout}
+        now={session.now}
+        userId={userId || 'demo-user-001'}
+        userWeightKg={profile?.weight_kg}
+        routines={routines}
+        logs={recentLogs}
+        ownedDumbbells={owned}
+        loggedDumbbells={usedDumbbells}
+        onKeepTraining={() => {
+          setFinishing(false);
+          if (resumeAfterReview.current) session.resume();
+        }}
+        onDiscard={discard}
+        onMinutes={session.setMinutes}
+        onStored={handleStored}
+        onSignIn={signOut}
+        onLeave={(to) => {
+          setFinishing(false);
+          if (to === 'today' && onNavigateHome) onNavigateHome();
+          else onBack();
+        }}
       />
+
+      {sheets}
 
       {/* Skip / Replace Modal (Phase 5) */}
       <ExerciseReplaceModal
         exercise={replacingExercise}
         isOpen={!!replacingExercise}
         onClose={() => setReplacingExercise(null)}
-        onReplace={handleReplaceExercise}
+        onReplace={session.replaceExercise}
       />
     </div>
+  );
+}
+
+function LastTime({ label }: { label: string | null }) {
+  if (!label) return null;
+  return (
+    <p className="text-xs text-subtle mt-0.5 flex items-center gap-1 tabular-nums">
+      <History className="w-3 h-3 shrink-0" />
+      <span className="truncate">Last: {label}</span>
+    </p>
   );
 }

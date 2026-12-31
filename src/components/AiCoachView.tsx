@@ -8,6 +8,7 @@ import { AiService, CoachAdviceResult } from '@/lib/ai-service';
 import { FitnessContextService } from '@/lib/fitness-context-service';
 import { IntentProposalCard } from '@/components/adaptive/IntentProposalCard';
 import { RescheduleProposal, AdaptiveScheduleChange } from '@/types/adaptive-training';
+import { bodyFatProgress } from '@/lib/body-fat';
 import { buildProgressReport } from '@/lib/progress-report';
 import { weightContextForCoach } from '@/lib/weight-coach';
 import type { Meal } from '@/types/database';
@@ -44,6 +45,7 @@ async function loadWeightContext(userId: string | undefined, meals: Meal[]): Pro
       report: buildProgressReport({ userId, profile, goals, checkins, intakeByDay, logs, routines }),
       targetKg: Number(goals?.target_weight_kg) || Number(profile?.target_weight_kg) || null,
       today: getLocalDateString(),
+      bodyFat: bodyFatProgress(checkins, profile?.sex, profile?.height_cm),
     });
   } catch (e) {
     console.warn('[Coach] weight progress load failed:', e);

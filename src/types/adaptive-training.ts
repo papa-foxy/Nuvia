@@ -59,6 +59,8 @@ export type NextTrainingAction =
     }
   | {
       type: 'continue_workout';
+      /** It was finished early and is already saved, so there is no open session to go back to. */
+      saved?: boolean;
       routineId: string;
       routineTitle: string;
       completedExercises: number;

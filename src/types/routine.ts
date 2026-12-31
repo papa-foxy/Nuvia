@@ -38,7 +38,13 @@ export interface LoggedSet {
   reps: number;
   weight_kg?: number;
   completed: boolean;
+  /** Timed exercises: seconds held on each side. `reps` is then the shorter one. */
+  left_sec?: number;
+  right_sec?: number;
 }
+
+/** How a workout felt, asked when it is finished. */
+export type WorkoutFeeling = 'easy' | 'good' | 'hard' | 'too_hard';
 
 /** Actual set-by-set execution recorded during a workout */
 export interface ExercisePerformance {
@@ -47,6 +53,12 @@ export interface ExercisePerformance {
   target_muscle: string;
   sets: LoggedSet[];
   replaced_from?: string; // If this exercise replaced another in the active session
+  /** What was planned at the time, e.g. "10-12". Older logs don't have it. */
+  target_reps?: string;
+  /** What `reps` counts in each set. Older logs don't have it. */
+  unit?: 'reps' | 'sec';
+  /** The user said this exercise hurt. */
+  pain?: boolean;
 }
 
 /** Lifetime statistics for a specific workout routine */
