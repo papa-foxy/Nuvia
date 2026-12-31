@@ -101,7 +101,7 @@ export default function HomePage() {
   useBackgroundSync(
     user?.id,
     () => {
-      for (const prefix of ['today-', 'exercise-logs:']) NuviaCache.invalidatePrefix(prefix);
+      for (const prefix of ['today-', 'all-meals:', 'exercise-logs:']) NuviaCache.invalidatePrefix(prefix);
       FitnessContextService.invalidateFitnessContext(user?.id);
       setRefreshKey((k) => k + 1);
     },

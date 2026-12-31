@@ -11,8 +11,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const VERSION = 'v1';
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function signingKey(): string | null {
+/** Also signs the widget keys (src/lib/widget-key.ts), under a different purpose. */
+export function signingKey(): string | null {
   const explicit = process.env.HEALTH_SYNC_SECRET;
   if (explicit) return explicit;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -42,6 +44,6 @@ export function verifyHealthSyncToken(token: string | null | undefined): string 
   const expected = Buffer.from(sign(userId, key));
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   // Supabase auth ids are UUIDs
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)) return null;
+  if (!UUID_RE.test(userId)) return null;
   return userId;
 }

@@ -666,6 +666,18 @@ export const DataService = {
   // =========================================================================
   // MEALS & MEAL ITEMS
   // =========================================================================
+  /** Whether a meal was added to the account after this moment, e.g. by the iPhone widget. */
+  async hasMealsSince(userId: string, since: Date): Promise<boolean> {
+    if (!isAccount(userId)) return false;
+    const { data } = await createClient()
+      .from('meals')
+      .select('id')
+      .eq('user_id', userId)
+      .gte('created_at', since.toISOString())
+      .limit(1);
+    return Boolean(data && data.length > 0);
+  },
+
   async getMeals(userId?: string, dateStr?: string): Promise<Meal[]> {
     const isRemoteUser = isSupabaseConfigured() && userId && userId !== DEMO_USER_ID;
 

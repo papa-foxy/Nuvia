@@ -10,12 +10,13 @@ const REFRESH_AFTER_MS = 5 * 60_000;
 /**
  * Uploads activities that are only on this phone: when Nuvia opens, when it is
  * back on screen, when the connection returns, and every minute until it worked.
- * Also reloads the profile and targets after a longer absence.
+ * Also picks up meals the iPhone widget logged meanwhile, and reloads the
+ * profile and targets after a longer absence.
  */
-export function useBackgroundSync(userId: string | undefined, onUploaded: () => void, onReturn: () => Promise<void>) {
-  const latest = useRef({ onUploaded, onReturn });
+export function useBackgroundSync(userId: string | undefined, onNewData: () => void, onReturn: () => Promise<void>) {
+  const latest = useRef({ onNewData, onReturn });
   useEffect(() => {
-    latest.current = { onUploaded, onReturn };
+    latest.current = { onNewData, onReturn };
   });
 
   useEffect(() => {
@@ -24,7 +25,7 @@ export function useBackgroundSync(userId: string | undefined, onUploaded: () => 
     const upload = async () => {
       if (document.visibilityState !== 'visible' || navigator.onLine === false) return;
       const { sent } = await DataService.uploadWaiting(userId).catch(() => ({ sent: 0 }));
-      if (sent > 0) latest.current.onUploaded();
+      if (sent > 0) latest.current.onNewData();
     };
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -32,6 +33,11 @@ export function useBackgroundSync(userId: string | undefined, onUploaded: () => 
         return;
       }
       void upload();
+      if (hiddenAt && navigator.onLine !== false) {
+        DataService.hasMealsSince(userId, new Date(hiddenAt - 5_000))
+          .then((found) => found && latest.current.onNewData())
+          .catch(() => undefined);
+      }
       if (hiddenAt && Date.now() - hiddenAt > REFRESH_AFTER_MS) {
         latest.current.onReturn().catch((err) => console.warn('Could not refresh the plan:', err));
       }

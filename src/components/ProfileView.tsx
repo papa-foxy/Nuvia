@@ -10,6 +10,7 @@ import { AIPersonalizationSection } from './profile/AIPersonalizationSection';
 import { ProfileSettingsSection } from './profile/ProfileSettingsSection';
 import { HealthSyncConnect } from './profile/HealthSyncConnect';
 import { StravaConnect } from './profile/StravaConnect';
+import { WidgetConnect } from './profile/WidgetConnect';
 
 interface ProfileViewProps {
   onReplayOnboarding: () => void;
@@ -87,6 +88,7 @@ export function ProfileView({
       <div className="space-y-3">
         <h2 className="text-sm font-bold text-fg">Connected apps</h2>
         <section aria-label="Connected apps" className="ios-card divide-y divide-line/60 overflow-hidden">
+          <WidgetConnect />
           <HealthSyncConnect />
           <StravaConnect />
         </section>

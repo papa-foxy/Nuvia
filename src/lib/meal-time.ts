@@ -3,7 +3,11 @@ import type { MealType } from '@/types/database';
 
 /** The meal people normally eat at this time (device clock). */
 export function mealTypeForTime(now: Date = new Date()): MealType {
-  const hour = now.getHours();
+  return mealTypeForHour(now.getHours());
+}
+
+/** For the server, whose clock is not the user's. */
+export function mealTypeForHour(hour: number): MealType {
   if (hour >= 4 && hour < 11) return 'breakfast';
   if (hour >= 11 && hour < 17) return 'lunch';
   if (hour >= 17 && hour < 23) return 'dinner';

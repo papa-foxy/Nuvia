@@ -43,7 +43,7 @@ function CopyRow({ label, value, secret = false }: { label: string; value: strin
   );
 }
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+export function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <li className="flex gap-3">
       <span className="w-7 h-7 rounded-full bg-accent/25 text-green-ink text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
